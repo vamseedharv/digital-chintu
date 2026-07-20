@@ -76,19 +76,21 @@ static file server. Set `DEBUG=false` and `APP_ENV=production` in
 matters if you're relying on a `.env` file at all; see
 [06_SECURITY.md](06_SECURITY.md).
 
-## Voice / Wake Word & Speech-to-Text
+## Voice / Wake Word, Speech-to-Text & Text-to-Speech
 
-`011_Wake_Word` and `012_Speech_To_Text` (`backend/app/core/voice/`)
-integrate [OpenWakeWord](https://github.com/dscripka/openWakeWord) and
-[whisper.cpp](https://github.com/ggml-org/whisper.cpp) (via `pywhispercpp`)
-as a single **opt-in** capability — `pip install '.[voice]'`
-(`openwakeword`, `onnxruntime`, `sounddevice`, `numpy`, `pywhispercpp`; see
+`011_Wake_Word`, `012_Speech_To_Text`, and `013_Text_To_Speech`
+(`backend/app/core/voice/`) integrate
+[OpenWakeWord](https://github.com/dscripka/openWakeWord),
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) (via `pywhispercpp`),
+and [Piper](https://github.com/OHF-Voice/piper1-gpl) (via `piper-tts`) as a
+single **opt-in** capability — `pip install '.[voice]'` (`openwakeword`,
+`onnxruntime`, `sounddevice`, `numpy`, `pywhispercpp`, `piper-tts`; see
 `backend/pyproject.toml`), never installed by default or in CI. Without it,
 the backend still boots and serves everything else;
-`GET /api/v1/wake-word/status` / `GET /api/v1/stt/status` report why
-detection/transcription are inactive, and `POST /api/v1/wake-word/trigger`
-(push-to-talk) always works regardless — it just won't produce a
-transcription if STT isn't available.
+`GET /api/v1/wake-word/status` / `GET /api/v1/stt/status` /
+`GET /api/v1/tts/status` report why detection/transcription/synthesis are
+inactive, and `POST /api/v1/wake-word/trigger` (push-to-talk) always works
+regardless — it just won't produce a transcription if STT isn't available.
 
 **Resource footprint** — published/community numbers, not benchmarked on
 real hardware by this feature (no physical device was available; see
@@ -154,6 +156,48 @@ cosmetic until real custom-wake-word training exists. See
 [docs/features/011_Wake_Word.md](../features/011_Wake_Word.md) for the
 full design rationale.
 
+### Text-to-Speech
+
+`013_Text_To_Speech` uses [Piper](https://github.com/OHF-Voice/piper1-gpl)
+— see [docs/features/013_Text_To_Speech.md](../features/013_Text_To_Speech.md)
+for the full design rationale, including why TTS is request-driven (a
+plain `synthesize()` call) rather than event-driven like `011`/`012`.
+
+**Licensing — read before installing**: the actively-maintained `piper-tts`
+package is **GPL-3.0-or-later** (`OHF-Voice/piper1-gpl`). The original
+`rhasspy/piper` was MIT but is archived/unmaintained since October 2025.
+This differs from the other voice-pipeline dependencies (which are
+MIT/Apache with only model *weights* under other licenses) — here the
+*code* itself is GPL. Flagged to, and confirmed by, the project owner
+before integration; mitigated the same way every other optional ML
+dependency here is: `piper-tts` is listed only in the opt-in `voice`
+extras group, never bundled or distributed by this repository — an
+operator's own `pip install '.[voice]'` is what pulls it in.
+
+**Model sizing** — quality tiers, not size-in-parameters like STT's models
+(source: Piper community benchmarks, not measured on physical hardware by
+this feature):
+
+| Quality tier | Speed vs. real-time | Notes |
+|---|---|---|
+| low/x_low | 3-5x faster than high | **The default** (`TTS_VOICE=en_US-lessac-low`) — best fit for Pi 4 and below |
+| medium | Best balance for most deployments | Noticeably slower on a Pi 4; fine on Pi 5 |
+| high | Most natural-sounding | Desktop/Pi 5+ only if latency matters |
+
+**Voice models aren't bundled** in the pip package — the first use of a
+given voice name triggers `python -m piper.download_voices <voice>
+--data-dir <TTS_MODELS_DIR>` (subprocess; no documented Python-callable
+download function exists). Every later startup finds the cached `.onnx`
+file and needs no network — offline-first after the first successful
+download, same as wake-word/STT's models. In Docker, `TTS_MODELS_DIR` is
+fixed inside the `backend-data` volume (see the compose file), so this
+persists across container restarts automatically.
+
+**Voice model licensing**: mostly MIT (the `piper-voices` dataset shell on
+Hugging Face), but a handful of individual voices carry other licenses
+(e.g. CC BY 4.0, or research-only for some Blizzard-derived voices) — check
+a voice's own `MODEL_CARD` before using anything other than the default.
+
 ### Sources
 
 - [dscripka/openWakeWord (GitHub)](https://github.com/dscripka/openWakeWord)
@@ -163,6 +207,9 @@ full design rationale.
 - [ggml-org/whisper.cpp (GitHub)](https://github.com/ggml-org/whisper.cpp)
 - [absadiki/pywhispercpp (GitHub)](https://github.com/absadiki/pywhispercpp)
 - [Real-time transcription on Raspberry Pi 4 — whisper.cpp Discussion #166](https://github.com/ggml-org/whisper.cpp/discussions/166)
+- [OHF-Voice/piper1-gpl (GitHub)](https://github.com/OHF-Voice/piper1-gpl)
+- [piper-tts on PyPI](https://pypi.org/project/piper-tts/)
+- [rhasspy/piper-voices (Hugging Face)](https://huggingface.co/rhasspy/piper-voices)
 
 ## Not yet implemented
 

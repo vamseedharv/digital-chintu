@@ -1,9 +1,9 @@
 """Read/write runtime settings — a DB-backed override layer on top of the
 env-driven defaults in app.core.config.Settings. `app_name`, `default_theme`,
-`onboarding_complete`, `wake_word_enabled`, and `stt_enabled` are managed
-here today (`wake_word` itself is read-only/derived, not independently
-overridable — see docs/features/011_Wake_Word.md); see
-docs/features/008_Settings.md for what's deliberately out of scope."""
+`onboarding_complete`, `wake_word_enabled`, `stt_enabled`, `tts_enabled`,
+and `tts_voice` are managed here today (`wake_word` itself is read-only/
+derived, not independently overridable — see docs/features/011_Wake_Word.md);
+see docs/features/008_Settings.md for what's deliberately out of scope."""
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, field_validator
@@ -26,6 +26,8 @@ class SettingsResponse(BaseModel):
     wake_word: str
     wake_word_enabled: bool
     stt_enabled: bool
+    tts_enabled: bool
+    tts_voice: str
 
 
 class SettingsUpdate(BaseModel):
@@ -38,11 +40,18 @@ class SettingsUpdate(BaseModel):
     onboarding_complete: bool | None = None
     wake_word_enabled: bool | None = None
     stt_enabled: bool | None = None
+    tts_enabled: bool | None = None
+    tts_voice: str | None = None
 
     @field_validator("app_name")
     @classmethod
     def _valid_app_name(cls, value: str | None) -> str | None:
         return validate_short_text(value, "app_name") if value is not None else None
+
+    @field_validator("tts_voice")
+    @classmethod
+    def _valid_tts_voice(cls, value: str | None) -> str | None:
+        return validate_short_text(value, "tts_voice") if value is not None else None
 
 
 def _to_response(effective: EffectiveSettings) -> SettingsResponse:
@@ -53,6 +62,8 @@ def _to_response(effective: EffectiveSettings) -> SettingsResponse:
         wake_word=effective.wake_word,
         wake_word_enabled=effective.wake_word_enabled,
         stt_enabled=effective.stt_enabled,
+        tts_enabled=effective.tts_enabled,
+        tts_voice=effective.tts_voice,
     )
 
 
@@ -78,5 +89,9 @@ def update_settings_endpoint(
         service.update_wake_word_enabled(update.wake_word_enabled)
     if update.stt_enabled is not None:
         service.update_stt_enabled(update.stt_enabled)
+    if update.tts_enabled is not None:
+        service.update_tts_enabled(update.tts_enabled)
+    if update.tts_voice is not None:
+        service.update_tts_voice(update.tts_voice)
 
     return _to_response(service.get_effective_settings())

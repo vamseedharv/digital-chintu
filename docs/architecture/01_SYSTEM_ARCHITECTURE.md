@@ -40,11 +40,11 @@ it (no compiled/CI-enforced boundary yet — see "Known gaps" below):
 
 | Layer | Path | Today |
 |---|---|---|
-| HTTP interface | `api/v1/` | `router.py` aggregates endpoint routers: `health.py` (liveness), `config.py` (read-only runtime configuration), `settings.py` (read/write settings), `plugins.py` (plugin introspection), `wake_word.py` (wake-word status + push-to-talk trigger), `stt.py` (speech-to-text status). `deps.py` holds shared dependency providers (`get_settings_service`). |
-| Cross-cutting | `core/` | `config.py` (pydantic-settings, env-driven), `logging.py` (console + rotating file handler), `scheduler.py` (APScheduler instance, started/stopped via the app's lifespan, no jobs registered yet), `plugins.py` (discovery, `Plugin` contract, dynamic router registration — see [05_PLUGIN_SDK.md](05_PLUGIN_SDK.md)), `voice/` — an opt-in local voice pipeline that always degrades gracefully: `011_Wake_Word`'s `events.py`/`audio.py`/`engine.py`/`runtime.py` (OpenWakeWord) and `012_Speech_To_Text`'s `stt_events.py`/`stt_engine.py`/`stt_runtime.py` (whisper.cpp, subscribes to `011`'s event bus without modifying it) — see [docs/features/011_Wake_Word.md](../features/011_Wake_Word.md)/[012_Speech_To_Text.md](../features/012_Speech_To_Text.md), `validation.py` (small validators shared across Pydantic models) |
+| HTTP interface | `api/v1/` | `router.py` aggregates endpoint routers: `health.py` (liveness), `config.py` (read-only runtime configuration), `settings.py` (read/write settings), `plugins.py` (plugin introspection), `wake_word.py` (wake-word status + push-to-talk trigger), `stt.py` (speech-to-text status), `tts.py` (text-to-speech status + `POST /speak`). `deps.py` holds shared dependency providers (`get_settings_service`). |
+| Cross-cutting | `core/` | `config.py` (pydantic-settings, env-driven), `logging.py` (console + rotating file handler), `scheduler.py` (APScheduler instance, started/stopped via the app's lifespan, no jobs registered yet), `plugins.py` (discovery, `Plugin` contract, dynamic router registration — see [05_PLUGIN_SDK.md](05_PLUGIN_SDK.md)), `voice/` — an opt-in local voice pipeline that always degrades gracefully: `011_Wake_Word`'s `events.py`/`audio.py`/`engine.py`/`runtime.py` (OpenWakeWord, event-driven), `012_Speech_To_Text`'s `stt_events.py`/`stt_engine.py`/`stt_runtime.py` (whisper.cpp, subscribes to `011`'s event bus without modifying it), and `013_Text_To_Speech`'s `tts_engine.py`/`tts_runtime.py` (Piper — request-driven, a plain `synthesize()` call rather than a bus subscriber) — see [docs/features/011_Wake_Word.md](../features/011_Wake_Word.md)/[012_Speech_To_Text.md](../features/012_Speech_To_Text.md)/[013_Text_To_Speech.md](../features/013_Text_To_Speech.md), `validation.py` (small validators shared across Pydantic models) |
 | Application logic | `services/` | `settings_service.py` — resolves each managed setting's effective value (DB override or env default) and validates new values (`008_Settings`) |
 | Data access | `repositories/` | `settings_repository.py` — plain key/value reads and writes against the `settings` table |
-| Domain | `domain/` | `settings.py` — `SettingKey` (`app_name`, `default_theme`, `onboarding_complete`, `wake_word_enabled`, `stt_enabled`), `EffectiveSettings` |
+| Domain | `domain/` | `settings.py` — `SettingKey` (`app_name`, `default_theme`, `onboarding_complete`, `wake_word_enabled`, `stt_enabled`, `tts_enabled`, `tts_voice`), `EffectiveSettings` |
 | Infrastructure | `db/` | `base.py` (SQLAlchemy `DeclarativeBase`), `session.py` (engine/session factory, `get_db()` FastAPI dependency), `models.py` (`SettingModel`) |
 
 The app factory (`app/main.py`) wires config, logging, CORS middleware, the
@@ -106,8 +106,8 @@ Compose passes variables through from the repo-root `.env` (see
 environment, not baked in at build time (contrast the frontend's `VITE_*`
 vars, inlined at build).
 
-Three of these (`app_name`, `default_theme`, and now `wake_word`) also have
-a DB-backed override layer on top (`008_Settings`, see
+Four of these (`app_name`, `default_theme`, `wake_word`, and now
+`tts_voice`) also have a DB-backed override layer on top (`008_Settings`, see
 [03_DATABASE_DESIGN.md](03_DATABASE_DESIGN.md)): `app/services/settings_service.py`
 resolves the *effective* value — the override if one exists, else the env
 default — and every endpoint that reports these values
@@ -128,6 +128,8 @@ Settings today:
 | Default language | `DEFAULT_LANGUAGE` | `str` | Validated as a BCP-47-style tag (`en`, `en-US`, `hi-IN`) — format only, no actual translation/i18n yet ([032_Multilingual](../features/032_Multilingual.md)). Env-only; not managed by 008_Settings. |
 | Wake-word model, sensitivity, pre-roll, audio device | `WAKE_WORD_MODEL`, `WAKE_WORD_SENSITIVITY`, `WAKE_WORD_PREROLL_SECONDS`, `VOICE_AUDIO_DEVICE` | see `.env.example` | Deployment-level knobs for `011_Wake_Word`'s opt-in detection engine — env-only, same tier as `PLUGINS_DIR`. `VOICE_AUDIO_DEVICE` is shared with STT below. |
 | STT model, utterance length | `STT_MODEL`, `STT_UTTERANCE_SECONDS` | see `.env.example` | Deployment-level knobs for `012_Speech_To_Text`'s opt-in whisper.cpp engine — env-only, same tier as the wake-word knobs. `STT_MODEL` defaults to `tiny.en`, the only size that fits `docker-compose.yml`'s 512m backend memory limit — see [07_DEPLOYMENT.md](07_DEPLOYMENT.md#speech-to-text). |
+| TTS voice | `TTS_VOICE` | `str` | **Now DB-overridable**, unlike the wake-word/STT model knobs above — voice selection is a genuine per-deployment preference (`013_Text_To_Speech`'s deliverable), following `app_name`/`default_theme`'s pattern instead. Defaults to `en_US-lessac-low` (Piper's low quality tier — 3-5x faster than high). |
+| TTS model cache dir | `TTS_MODELS_DIR` | `str` | Env-only infra path, same tier as `DATABASE_URL` — not exposed for DB override. |
 | CORS origins, log level/dir, DB URL, API prefix | see `.env.example` | — | Unchanged infrastructure settings. |
 
 `GET /api/v1/config` exposes the non-secret subset of the above (app name,
@@ -135,19 +137,21 @@ wake word, default theme, default language, environment) — the same role
 `/api/v1/health` already played for just `app_name`, generalized now that
 there's more than one client-relevant setting. `app_name`, `default_theme`,
 and `wake_word` reflect any DB-backed override; `default_language` is still
-purely env-driven. `GET`/`PATCH /api/v1/settings` (`008_Settings`) is the
-dedicated read/write surface for the managed settings — see
-[03_DATABASE_DESIGN.md](03_DATABASE_DESIGN.md).
+purely env-driven. (`tts_voice` is DB-overridable too but isn't part of
+`/config`'s response shape — only `/api/v1/settings` exposes it, alongside
+the other voice-pipeline settings.) `GET`/`PATCH /api/v1/settings`
+(`008_Settings`) is the dedicated read/write surface for the managed
+settings — see [03_DATABASE_DESIGN.md](03_DATABASE_DESIGN.md).
 
-The settings domain also manages three keys with no env-var counterpart at
-all: `onboarding_complete` (`009_Assistant_Onboarding`), a bool defaulting
-to `false` until explicitly set; `wake_word_enabled` (`011_Wake_Word`); and
-`stt_enabled` (`012_Speech_To_Text`) — the latter two both bools defaulting
-to `true`, independently gating the wake-word and STT runtimes' startup
-(read once at startup, not hot-reloaded — see
-`docs/features/011_Wake_Word.md`/`012_Speech_To_Text.md`). None of the
-three is in the table above because there's no "env-driven default"
-concept for any of them, only the DB override.
+The settings domain also manages keys with no env-var counterpart at all:
+`onboarding_complete` (`009_Assistant_Onboarding`), a bool defaulting to
+`false` until explicitly set; and `wake_word_enabled`/`stt_enabled`/
+`tts_enabled` (`011`/`012`/`013`) — all three bools defaulting to `true`,
+independently gating each voice-pipeline runtime's startup (read once at
+startup, not hot-reloaded — see
+`docs/features/011_Wake_Word.md`/`012_Speech_To_Text.md`/`013_Text_To_Speech.md`).
+None of these is in the table above because there's no "env-driven
+default" concept for any of them, only the DB override.
 `GET /api/v1/config`/`GET /api/v1/health` don't expose any of them (only
 `GET /api/v1/settings` does); `onboarding_complete` is read purely by
 `AppShell`'s onboarding-redirect gate.

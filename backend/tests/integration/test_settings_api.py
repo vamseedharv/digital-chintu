@@ -13,6 +13,8 @@ def test_get_settings_returns_env_defaults_when_nothing_is_overridden(client: Te
         "wake_word": "Hey Chintu",
         "wake_word_enabled": True,
         "stt_enabled": True,
+        "tts_enabled": True,
+        "tts_voice": "en_US-lessac-low",
     }
 
 
@@ -28,6 +30,8 @@ def test_patch_updates_app_name_and_returns_the_new_value(client: TestClient) ->
         "wake_word": "Hey Jarvis",
         "wake_word_enabled": True,
         "stt_enabled": True,
+        "tts_enabled": True,
+        "tts_voice": "en_US-lessac-low",
     }
 
 
@@ -42,6 +46,8 @@ def test_patch_updates_default_theme_and_returns_the_new_value(client: TestClien
         "wake_word": "Hey Chintu",
         "wake_word_enabled": True,
         "stt_enabled": True,
+        "tts_enabled": True,
+        "tts_voice": "en_US-lessac-low",
     }
 
 
@@ -65,6 +71,8 @@ def test_a_partial_update_leaves_the_other_field_unchanged(client: TestClient) -
         "wake_word": "Hey Jarvis",
         "wake_word_enabled": True,
         "stt_enabled": True,
+        "tts_enabled": True,
+        "tts_voice": "en_US-lessac-low",
     }
 
 
@@ -79,6 +87,8 @@ def test_an_empty_update_is_a_no_op(client: TestClient) -> None:
         "wake_word": "Hey Chintu",
         "wake_word_enabled": True,
         "stt_enabled": True,
+        "tts_enabled": True,
+        "tts_voice": "en_US-lessac-low",
     }
 
 
@@ -151,6 +161,8 @@ def test_skipping_onboarding_does_not_touch_app_name_or_theme(client: TestClient
         "wake_word": "Hey Jarvis",
         "wake_word_enabled": True,
         "stt_enabled": True,
+        "tts_enabled": True,
+        "tts_voice": "en_US-lessac-low",
     }
 
 
@@ -233,6 +245,64 @@ def test_stt_enabled_and_wake_word_enabled_are_independent(client: TestClient) -
 
     assert response.json()["stt_enabled"] is False
     assert response.json()["wake_word_enabled"] is True
+
+
+def test_tts_enabled_defaults_to_true(client: TestClient) -> None:
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["tts_enabled"] is True
+
+
+def test_patch_can_disable_tts(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"tts_enabled": False})
+
+    assert response.status_code == 200
+    assert response.json()["tts_enabled"] is False
+
+
+def test_tts_enabled_persists_across_requests(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"tts_enabled": False})
+
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["tts_enabled"] is False
+
+
+def test_tts_voice_defaults_to_the_env_configured_voice(client: TestClient) -> None:
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["tts_voice"] == "en_US-lessac-low"
+
+
+def test_patch_can_change_tts_voice(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"tts_voice": "en_US-amy-medium"})
+
+    assert response.status_code == 200
+    assert response.json()["tts_voice"] == "en_US-amy-medium"
+
+
+def test_tts_voice_persists_across_requests(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"tts_voice": "en_US-amy-medium"})
+
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["tts_voice"] == "en_US-amy-medium"
+
+
+def test_patch_rejects_a_blank_tts_voice(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"tts_voice": "   "})
+
+    assert response.status_code == 422
+
+
+def test_tts_enabled_and_wake_word_enabled_are_independent(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"tts_enabled": False})
+
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["tts_enabled"] is False
+    assert response.json()["wake_word_enabled"] is True
+    assert response.json()["stt_enabled"] is True
 
 
 def test_openapi_schema_documents_the_settings_endpoint(client: TestClient) -> None:

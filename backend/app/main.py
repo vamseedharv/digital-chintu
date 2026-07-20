@@ -15,6 +15,7 @@ from app.core.plugins import DiscoveredPlugin, discover_plugins, register_plugin
 from app.core.scheduler import scheduler
 from app.core.voice.runtime import WakeWordRuntime
 from app.core.voice.stt_runtime import SttRuntime
+from app.core.voice.tts_runtime import TtsRuntime
 from app.db.session import get_db
 from app.repositories.settings_repository import SettingsRepository
 from app.services.settings_service import SettingsService
@@ -36,6 +37,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     wake_word_runtime: WakeWordRuntime = app.state.wake_word_runtime
     stt_runtime: SttRuntime = app.state.stt_runtime
+    tts_runtime: TtsRuntime = app.state.tts_runtime
     try:
         # Resolve via whatever get_db dependency is currently installed
         # (respects test overrides — see tests/conftest.py's make_test_client
@@ -44,7 +46,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         with contextmanager(db_dependency)() as db:
             effective_settings = SettingsService(SettingsRepository(db)).get_effective_settings()
     except Exception:
-        logger.exception("Failed to resolve voice-pipeline settings; leaving both disabled")
+        logger.exception("Failed to resolve voice-pipeline settings; leaving all disabled")
         effective_settings = None
 
     try:
@@ -61,6 +63,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.exception("STT runtime failed to start")
 
     try:
+        tts_enabled = effective_settings.tts_enabled if effective_settings else False
+        tts_voice = effective_settings.tts_voice if effective_settings else get_settings().tts_voice
+        await tts_runtime.start(enabled=tts_enabled, voice=tts_voice)
+    except Exception:
+        logger.exception("TTS runtime failed to start")
+
+    try:
         yield
     finally:
         for item in plugins:
@@ -70,6 +79,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 await item.plugin.on_shutdown()
             except Exception:
                 logger.exception("Plugin '%s' failed to shut down", item.plugin.metadata.slug)
+        try:
+            await tts_runtime.stop()
+        except Exception:
+            logger.exception("TTS runtime failed to stop")
         try:
             await stt_runtime.stop()
         except Exception:
@@ -102,8 +115,9 @@ def create_app() -> FastAPI:
 
     # No DB access here — dependency overrides (see tests/conftest.py) aren't
     # installed until after create_app() returns, so the DB-backed
-    # wake_word_enabled/stt_enabled toggles are resolved later, in
-    # lifespan(). Constructing these runtimes needs no DB and is always safe.
+    # wake_word_enabled/stt_enabled/tts_enabled/tts_voice settings are
+    # resolved later, in lifespan(). Constructing these runtimes needs no
+    # DB and is always safe.
     app.state.wake_word_runtime = WakeWordRuntime(
         model_name=settings.wake_word_model,
         sensitivity=settings.wake_word_sensitivity,
@@ -115,6 +129,7 @@ def create_app() -> FastAPI:
         utterance_seconds=settings.stt_utterance_seconds,
         audio_device=settings.voice_audio_device,
     )
+    app.state.tts_runtime = TtsRuntime(models_dir=settings.tts_models_dir)
 
     return app
 

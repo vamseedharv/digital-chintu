@@ -33,6 +33,8 @@ class SettingsService:
             overrides, SettingKey.WAKE_WORD_ENABLED, default=True
         )
         stt_enabled = self._bool_override(overrides, SettingKey.STT_ENABLED, default=True)
+        tts_enabled = self._bool_override(overrides, SettingKey.TTS_ENABLED, default=True)
+        tts_voice = overrides.get(SettingKey.TTS_VOICE, defaults.tts_voice)
 
         return EffectiveSettings(
             app_name=app_name,
@@ -41,6 +43,8 @@ class SettingsService:
             wake_word=wake_word,
             wake_word_enabled=wake_word_enabled,
             stt_enabled=stt_enabled,
+            tts_enabled=tts_enabled,
+            tts_voice=tts_voice,
         )
 
     @staticmethod
@@ -63,3 +67,10 @@ class SettingsService:
 
     def update_stt_enabled(self, value: bool) -> None:
         self._repository.set(SettingKey.STT_ENABLED, "true" if value else "false")
+
+    def update_tts_enabled(self, value: bool) -> None:
+        self._repository.set(SettingKey.TTS_ENABLED, "true" if value else "false")
+
+    def update_tts_voice(self, value: str) -> None:
+        validated = validate_short_text(value, "tts_voice")
+        self._repository.set(SettingKey.TTS_VOICE, validated)

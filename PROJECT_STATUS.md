@@ -29,41 +29,51 @@ two narrow, non-blocking, now-tracked gaps — see
 [ROADMAP.md](ROADMAP.md)'s Phase 0 table). No reminders, AI, or media
 integrations exist yet, and no real plugin has been built on top of the
 plugin extension point. Phase 1 (Plugin Framework) is done. **Phase 2
-(Voice Pipeline) is underway**: `011_Wake_Word` and `012_Speech_To_Text`
-integrate OpenWakeWord and whisper.cpp as a single opt-in capability
-(`backend/app/core/voice/`) — the backend always boots safely without it,
-with a documented push-to-talk fallback (`POST /api/v1/wake-word/trigger`,
-which now also drives transcription) always available regardless of
-hardware. `012` subscribes to `011`'s event bus with no changes to `011`'s
-own code. `013_Text_To_Speech` onward haven't started per
-[ROADMAP.md](ROADMAP.md).
+(Voice Pipeline)'s core trio is done**: `011_Wake_Word`, `012_Speech_To_Text`,
+and `013_Text_To_Speech` integrate OpenWakeWord, whisper.cpp, and Piper as
+a single opt-in capability (`backend/app/core/voice/`) — the backend
+always boots safely without it, with a documented push-to-talk fallback
+(`POST /api/v1/wake-word/trigger`, which now also drives transcription)
+always available regardless of hardware. `012` subscribes to `011`'s event
+bus with no changes to `011`'s own code; `013` is a plain request-driven
+service (`POST /api/v1/tts/speak`) any future feature can call directly.
+Note: `piper-tts` is GPL-3.0-or-later (unlike the other two ML deps) —
+flagged to and confirmed with the project owner, mitigated by the same
+opt-in/never-bundled pattern. `014_Conversation_UI` onward haven't started
+per [ROADMAP.md](ROADMAP.md).
 
 ## What exists today
 
 | Area | State |
 |---|---|
-| Backend | FastAPI app factory, Clean Architecture layer folders (`api/core/domain/services/repositories/db`), typed/validated env-driven config (assistant name, wake word, theme, language, dev/prod profiles — see `docs/architecture/01_SYSTEM_ARCHITECTURE.md`), structured logging, APScheduler (wired, no jobs), a plugin extension point (discovery/interface/dynamic router registration, no real plugin yet — `docs/architecture/05_PLUGIN_SDK.md`), an opt-in local voice pipeline (`core/voice/`: OpenWakeWord + whisper.cpp — always degrades gracefully without the `voice` extra installed, push-to-talk fallback always available — `docs/features/011_Wake_Word.md`/`012_Speech_To_Text.md`), a settings domain (DB-backed `app_name`/`default_theme`/`onboarding_complete`/`wake_word_enabled`/`stt_enabled` overrides — `docs/architecture/03_DATABASE_DESIGN.md`), six endpoint modules (`/api/v1/health`, `/api/v1/config`, `/api/v1/plugins`, `/api/v1/settings`, `/api/v1/wake-word`, `/api/v1/stt`) — all added since the `v0.2.0` freeze, not yet part of a tagged release |
-| Frontend | React + TypeScript + Vite + Tailwind v4 — application shell (`app/`: `AppShell`, router, nav, onboarding-redirect gate), routed pages (`routes/`: **dashboard** (widget grid: greeting, clock, health check, placeholder tiles — `components/dashboard/`), **settings** (`SettingsPage`, `TextField`/`SelectField`), **onboarding** (`OnboardingPage` — full-screen, sibling of `AppShell`), 404, error), a reusable component library (`components/ui/`, `components/layout/`), dark/light theme (persisted). Not touched by `011_Wake_Word`/`012_Speech_To_Text` — no frontend surface for either yet. |
+| Backend | FastAPI app factory, Clean Architecture layer folders (`api/core/domain/services/repositories/db`), typed/validated env-driven config (assistant name, wake word, theme, language, dev/prod profiles — see `docs/architecture/01_SYSTEM_ARCHITECTURE.md`), structured logging, APScheduler (wired, no jobs), a plugin extension point (discovery/interface/dynamic router registration, no real plugin yet — `docs/architecture/05_PLUGIN_SDK.md`), an opt-in local voice pipeline (`core/voice/`: OpenWakeWord + whisper.cpp + Piper — always degrades gracefully without the `voice` extra installed, push-to-talk fallback always available — `docs/features/011_Wake_Word.md`/`012_Speech_To_Text.md`/`013_Text_To_Speech.md`), a settings domain (DB-backed `app_name`/`default_theme`/`onboarding_complete`/`wake_word_enabled`/`stt_enabled`/`tts_enabled`/`tts_voice` overrides — `docs/architecture/03_DATABASE_DESIGN.md`), seven endpoint modules (`/api/v1/health`, `/api/v1/config`, `/api/v1/plugins`, `/api/v1/settings`, `/api/v1/wake-word`, `/api/v1/stt`, `/api/v1/tts`) — all added since the `v0.2.0` freeze, not yet part of a tagged release |
+| Frontend | React + TypeScript + Vite + Tailwind v4 — application shell (`app/`: `AppShell`, router, nav, onboarding-redirect gate), routed pages (`routes/`: **dashboard** (widget grid: greeting, clock, health check, placeholder tiles — `components/dashboard/`), **settings** (`SettingsPage`, `TextField`/`SelectField`), **onboarding** (`OnboardingPage` — full-screen, sibling of `AppShell`), 404, error), a reusable component library (`components/ui/`, `components/layout/`), dark/light theme (persisted). Not touched by `011`/`012`/`013` — no frontend surface for the voice pipeline yet. |
 | Database | SQLite via SQLAlchemy, migrated with Alembic — **`settings` table, the first real model** (`docs/architecture/03_DATABASE_DESIGN.md`) |
 | Docker | Both services containerized, multi-arch, healthchecked, resource-limited, wired via `docker-compose.yml`; backend image now runs `alembic upgrade head` before serving. Does not bundle the voice pipeline's optional `voice` dependencies or audio device passthrough — see `docs/architecture/07_DEPLOYMENT.md`. |
 | CI | GitHub Actions: backend (Linux+Windows), frontend (Linux) — lint, type-check, `import-linter` (backend) + `import/no-restricted-paths` (frontend), tests |
-| Tests | 157 backend (unit+integration) + 112 frontend (unit+integration) + 7 E2E — all passing, all added/grown since the `v0.2.0` freeze |
+| Tests | 178 backend (unit+integration) + 112 frontend (unit+integration) + 7 E2E — all passing, all added/grown since the `v0.2.0` freeze |
 | Docs | Architecture docs (`docs/architecture/`) and guides (`docs/guides/`) filled in for what's actually implemented; `CONTRIBUTING.md`/`DEVELOPMENT.md` now exist at the repo root |
 
 ## Test coverage
 
 | Package | Tests | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|---|
-| Backend (Pytest) | 108 | 99% | — | — | — |
+| Backend (Pytest) | 178 | 92% | — | — | — |
 | Frontend (Vitest) | 112 | 98.57% | 97.12% | 100% | 99.47% |
 | E2E (Playwright) | 7 | n/a | n/a | n/a | n/a |
 
-Remaining gaps are deliberate, not overlooked (`backend/app/db/base.py`'s
-`DeclarativeBase` is now exercised by `SettingModel` and no longer one of
-them): `ThemeProvider`'s SSR guard (untestable in jsdom without mocking the
-mock), and `MobileNav`'s `!first || !last` empty-focusable-list guard (defensive —
-the drawer always renders at least a close button and one nav link in
-practice). See
+Backend coverage dropped from 99% (pre-`011`) to 92% by design, not
+regression: `core/voice/{audio,engine,stt_engine,tts_engine}.py`'s real
+`sounddevice`/`openwakeword`/`pywhispercpp`/`piper-tts` integration lines
+are untestable without those optional dependencies installed (the `voice`
+extra is deliberately never installed in CI — see
+`docs/features/011_Wake_Word.md`), plus a handful of defensive
+catch-blocks in `main.py`'s lifespan. Same class of deliberate gap as
+`backend/app/db/base.py`'s `DeclarativeBase` before it. Frontend gaps
+unchanged: `ThemeProvider`'s SSR guard (untestable in jsdom without mocking
+the mock), and `MobileNav`'s `!first || !last` empty-focusable-list guard
+(defensive — the drawer always renders at least a close button and one nav
+link in practice). See
 [docs/architecture/08_TESTING_STRATEGY.md](docs/architecture/08_TESTING_STRATEGY.md).
 
 ## Platform verification

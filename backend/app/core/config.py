@@ -87,6 +87,35 @@ class Settings(BaseSettings):
     # How long to record after a wake event before transcribing.
     stt_utterance_seconds: float = Field(default=5.0, ge=1.0, le=30.0)
 
+    # Text-to-speech (docs/features/013_Text_To_Speech.md). Also an opt-in
+    # `voice` extra (`piper-tts`) — but note piper-tts's actively-maintained
+    # package is GPL-3.0-or-later (the original MIT rhasspy/piper is
+    # archived/unmaintained), unlike the other voice-pipeline deps. Kept
+    # strictly opt-in and never bundled/distributed by this repo — see
+    # 07_DEPLOYMENT.md's "Text-to-Speech" section for the full rationale.
+    # "en_US-lessac-low" is the default deliberately: the low quality tier
+    # is 3-5x faster than high on constrained hardware, and lessac is the
+    # voice used throughout Piper's own reference documentation.
+    #
+    # Unlike wake_word_model/stt_model, this default is *also* exposed as a
+    # genuinely DB-overridable setting (`tts_voice`, see domain/settings.py)
+    # — "voice selection exposed via Settings" is an explicit deliverable
+    # for 013, and unlike wake-word/STT's env-only deployment knobs, an
+    # operator picking a different Piper voice is exactly the kind of
+    # per-deployment preference 008_Settings already exists for (same
+    # pattern as default_theme). Still read once at startup, not
+    # hot-reloaded — same documented limitation as wake_word_enabled/
+    # stt_enabled.
+    tts_voice: str = "en_US-lessac-low"
+    # Where downloaded voice models are cached. Defaults to the same data/
+    # directory as the SQLite database (not plugins_dir's convention, since
+    # this is process-owned cache data, not a host-authored drop-in
+    # directory). Docker overrides this to land inside the existing
+    # backend-data volume, same as DATABASE_URL, so downloaded voices
+    # survive container restarts — no network needed after the first
+    # successful download of a given voice (offline-first).
+    tts_models_dir: str = "./data/piper-voices"
+
     # Plugin extension point (docs/architecture/05_PLUGIN_SDK.md). Relative
     # paths resolve against the process's working directory, same as log_dir
     # — the default matches running `uvicorn` from `backend/` (native dev),
@@ -99,7 +128,7 @@ class Settings(BaseSettings):
     # access. See 05_PLUGIN_SDK.md's "Enabling / disabling".
     enabled_plugins: str = ""
 
-    @field_validator("app_name", "wake_word_model", "stt_model")
+    @field_validator("app_name", "wake_word_model", "stt_model", "tts_voice")
     @classmethod
     def _not_blank(cls, value: str, info: ValidationInfo) -> str:
         return validate_short_text(value, info.field_name or "value")

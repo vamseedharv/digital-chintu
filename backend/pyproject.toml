@@ -27,20 +27,30 @@ dev = [
     "import-linter>=2.0,<3.0",
 ]
 # Local voice pipeline (wake-word: docs/features/011_Wake_Word.md; speech-
-# to-text: docs/features/012_Speech_To_Text.md) — deliberately NOT a base
-# dependency. openwakeword/onnxruntime/pywhispercpp aren't guaranteed to
-# have prebuilt wheels on every Raspberry Pi architecture, and sounddevice
-# needs a native PortAudio library that doesn't exist in Docker/CI at all.
-# The backend must boot and stay healthy with this group absent (see
-# app/core/voice/) — install with `pip install '.[voice]'` on hardware
-# that's been checked against docs/architecture/07_DEPLOYMENT.md's resource
-# notes first.
+# to-text: docs/features/012_Speech_To_Text.md; text-to-speech:
+# docs/features/013_Text_To_Speech.md) — deliberately NOT a base
+# dependency. openwakeword/onnxruntime/pywhispercpp/piper-tts aren't
+# guaranteed to have prebuilt wheels on every Raspberry Pi architecture,
+# and sounddevice needs a native PortAudio library that doesn't exist in
+# Docker/CI at all. The backend must boot and stay healthy with this group
+# absent (see app/core/voice/) — install with `pip install '.[voice]'` on
+# hardware that's been checked against docs/architecture/07_DEPLOYMENT.md's
+# resource notes first.
+#
+# NOTE on piper-tts specifically: the actively-maintained package is
+# GPL-3.0-or-later (OHF-Voice/piper1-gpl; the original MIT rhasspy/piper is
+# archived/unmaintained since Oct 2025). It's listed here, opt-in, on the
+# same basis as the CC-BY-NC-SA-4.0 openwakeword models above: this repo
+# never bundles or distributes it — an operator's own `pip install
+# '.[voice]'` is what pulls it in. See 07_DEPLOYMENT.md's "Text-to-Speech"
+# section.
 voice = [
     "openwakeword>=0.6,<1.0",
     "onnxruntime>=1.18,<2.0",
     "sounddevice>=0.5,<1.0",
     "numpy>=1.26,<3.0",
     "pywhispercpp>=1.2,<2.0",
+    "piper-tts>=1.5,<2.0",
 ]
 
 [build-system]

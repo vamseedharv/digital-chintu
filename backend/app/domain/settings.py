@@ -21,6 +21,8 @@ class SettingKey(StrEnum):
     ONBOARDING_COMPLETE = "onboarding_complete"
     WAKE_WORD_ENABLED = "wake_word_enabled"
     STT_ENABLED = "stt_enabled"
+    TTS_ENABLED = "tts_enabled"
+    TTS_VOICE = "tts_voice"
 
 
 @dataclass(frozen=True)
@@ -34,7 +36,13 @@ class EffectiveSettings:
     `wake_word_enabled` defaults to `True` and is the on/off toggle for
     always-on listening (see docs/features/011_Wake_Word.md). `stt_enabled`
     is the same pattern for speech-to-text (see
-    docs/features/012_Speech_To_Text.md), also defaulting to `True`."""
+    docs/features/012_Speech_To_Text.md), also defaulting to `True`.
+    `tts_voice` follows `app_name`/`default_theme`'s pattern (DB override,
+    else the env default) rather than `wake_word`/`stt`'s deployment-only
+    knobs — voice selection is meant to be a genuine per-deployment
+    preference, not just infra config (see
+    docs/features/013_Text_To_Speech.md); `tts_enabled` mirrors
+    `wake_word_enabled`/`stt_enabled`."""
 
     app_name: str
     default_theme: Theme
@@ -42,3 +50,5 @@ class EffectiveSettings:
     wake_word: str
     wake_word_enabled: bool
     stt_enabled: bool
+    tts_enabled: bool
+    tts_voice: str

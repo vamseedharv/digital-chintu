@@ -9,6 +9,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Text-to-speech (`backend/app/core/voice/tts_*.py`, `013_Text_To_Speech`):
+  an **opt-in** Piper integration (`piper-tts`, added to the same `voice`
+  extras group `011`/`012` introduced), architecturally the odd one out
+  among the three voice-pipeline features so far — request-driven, not
+  event-driven: `TtsRuntime.synthesize(text) -> bytes` is a plain call any
+  backend code can make, exposed over HTTP as `POST /api/v1/tts/speak`
+  (returns `audio/wav`; `503` with a reason when unavailable, `422` for
+  blank/over-length input) alongside `GET /api/v1/tts/status`.
+- **Licensing note, flagged and confirmed with the project owner before
+  writing any code**: the actively-maintained `piper-tts` package is
+  GPL-3.0-or-later (the original MIT `rhasspy/piper` is archived/
+  unmaintained since Oct 2025) — a different situation from `011`'s
+  OpenWakeWord, where only the model *weights* carry a restrictive
+  license, not the code. Mitigated the same way every optional ML
+  dependency in this pipeline is: listed only in the opt-in `voice` extras
+  group, never bundled or distributed by this repo.
+- Offline-first voice provisioning: a voice's `.onnx` file is downloaded
+  once via `python -m piper.download_voices` on first use and cached under
+  `TTS_MODELS_DIR` (inside the existing `backend-data` Docker volume, so it
+  survives container restarts) — every later startup needs no network.
+  `en_US-lessac-low` is the default (Piper's low quality tier, 3-5x faster
+  than high on constrained hardware — documented trade-off in
+  `docs/architecture/07_DEPLOYMENT.md`, sourced from community benchmarks,
+  not measured on physical Pi hardware).
+- `tts_voice` is a new DB-managed setting that, unlike `wake_word_model`/
+  `stt_model`'s env-only deployment knobs, is genuinely DB-overridable via
+  `PATCH /api/v1/settings` — following `app_name`/`default_theme`'s
+  pattern instead, since voice selection is a real per-deployment
+  preference ("voice selection exposed via Settings" was an explicit
+  deliverable). New `tts_enabled` setting mirrors `wake_word_enabled`/
+  `stt_enabled`, independent of both.
+- Backend tests: `tests/unit/test_tts_runtime.py` (fake-engine-driven;
+  asserts returned audio is *structurally* valid WAV, not a subjective
+  quality check, per this feature's test-plan constraint; reuses `012`'s
+  synthetic WAV fixture as canned engine output), `tests/integration/test_tts_api.py`
+  (including a real end-to-end success test — unlike `011`/`012`, which
+  only needed to test the unavailable path at the integration level, this
+  one swaps in a fake engine before the app's lifespan runs and asserts a
+  full HTTP round-trip: 200, `audio/wav`, valid WAV bytes). Existing
+  settings tests updated for the two new fields.
+
+No intent routing or conversation UI (`014`/`015`, not started) — this is
+the third and final planned voice-pipeline stage for Phase 2's core trio.
+See `docs/features/013_Text_To_Speech.md` (Status: Done).
+
 - Speech-to-text (`backend/app/core/voice/stt_*.py`, `012_Speech_To_Text`):
   an **opt-in** whisper.cpp integration (`pywhispercpp`, added to the same
   `voice` extras group `011_Wake_Word` introduced) that subscribes to

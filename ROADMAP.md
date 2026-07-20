@@ -42,24 +42,38 @@ No real plugin exists yet; that's Phase 8 (`041_Home_Assistant`,
 
 ## Phase 2 — Voice Pipeline — 🔄 In progress
 
-`011_Wake_Word` (✅ Done — see
-[docs/features/011_Wake_Word.md](docs/features/011_Wake_Word.md)) and
-`012_Speech_To_Text` (✅ Done — see
-[docs/features/012_Speech_To_Text.md](docs/features/012_Speech_To_Text.md)),
-`013_Text_To_Speech`, `014_Conversation_UI`, `031_Voice_Settings`,
-`032_Multilingual`. Depends on OpenWakeWord / Whisper.cpp / Piper (per
+`011_Wake_Word`, `012_Speech_To_Text`, and `013_Text_To_Speech` — the core
+voice trio — are all ✅ Done (see
+[docs/features/011_Wake_Word.md](docs/features/011_Wake_Word.md)/
+[012_Speech_To_Text.md](docs/features/012_Speech_To_Text.md)/
+[013_Text_To_Speech.md](docs/features/013_Text_To_Speech.md)).
+`014_Conversation_UI`, `031_Voice_Settings`, `032_Multilingual` haven't
+started. Depends on OpenWakeWord / Whisper.cpp / Piper (per
 [docs/Foundation/04_Tech_Stack.md](docs/Foundation/04_Tech_Stack.md)).
-Both `011` and `012` validated Raspberry Pi resource constraints early, as
-intended — published/community numbers only (no physical Pi was
-available), documented in
+
+All three validated Raspberry Pi resource constraints early, as intended —
+published/community numbers only (no physical Pi was available),
+documented in
 [docs/architecture/07_DEPLOYMENT.md](docs/architecture/07_DEPLOYMENT.md)'s
-"Voice / Wake Word & Speech-to-Text" section — and both shipped as a single
-**opt-in** `voice` dependency group precisely because of that uncertainty,
-with a push-to-talk fallback always available regardless of hardware. `012`
-was built entirely as a subscriber to `011`'s wake-word event bus, with no
-changes to `011`'s own code, proving that handoff design works. `013`/`014`/
-`031`/`032` haven't started; the same resource-validate-before-assuming
-approach should apply to Piper when it does.
+"Voice / Wake Word, Speech-to-Text & Text-to-Speech" section — and all
+three shipped in a single **opt-in** `voice` dependency group precisely
+because of that uncertainty, with a push-to-talk fallback always available
+regardless of hardware. `012` and `013` were both built as consumers of
+`011`'s design rather than requiring changes to it: `012` subscribes to
+`011`'s wake-word event bus, `013` is a plain request-driven service any
+future feature (including `012`'s own transcriptions, once `015` routes
+them) can call — proving the extension points hold up in practice, not
+just on paper.
+
+`013` surfaced a real, non-technical trade-off worth carrying forward:
+Piper's actively-maintained package is GPL-3.0-or-later (unlike the other
+two ML dependencies, which are permissively licensed with only model
+*weights* restricted) — flagged to and confirmed with the project owner
+before integrating, mitigated by the same opt-in/never-bundled pattern
+already used for OpenWakeWord's non-commercial model license. Worth
+applying the same "surface licensing surprises before coding" discipline
+to any future dependency in this pipeline (e.g. if a different/larger
+Piper voice or an alternative TTS engine is considered later).
 
 ## Phase 3 — AI & Context
 

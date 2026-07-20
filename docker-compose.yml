@@ -33,6 +33,11 @@ services:
       VOICE_AUDIO_DEVICE: ${VOICE_AUDIO_DEVICE:-}
       STT_MODEL: ${STT_MODEL:-tiny.en}
       STT_UTTERANCE_SECONDS: ${STT_UTTERANCE_SECONDS:-5.0}
+      TTS_VOICE: ${TTS_VOICE:-en_US-lessac-low}
+      # Fixed, not templated (like PLUGINS_DIR/DATABASE_URL above) — must
+      # land inside the backend-data volume below so downloaded voices
+      # persist across container restarts.
+      TTS_MODELS_DIR: /app/data/piper-voices
     volumes:
       - backend-data:/app/data
       - backend-logs:/app/logs
