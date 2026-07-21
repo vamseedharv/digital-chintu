@@ -100,6 +100,10 @@ async def test_a_detection_publishes_an_event_with_the_preroll_buffer() -> None:
     await runtime.start(enabled=True)
     assert runtime.status.listening is True
     assert runtime.status.model == "hey_jarvis"
+    # Regression check: an earlier version left the pre-start placeholder
+    # reason ("has not started yet") in place even after successfully
+    # starting, which was misleading on a genuinely-listening runtime.
+    assert runtime.status.reason is None
 
     await asyncio.wait_for(got_event.wait(), timeout=1)
     await runtime.stop()

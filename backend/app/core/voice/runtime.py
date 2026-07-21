@@ -94,6 +94,7 @@ class WakeWordRuntime:
 
         self._task = asyncio.create_task(self._listen_loop(engine, audio_source))
         self._listening = True
+        self._reason = None
 
     async def stop(self) -> None:
         if self._task is None:
