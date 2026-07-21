@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.plugins import DiscoveredPlugin, discover_plugins, register_plugins
 from app.core.scheduler import scheduler
+from app.core.voice.conversation_hub import ConversationHub
 from app.core.voice.runtime import WakeWordRuntime
 from app.core.voice.stt_runtime import SttRuntime
 from app.core.voice.tts_runtime import TtsRuntime
@@ -38,6 +39,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     wake_word_runtime: WakeWordRuntime = app.state.wake_word_runtime
     stt_runtime: SttRuntime = app.state.stt_runtime
     tts_runtime: TtsRuntime = app.state.tts_runtime
+    conversation_hub: ConversationHub = app.state.conversation_hub
     try:
         # Resolve via whatever get_db dependency is currently installed
         # (respects test overrides — see tests/conftest.py's make_test_client
@@ -70,8 +72,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.exception("TTS runtime failed to start")
 
     try:
+        # No DB-backed enable/disable of its own — it's a passive observer
+        # of the buses above, so it inherently reflects whatever those are
+        # already doing (see docs/features/014_Conversation_UI.md).
+        await conversation_hub.start()
+    except Exception:
+        logger.exception("Conversation hub failed to start")
+
+    try:
         yield
     finally:
+        try:
+            await conversation_hub.stop()
+        except Exception:
+            logger.exception("Conversation hub failed to stop")
         for item in plugins:
             if not item.enabled:
                 continue
@@ -130,6 +144,9 @@ def create_app() -> FastAPI:
         audio_device=settings.voice_audio_device,
     )
     app.state.tts_runtime = TtsRuntime(models_dir=settings.tts_models_dir)
+    app.state.conversation_hub = ConversationHub(
+        thinking_after_seconds=settings.stt_utterance_seconds
+    )
 
     return app
 

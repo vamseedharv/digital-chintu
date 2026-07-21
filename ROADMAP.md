@@ -42,13 +42,15 @@ No real plugin exists yet; that's Phase 8 (`041_Home_Assistant`,
 
 ## Phase 2 — Voice Pipeline — 🔄 In progress
 
-`011_Wake_Word`, `012_Speech_To_Text`, and `013_Text_To_Speech` — the core
-voice trio — are all ✅ Done (see
+`011_Wake_Word`, `012_Speech_To_Text`, `013_Text_To_Speech`, and
+`014_Conversation_UI` — the core voice trio plus its visible front-end —
+are all ✅ Done (see
 [docs/features/011_Wake_Word.md](docs/features/011_Wake_Word.md)/
 [012_Speech_To_Text.md](docs/features/012_Speech_To_Text.md)/
-[013_Text_To_Speech.md](docs/features/013_Text_To_Speech.md)).
-`014_Conversation_UI`, `031_Voice_Settings`, `032_Multilingual` haven't
-started. Depends on OpenWakeWord / Whisper.cpp / Piper (per
+[013_Text_To_Speech.md](docs/features/013_Text_To_Speech.md)/
+[014_Conversation_UI.md](docs/features/014_Conversation_UI.md)).
+`031_Voice_Settings`, `032_Multilingual` haven't started. Depends on
+OpenWakeWord / Whisper.cpp / Piper (per
 [docs/Foundation/04_Tech_Stack.md](docs/Foundation/04_Tech_Stack.md)).
 
 All three validated Raspberry Pi resource constraints early, as intended —
@@ -74,6 +76,21 @@ already used for OpenWakeWord's non-commercial model license. Worth
 applying the same "surface licensing surprises before coding" discipline
 to any future dependency in this pipeline (e.g. if a different/larger
 Piper voice or an alternative TTS engine is considered later).
+
+`014` closes out the core build-out: this app's first WebSocket connection
+(`GET /api/v1/conversation/ws`), and — with `015_Intent_Router` (Phase 3)
+not started yet — an explicit placeholder for the "response" half of a
+conversation: it echoes the transcript back through TTS rather than
+generating one, confirmed with the project owner as the right scope
+before coding, not assumed. Both `013` and `014` were built purely as
+*consumers* of `011`'s design (`012`'s bus subscription, `013`'s callable
+service, `014`'s dual bus subscription) with zero changes to `011`'s own
+code across three consuming features now — the strongest evidence yet
+that this phase's "define the interface now" discipline actually paid
+off. `014`'s own testing caught a real concurrency bug (a stale WebSocket
+from React StrictMode's double-effect-invoke overwriting live connection
+state) that manual testing had missed — worth remembering test coverage
+found something a human check didn't, not just confirmed the obvious.
 
 ## Phase 3 — AI & Context
 

@@ -27,7 +27,8 @@ backend (FastAPI)
 
 frontend-mobile   -- placeholder only, framework not chosen (see its README)
 plugins           -- extension point implemented (core/plugins.py); no real plugin dropped in yet
-WebSocket API     -- not registered yet; add under api/v1/ when a feature needs push updates
+WebSocket API     -- implemented: GET /api/v1/conversation/ws (014_Conversation_UI),
+                     read-only server push, see 04_API_GUIDELINES.md
 ```
 
 Both `frontend-dashboard` and `backend` also run as Docker containers, wired
@@ -40,8 +41,8 @@ it (no compiled/CI-enforced boundary yet — see "Known gaps" below):
 
 | Layer | Path | Today |
 |---|---|---|
-| HTTP interface | `api/v1/` | `router.py` aggregates endpoint routers: `health.py` (liveness), `config.py` (read-only runtime configuration), `settings.py` (read/write settings), `plugins.py` (plugin introspection), `wake_word.py` (wake-word status + push-to-talk trigger), `stt.py` (speech-to-text status), `tts.py` (text-to-speech status + `POST /speak`). `deps.py` holds shared dependency providers (`get_settings_service`). |
-| Cross-cutting | `core/` | `config.py` (pydantic-settings, env-driven), `logging.py` (console + rotating file handler), `scheduler.py` (APScheduler instance, started/stopped via the app's lifespan, no jobs registered yet), `plugins.py` (discovery, `Plugin` contract, dynamic router registration — see [05_PLUGIN_SDK.md](05_PLUGIN_SDK.md)), `voice/` — an opt-in local voice pipeline that always degrades gracefully: `011_Wake_Word`'s `events.py`/`audio.py`/`engine.py`/`runtime.py` (OpenWakeWord, event-driven), `012_Speech_To_Text`'s `stt_events.py`/`stt_engine.py`/`stt_runtime.py` (whisper.cpp, subscribes to `011`'s event bus without modifying it), and `013_Text_To_Speech`'s `tts_engine.py`/`tts_runtime.py` (Piper — request-driven, a plain `synthesize()` call rather than a bus subscriber) — see [docs/features/011_Wake_Word.md](../features/011_Wake_Word.md)/[012_Speech_To_Text.md](../features/012_Speech_To_Text.md)/[013_Text_To_Speech.md](../features/013_Text_To_Speech.md), `validation.py` (small validators shared across Pydantic models) |
+| HTTP interface | `api/v1/` | `router.py` aggregates endpoint routers: `health.py` (liveness), `config.py` (read-only runtime configuration), `settings.py` (read/write settings), `plugins.py` (plugin introspection), `wake_word.py` (wake-word status + push-to-talk trigger), `stt.py` (speech-to-text status), `tts.py` (text-to-speech status + `POST /speak`), `conversation.py` (the `GET /conversation/ws` WebSocket + status — see [04_API_GUIDELINES.md](04_API_GUIDELINES.md)). `deps.py` holds shared dependency providers (`get_settings_service`). |
+| Cross-cutting | `core/` | `config.py` (pydantic-settings, env-driven), `logging.py` (console + rotating file handler), `scheduler.py` (APScheduler instance, started/stopped via the app's lifespan, no jobs registered yet), `plugins.py` (discovery, `Plugin` contract, dynamic router registration — see [05_PLUGIN_SDK.md](05_PLUGIN_SDK.md)), `voice/` — an opt-in local voice pipeline that always degrades gracefully: `011_Wake_Word`'s `events.py`/`audio.py`/`engine.py`/`runtime.py` (OpenWakeWord, event-driven), `012_Speech_To_Text`'s `stt_events.py`/`stt_engine.py`/`stt_runtime.py` (whisper.cpp, subscribes to `011`'s event bus without modifying it), `013_Text_To_Speech`'s `tts_engine.py`/`tts_runtime.py` (Piper — request-driven, a plain `synthesize()` call rather than a bus subscriber), and `014_Conversation_UI`'s `conversation_hub.py` (subscribes to both `011`'s and `012`'s buses, broadcasting state over the app's first WebSocket) — see [docs/features/011_Wake_Word.md](../features/011_Wake_Word.md)/[012_Speech_To_Text.md](../features/012_Speech_To_Text.md)/[013_Text_To_Speech.md](../features/013_Text_To_Speech.md)/[014_Conversation_UI.md](../features/014_Conversation_UI.md), `validation.py` (small validators shared across Pydantic models) |
 | Application logic | `services/` | `settings_service.py` — resolves each managed setting's effective value (DB override or env default) and validates new values (`008_Settings`) |
 | Data access | `repositories/` | `settings_repository.py` — plain key/value reads and writes against the `settings` table |
 | Domain | `domain/` | `settings.py` — `SettingKey` (`app_name`, `default_theme`, `onboarding_complete`, `wake_word_enabled`, `stt_enabled`, `tts_enabled`, `tts_voice`), `EffectiveSettings` |
@@ -57,8 +58,11 @@ manager) together, and is the single entrypoint (`uvicorn app.main:app`).
 
 - `theme/` — `ThemeProvider` + `useTheme`, class-based dark/light toggle
   persisted to `localStorage`, defaults to OS `prefers-color-scheme`.
-- `api/` — `client.ts` (fetch wrapper + `ApiError`), `health.ts` (typed call),
-  `useHealth.ts` (hook: loading/success/error state machine).
+- `api/` — `client.ts` (fetch wrapper + `ApiError`; `apiGet`/`apiPatch`/
+  `apiPost`), `health.ts` (typed call), `useHealth.ts` (hook: loading/
+  success/error state machine), `conversation.ts` + `useConversation.ts`
+  (`014_Conversation_UI` — WebSocket URL derivation, the message protocol,
+  and the hook driving the conversation page's connection/pipeline state).
 - `components/ui/` — presentational primitives (`Button`, `LinkButton`,
   `Card`, `Spinner`, `Skeleton`, `EmptyState`, `Heading`, `Text`) that take
   state via props rather than fetching themselves.
@@ -70,12 +74,20 @@ manager) together, and is the single entrypoint (`uvicorn app.main:app`).
 - `components/dashboard/` — `WidgetCard` (shared tile shell) and the
   widgets built on it (`GreetingWidget`, `ClockWidget`,
   `PlaceholderWidget`) for the Dashboard route.
+- `components/conversation/` — `ConversationStatus` (accessible
+  idle/listening/thinking/speaking indicator, `role="status"`/`"alert"`),
+  `ConversationTranscript` (rolling, session-only history),
+  `VoiceControlButton` (push-to-talk) — all built from `components/ui/`
+  primitives, no one-off styling.
 - `app/` — the composition root: `AppShell.tsx` (sidebar/drawer layout,
   skip-to-content link, header), `router.tsx` (`react-router` route table),
   `navigation.ts` (nav item list, consumed by `NavLinks`).
 - `routes/` — page components rendered by the router: `DashboardPage` (the
   widget-hosting home screen — see [09_UI_DESIGN_SYSTEM.md](09_UI_DESIGN_SYSTEM.md)),
-  `SettingsPage`, `OnboardingPage` (`009_Assistant_Onboarding` — a full-screen
+  `ConversationPage` (`014_Conversation_UI` — a normal sidebar-navigable
+  route, unlike the full-screen `OnboardingPage` below, since it's
+  revisited repeatedly rather than a one-time flow), `SettingsPage`,
+  `OnboardingPage` (`009_Assistant_Onboarding` — a full-screen
   wizard, a sibling of `AppShell` in the route tree rather than one of its
   children, so it renders without sidebar/nav chrome), `NotFoundPage` (404),
   `ErrorPage` (route-level error boundary).
@@ -158,9 +170,12 @@ default" concept for any of them, only the DB override.
 
 ## Known gaps (intentional, tracked for later features)
 
-- No WebSocket endpoint yet — the transport exists in FastAPI/Starlette but
-  nothing is registered. Add under `api/v1/` when a feature needs real-time
-  push (e.g. notifications, live device state).
+- ~~No WebSocket endpoint yet~~ — **closed**: `014_Conversation_UI` added
+  `GET /api/v1/conversation/ws` (`backend/app/api/v1/endpoints/conversation.py`),
+  a read-only server-push connection broadcasting voice-pipeline state —
+  see [04_API_GUIDELINES.md](04_API_GUIDELINES.md)'s WebSocket section for
+  the conventions this establishes for the next feature that needs one
+  (e.g. notifications, live device state).
 - ~~No database models/migrations~~ — **closed**: `008_Settings` introduced
   the first model (`SettingModel`, `db/models.py`) and Alembic together
   (`backend/alembic/`) — see [03_DATABASE_DESIGN.md](03_DATABASE_DESIGN.md)

@@ -9,6 +9,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Conversation UI (`014_Conversation_UI`): the visible front-end for the
+  `011`/`012`/`013` voice pipeline, and this app's **first WebSocket
+  connection** (`GET /api/v1/conversation/ws`,
+  `docs/architecture/04_API_GUIDELINES.md`'s WebSocket section is no
+  longer aspirational). `backend/app/core/voice/conversation_hub.py`'s
+  `ConversationHub` subscribes to `011`'s `wake_word_events` and `012`'s
+  `transcription_events` — **no changes to either bus's code** — and
+  broadcasts `idle`/`listening`/`thinking`/`speaking` state plus the
+  transcript to every connected client. No client-to-server WS protocol:
+  push-to-talk reuses `011`'s existing `POST /api/v1/wake-word/trigger`
+  REST endpoint instead of a redundant control channel.
+- No intent router (`015`) exists yet, so there's no real generated
+  response — flagged to and confirmed with the project owner before
+  writing code: the UI **echoes the transcript straight back through
+  TTS** (`012`'s output piped into `013`'s input), clearly labeled in the
+  UI copy as a placeholder, not real dialogue.
+- New React route `/conversation` (`ConversationPage.tsx`, a normal
+  sidebar-navigable page, not a full-screen onboarding-style flow),
+  `components/conversation/{ConversationStatus,ConversationTranscript,VoiceControlButton}`
+  built entirely from existing themed primitives, and
+  `api/{conversation.ts,useConversation.ts}` (the WS hook, following
+  `useSettings.ts`'s established two-state-machine shape). `apiPost()`
+  added to `api/client.ts`, needed for the first time here.
+- Every pipeline state change and error is exposed via
+  `role="status"`/`role="alert"` (implicit `aria-live`) — screen readers
+  announce them automatically, not just a visual indicator. This design
+  system's first use of `aria-live` for content that changes *during* a
+  session (see `docs/architecture/09_UI_DESIGN_SYSTEM.md`), deliberately
+  distinct from `ClockWidget`'s equally-deliberate silence.
+- A real bug caught by this feature's own testing, not a hypothetical:
+  React StrictMode's dev-mode double-effect-invoke left a stale
+  `WebSocket`'s delayed `close` event able to overwrite state a second,
+  correctly-open connection had already set, permanently showing
+  "Disconnected" even when connected. Fixed with the same `active` /
+  `cancelled` guard `useHealth.ts`/`useSettings.ts` already use for their
+  own fetch effects, now applied to a WebSocket effect too — caught by the
+  Playwright smoke test, not by manual testing (which had gotten lucky
+  with timing).
+- Backend tests: `tests/unit/test_conversation_hub.py` (11 tests, 100%
+  coverage — fake `MessageSink` connections driven by publishing real
+  events onto real event-bus instances), `tests/integration/test_conversation_api.py`
+  (5 tests, using Starlette's real `TestClient.websocket_connect()`).
+  Frontend: `useConversation.test.ts` (13 tests, a scriptable fake
+  `WebSocket`/`Audio`) plus 17 more across
+  `ConversationStatus`/`ConversationTranscript`/`VoiceControlButton`/
+  `ConversationPage` tests. `tests/e2e/conversation.spec.ts` — the
+  Playwright "mocked conversation turn": `page.routeWebSocket()` fully
+  replaces the real connection and scripts a complete turn, with
+  `page.route()` serving a real, valid WAV for `/tts/speak` so the test
+  needs no `piper-tts` install or audio hardware.
+
+No intent routing, no conversation history persistence — session-only,
+cleared on reload. See `docs/features/014_Conversation_UI.md` (Status:
+Done).
+
 - Text-to-speech (`backend/app/core/voice/tts_*.py`, `013_Text_To_Speech`):
   an **opt-in** Piper integration (`piper-tts`, added to the same `voice`
   extras group `011`/`012` introduced), architecturally the odd one out

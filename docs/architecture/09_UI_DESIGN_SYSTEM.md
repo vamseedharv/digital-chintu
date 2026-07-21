@@ -80,6 +80,13 @@ feature's) renders through it, so a new widget only writes its content.
 `GreetingWidget`, `ClockWidget`, and `PlaceholderWidget` build on it; see
 [docs/SDS/01_UI/012_Dashboard.md](../SDS/01_UI/012_Dashboard.md).
 
+`frontend-dashboard/src/components/conversation/` (`014_Conversation_UI`):
+`ConversationStatus` (`role="status"`/`role="alert"` announcing every
+pipeline state change and error — see Accessibility below),
+`ConversationTranscript` (reuses `Card`/`EmptyState`), `VoiceControlButton`
+(reuses `Button`'s `loading` state for its busy indicator) — all composed
+entirely from existing primitives, no new one-off styling introduced.
+
 ## Dark / light theme
 
 - `frontend-dashboard/src/theme/` — `ThemeProvider` (state + effects),
@@ -114,6 +121,18 @@ announcement: the icon carries `aria-hidden="true"`, and `Heading` is the
 only element with accessible text, so a screen reader announces the heading
 once, not the icon plus the heading. Confirmed by code inspection, not an
 actual screen reader — that still needs a human pass.
+
+`ConversationStatus` (`014_Conversation_UI`) is this design system's first
+use of `aria-live` for content that changes *during* a session, not just on
+load: pipeline state transitions (idle/listening/thinking/speaking) and
+errors are announced via `role="status"`/`role="alert"` as they happen —
+deliberately distinct from `ClockWidget`'s self-updating display, which is
+just as deliberately *not* `aria-live` (a ticking clock announcing itself
+every second would be noise). The distinguishing question for the next
+feature with live-updating content: is a change a meaningful event worth
+interrupting a screen reader user for, or ambient/high-frequency noise?
+
+
 
 ## Not implemented yet
 

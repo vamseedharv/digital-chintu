@@ -1,8 +1,10 @@
 # 04 API Guidelines
 
-Status: **four endpoint modules implemented** (`health`, `config`, `plugins`,
-`settings`) — conventions below are what they follow; apply the same
-conventions as new endpoints are added.
+Status: **eight endpoint modules implemented** (`health`, `config`, `plugins`,
+`settings`, `wake_word`, `stt`, `tts`, `conversation`) — conventions below are
+what they follow; apply the same conventions as new endpoints are added.
+`conversation` (`014_Conversation_UI`) is also the first to add a WebSocket
+route — see the WebSocket section below, which is no longer aspirational.
 
 ## REST
 
@@ -33,9 +35,44 @@ conventions as new endpoints are added.
 
 ## WebSocket
 
-Not implemented yet. When a feature needs real-time push (see
-`docs/SDS/02_Backend/022_WebSockets.md`), register it alongside the REST
-routes under `api/v1/` rather than as a separate top-level concern.
+Implemented for the first time by `014_Conversation_UI` —
+`GET /api/v1/conversation/ws`, registered in the same
+`backend/app/api/v1/endpoints/` module (`conversation.py`) as that
+feature's REST introspection endpoint, exactly as this doc previously said
+a WS route should be: alongside the REST routes under `api/v1/`, not a
+separate top-level concern. FastAPI's native `@router.websocket(...)` is
+used directly — no additional library.
+
+Conventions established, to carry forward for the next WS feature:
+
+- **Read-only server push, no client -> server protocol.** The socket only
+  ever broadcasts state; any *action* a client can take is a normal REST
+  call instead (`014` reuses `POST /api/v1/wake-word/trigger` — see
+  `docs/features/014_Conversation_UI.md`). This keeps the WS handler itself
+  trivial (`accept()`, register, loop on `receive_text()` purely to detect
+  disconnect, unregister in `finally`) and avoids a second control-plane
+  duplicating what REST already does well.
+- **A small hub class owns the fan-out**, not the endpoint function itself:
+  `ConversationHub` (`backend/app/core/voice/conversation_hub.py`) tracks
+  connected sockets in a `set` and exposes `register()`/`unregister()`/a
+  broadcast method, structurally typed against a minimal `Protocol`
+  (`send_json`) rather than FastAPI's concrete `WebSocket` class — this is
+  what let it be unit-tested with a small fake, no real socket needed (see
+  `backend/tests/unit/test_conversation_hub.py`).
+  `app/api/v1/endpoints/conversation.py`'s WS function is a thin adapter:
+  accept, hand the real socket to the hub, loop, unregister.
+  Constructed once in `create_app()` (no DB access — safe at that point,
+  same reasoning as `WakeWordRuntime`/`SttRuntime`/`TtsRuntime`), started/
+  stopped in `lifespan()` alongside them.
+- **Messages are plain JSON text frames** (`{"type": "...", ...}`), no
+  binary frames — audio itself is fetched separately over REST
+  (`POST /api/v1/tts/speak`), not streamed over the socket, to avoid
+  base64 bloat and binary-frame handling on both ends.
+- **Testing**: Starlette's `TestClient.websocket_connect()` (no extra
+  dependency) drives real integration tests against the real app —
+  publish an event onto the real event bus the hub subscribes to, then
+  assert on the exact messages received over a real (test) socket
+  connection (`backend/tests/integration/test_conversation_api.py`).
 
 ## Versioning
 
