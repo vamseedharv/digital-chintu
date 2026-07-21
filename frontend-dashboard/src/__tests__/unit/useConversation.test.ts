@@ -182,20 +182,27 @@ describe('useConversation', () => {
     })
   })
 
-  it('triggerListening() posts to the wake-word trigger endpoint', async () => {
+  it('reports mic capture as unsupported in jsdom (no getUserMedia/MediaRecorder)', () => {
+    const { result } = renderHook(() => useConversation())
+
+    expect(result.current.micCaptureSupported).toBe(false)
+  })
+
+  it('startPushToTalk() falls back to the wake-word trigger endpoint when unsupported', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
     vi.stubGlobal('fetch', fetchMock)
 
     const { result } = renderHook(() => useConversation())
 
     await act(async () => {
-      await result.current.triggerListening()
+      await result.current.startPushToTalk()
     })
 
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining('/api/v1/wake-word/trigger'),
       expect.objectContaining({ method: 'POST' }),
     )
+    expect(result.current.isRecording).toBe(false)
   })
 
   it('closes the socket on unmount', () => {
@@ -205,5 +212,154 @@ describe('useConversation', () => {
     unmount()
 
     expect(socket.closed).toBe(true)
+  })
+})
+
+describe('useConversation with browser mic capture supported', () => {
+  class FakeMediaStreamTrack {
+    stop = vi.fn()
+  }
+
+  class FakeMediaStream {
+    private tracks = [new FakeMediaStreamTrack()]
+    getTracks(): FakeMediaStreamTrack[] {
+      return this.tracks
+    }
+  }
+
+  class FakeMediaRecorder {
+    static instances: FakeMediaRecorder[] = []
+    mimeType = 'audio/webm'
+    ondataavailable: ((event: { data: Blob }) => void) | null = null
+    onstop: (() => void) | null = null
+    start = vi.fn()
+    stop = vi.fn(() => {
+      this.ondataavailable?.({ data: new Blob(['fake'], { type: 'audio/webm' }) })
+      this.onstop?.()
+    })
+
+    constructor(public stream: FakeMediaStream) {
+      FakeMediaRecorder.instances.push(this)
+    }
+  }
+
+  class FakeAudioBuffer {
+    constructor(
+      public duration: number,
+      private data: Float32Array,
+    ) {}
+    getChannelData(): Float32Array {
+      return this.data
+    }
+  }
+
+  class FakeAudioContext {
+    decodeAudioData = vi.fn().mockResolvedValue(new FakeAudioBuffer(0.1, new Float32Array(10)))
+    close = vi.fn().mockResolvedValue(undefined)
+  }
+
+  class FakeOfflineAudioContext {
+    destination = {}
+    startRendering = vi.fn().mockResolvedValue(new FakeAudioBuffer(0.1, new Float32Array(10)))
+    createBufferSource(): { buffer: unknown; connect: () => void; start: () => void } {
+      return { buffer: null, connect: vi.fn(), start: vi.fn() }
+    }
+    constructor(
+      public channels: number,
+      public length: number,
+      public sampleRate: number,
+    ) {}
+  }
+
+  let getUserMedia: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    FakeWebSocket.instances = []
+    FakeMediaRecorder.instances = []
+    vi.stubGlobal('WebSocket', FakeWebSocket)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }))
+    vi.stubGlobal('MediaRecorder', FakeMediaRecorder)
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    vi.stubGlobal('OfflineAudioContext', FakeOfflineAudioContext)
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
+    getUserMedia = vi.fn().mockResolvedValue(new FakeMediaStream())
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia },
+      configurable: true,
+    })
+    // jsdom's Blob doesn't implement arrayBuffer() (a real, standard Web
+    // API every actual browser supports) — polyfilled here purely for the
+    // test environment, same spirit as this file's existing
+    // URL.createObjectURL/revokeObjectURL patches above.
+    Blob.prototype.arrayBuffer = vi.fn().mockResolvedValue(new ArrayBuffer(8))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true })
+    delete (navigator as { mediaDevices?: unknown }).mediaDevices
+  })
+
+  it('reports mic capture as supported', () => {
+    const { result } = renderHook(() => useConversation())
+
+    expect(result.current.micCaptureSupported).toBe(true)
+  })
+
+  it('startPushToTalk() requests the mic and begins recording without an HTTP call', async () => {
+    const { result } = renderHook(() => useConversation())
+
+    await act(async () => {
+      await result.current.startPushToTalk()
+    })
+
+    expect(getUserMedia).toHaveBeenCalledWith({ audio: true })
+    expect(result.current.isRecording).toBe(true)
+  })
+
+  it('stopPushToTalk() uploads the resampled audio to /conversation/listen', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ accepted: true, reason: null }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { result } = renderHook(() => useConversation())
+    await act(async () => {
+      await result.current.startPushToTalk()
+    })
+
+    await act(async () => {
+      await result.current.stopPushToTalk()
+    })
+
+    expect(result.current.isRecording).toBe(false)
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/conversation/listen'),
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(FakeMediaRecorder.instances[0]?.stream.getTracks()[0]?.stop).toHaveBeenCalled()
+  })
+
+  it('stopPushToTalk() is a safe no-op when nothing is recording', async () => {
+    const { result } = renderHook(() => useConversation())
+
+    await act(async () => {
+      await result.current.stopPushToTalk()
+    })
+
+    expect(result.current.isRecording).toBe(false)
+  })
+
+  it('sets errorMessage when getUserMedia is denied', async () => {
+    getUserMedia.mockRejectedValueOnce(new Error('Permission denied'))
+    const { result } = renderHook(() => useConversation())
+
+    await act(async () => {
+      await result.current.startPushToTalk()
+    })
+
+    expect(result.current.isRecording).toBe(false)
+    expect(result.current.errorMessage).toBe('Microphone access was denied or unavailable.')
   })
 })

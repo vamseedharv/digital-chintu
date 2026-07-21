@@ -19,12 +19,16 @@ class WakeWordEvent:
     `audio` is a short PCM16 mono 16kHz pre-roll buffer for audio-driven
     detections (see WakeWordRuntime's `preroll_seconds`), letting a future
     STT stage start transcribing without waiting for more audio. Manual
-    triggers carry no audio — the push-to-talk endpoint receives none."""
+    triggers carry no audio — the push-to-talk endpoint receives none.
+    "browser" triggers also carry no audio here — the utterance was
+    already uploaded and handed straight to SttRuntime.transcribe_uploaded
+    (see app/api/v1/endpoints/conversation.py's POST /conversation/listen)
+    rather than captured by this runtime's own AudioSource."""
 
     model: str | None
     confidence: float
     detected_at: datetime
-    trigger: Literal["audio", "manual"]
+    trigger: Literal["audio", "manual", "browser"]
     audio: bytes | None
 
 

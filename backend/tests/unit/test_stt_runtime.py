@@ -274,3 +274,103 @@ async def test_audio_capture_failure_degrades_gracefully_without_raising() -> No
 
     assert runtime.status.last_transcription is None
     await runtime.stop()
+
+
+class _RaisingAudioSourceFactory2:
+    """A second raising factory instance so `test_a_browser_trigger_...`
+    can prove the server-side AudioSource is never touched at all —
+    raising, rather than a fake that would silently succeed, makes any
+    accidental call to it fail the test loudly."""
+
+    def __call__(self) -> _FakeAudioSource:
+        raise AssertionError("browser-triggered wake events must not open the server's own mic")
+
+
+@pytest.mark.asyncio
+async def test_a_browser_trigger_does_not_start_its_own_capture() -> None:
+    engine = _FakeEngine()
+    wake_bus = WakeWordEventBus()
+    runtime = _make_runtime(
+        engine=engine, wake_bus=wake_bus, audio_source_factory=_RaisingAudioSourceFactory2()
+    )
+    await runtime.start(enabled=True)
+
+    await wake_bus.publish(_wake_event(trigger="browser"))
+    await asyncio.sleep(0.1)
+    await runtime.stop()
+
+    assert runtime.status.last_transcription is None
+
+
+@pytest.mark.asyncio
+async def test_transcribe_uploaded_publishes_a_transcription_event() -> None:
+    engine = _FakeEngine(text="turn off the lights")
+    transcription_bus = TranscriptionEventBus()
+    received: list[TranscriptionEvent] = []
+
+    async def listener(event: TranscriptionEvent) -> None:
+        received.append(event)
+
+    transcription_bus.subscribe(listener)
+    runtime = _make_runtime(engine=engine, transcription_bus=transcription_bus)
+    await runtime.start(enabled=True)
+    wake_event = _wake_event(trigger="browser")
+
+    result = await runtime.transcribe_uploaded(b"\x00\x00" * 100, wake_event)
+    await runtime.stop()
+
+    assert result is not None
+    assert result.text == "turn off the lights"
+    assert result.wake_event is wake_event
+    assert received == [result]
+    assert engine.received_pcm == [b"\x00\x00" * 100]
+    assert runtime.status.last_transcription == "turn off the lights"
+
+
+@pytest.mark.asyncio
+async def test_transcribe_uploaded_returns_none_when_unavailable() -> None:
+    # No engine injected, and pywhispercpp genuinely isn't installed in
+    # this venv — start() leaves the runtime unavailable.
+    runtime = _make_runtime()
+    await runtime.start(enabled=True)
+
+    result = await runtime.transcribe_uploaded(b"\x00\x00" * 100, _wake_event(trigger="browser"))
+    await runtime.stop()
+
+    assert result is None
+
+
+@pytest.mark.asyncio
+async def test_transcribe_uploaded_with_empty_transcription_publishes_nothing() -> None:
+    engine = _FakeEngine(text="")
+    transcription_bus = TranscriptionEventBus()
+    received: list[TranscriptionEvent] = []
+
+    async def listener(event: TranscriptionEvent) -> None:
+        received.append(event)
+
+    transcription_bus.subscribe(listener)
+    runtime = _make_runtime(engine=engine, transcription_bus=transcription_bus)
+    await runtime.start(enabled=True)
+
+    result = await runtime.transcribe_uploaded(b"\x00\x00" * 100, _wake_event(trigger="browser"))
+    await runtime.stop()
+
+    assert result is None
+    assert received == []
+    assert runtime.status.last_transcription is None
+
+
+@pytest.mark.asyncio
+async def test_transcribe_uploaded_with_a_crashing_engine_returns_none_without_raising() -> None:
+    class _CrashingEngine:
+        def transcribe(self, pcm: bytes) -> str:
+            raise RuntimeError("boom")
+
+    runtime = _make_runtime(engine=_CrashingEngine())
+    await runtime.start(enabled=True)
+
+    result = await runtime.transcribe_uploaded(b"\x00\x00" * 100, _wake_event(trigger="browser"))
+    await runtime.stop()
+
+    assert result is None

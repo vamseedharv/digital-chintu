@@ -10,6 +10,16 @@ safely, subscribes to `011`'s existing wake-word event bus without any
 changes to that code, and hands transcribed text off through a small
 pub/sub contract the not-yet-built `015_Intent_Router` will subscribe to.
 
+**Addendum (`014`'s browser-mic capture)**: `SttRuntime` gained
+`transcribe_uploaded(pcm, wake_event)` — transcribes audio a client
+already captured and uploaded (see `POST /api/v1/conversation/listen` in
+`docs/features/014_Conversation_UI.md`), reusing the same
+transcribe-and-publish logic `_capture_and_transcribe`'s wake-triggered
+path uses, just skipping this runtime's own `AudioSource` capture step.
+`_on_wake` now also returns immediately for a `"browser"`-triggered
+`WakeWordEvent`, so the server's own mic is never opened for a turn whose
+audio already arrived from elsewhere.
+
 ## Objective
 
 Turn a wake event (real detection or push-to-talk) into transcribed text,

@@ -26,6 +26,42 @@ intelligence, clearly labeled in the UI copy itself ("Chintu echoes back
 what it heard — real responses are a future feature"). This is a
 deliberate placeholder, not an attempt to simulate real conversation.
 
+## Addendum: browser-mic capture
+
+The original push-to-talk button reused `011`'s `POST /wake-word/trigger`,
+which starts the **backend server's own** `sounddevice` microphone. That
+only works when the browser tab and the backend are the same machine — a
+phone or another laptop opening the dashboard would make the *server's*
+mic listen, not the device the person is actually holding, and never
+triggered a browser mic-permission prompt at all. Confirmed with the
+project owner: for `/conversation` to genuinely work "on any platform"
+(the multi-client vision in `docs/Foundation/01_Project_Vision.md`), the
+browser itself needs to capture and upload the audio.
+
+- `POST /api/v1/conversation/listen` — a new endpoint accepting raw
+  16-bit mono PCM at `SAMPLE_RATE_HZ` (no WAV header, no multipart). It
+  publishes a `WakeWordEvent(trigger="browser")` (the `WakeWordEvent`
+  Literal widened from `["audio","manual"]` to add `"browser"` — the one
+  necessary touch to `011`'s otherwise-untouched bus contract) so
+  `ConversationHub` reacts exactly as it already did for any other
+  trigger, then calls a new `SttRuntime.transcribe_uploaded()` — the same
+  transcribe-and-publish logic `012`'s own wake-triggered capture uses,
+  entered directly instead of via a fresh `MicrophoneAudioSource` capture.
+  `SttRuntime._on_wake` skips its own capture for `"browser"` triggers, so
+  the server's local mic is never opened for a remote client's turn.
+- `frontend-dashboard/src/api/micCapture.ts` — `isMicCaptureSupported()`
+  and `MicRecorder` (wraps `getUserMedia` + `MediaRecorder`, resamples to
+  mono 16kHz PCM16 via the browser's own `OfflineAudioContext`, not a
+  hand-rolled resampler). `VoiceControlButton` becomes a start/stop toggle
+  when supported; otherwise it falls back to the original server-mic
+  trigger, with a caption explaining why.
+- **Known limitation, not a bug**: `getUserMedia` requires a secure
+  context (HTTPS, or `localhost`/`127.0.0.1`). A phone opening
+  `http://<lan-ip>:5173` — the common self-hosted/Raspberry-Pi LAN setup
+  with no TLS — will not get a mic prompt; the UI correctly falls back to
+  the server-mic path instead. Adding TLS to a deployment is out of scope
+  here; see `docs/architecture/07_DEPLOYMENT.md`.
+
 ## User Stories
 
 - As a user, I open `/conversation`, say the wake word (or press "Press to
@@ -157,6 +193,10 @@ None.
   `{"type": "speak", "text": str}`, `{"type": "error", "message": str}`.
   No client-to-server messages.
 - `GET /api/v1/conversation/status` → `{state, connections}`.
+- `POST /api/v1/conversation/listen` — browser-mic upload (see Addendum
+  above). Body: raw 16-bit mono PCM at `SAMPLE_RATE_HZ`. 400 on an empty
+  body, 413 over the 30s safety cap, otherwise always 200 →
+  `{accepted: bool, reason: str | null}`.
 
 ## WebSocket Events
 
@@ -224,6 +264,23 @@ duplicate setting.
   the test environment. This is the literal "mocked conversation turn"
   deliverable — no real ML dependency or audio hardware involved. A
   second test covers the error path.
+- **Playwright — browser mic capture** (`tests/e2e/conversation-mic-capture.spec.ts`,
+  1 test, its own file since Chromium's fake-device launch flags can only
+  be set via `test.use()` at file top-level): launches with
+  `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`, so
+  real (non-mocked) `getUserMedia`/`MediaRecorder`/`AudioContext` code
+  runs against a synthetic audio device with auto-granted permission —
+  only the WS connection and `POST /conversation/listen` are mocked.
+  Backend additions: `tests/unit/test_stt_runtime.py` (browser-trigger
+  skips local capture, `transcribe_uploaded` success/unavailable/empty/
+  crashing-engine paths), one `test_conversation_hub.py` passthrough
+  test, and `test_conversation_api.py` (400/413 validation, the real
+  fail-soft path). Frontend additions: `useConversation.test.ts` (a
+  second describe block with hand-rolled `MediaRecorder`/`AudioContext`/
+  `OfflineAudioContext` fakes, matching this file's existing
+  `FakeWebSocket`/`FakeAudio` convention), `VoiceControlButton.test.tsx`,
+  `ConversationPage.test.tsx`, `ConversationTranscript.test.tsx` updated
+  for the toggle/caption/`"browser"` trigger label.
 
 ## Manual QA
 
@@ -238,6 +295,12 @@ duplicate setting.
 4. Toggle dark/light theme — confirm the conversation page follows.
 5. Use a screen reader (or the browser's accessibility inspector) to
    confirm state changes and errors are announced, not just shown.
+6. Open `/conversation` at `http://localhost:5173` — press the button,
+   confirm the browser's own mic-permission prompt appears (not silence),
+   speak, press again, confirm the transcript reflects what was actually
+   said. Then open the dashboard from a second device on the same LAN
+   over plain HTTP — confirm it falls back to the server-mic path with
+   the explanatory caption shown, instead of silently failing.
 
 ## Acceptance Criteria
 
@@ -258,6 +321,10 @@ duplicate setting.
   `apiPost()` added to `client.ts`.
 - `frontend-dashboard/src/components/conversation/*`,
   `routes/ConversationPage.tsx`, route + nav registration.
+- Browser-mic capture addendum: `app/core/voice/events.py`'s widened
+  trigger Literal, `SttRuntime.transcribe_uploaded`,
+  `POST /api/v1/conversation/listen`, `frontend-dashboard/src/api/micCapture.ts`,
+  `tests/e2e/conversation-mic-capture.spec.ts`.
 - Backend tests: `tests/unit/test_conversation_hub.py`,
   `tests/integration/test_conversation_api.py`. Frontend tests:
   `useConversation.test.ts`, `ConversationStatus.test.tsx`,

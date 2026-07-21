@@ -10,7 +10,7 @@ export interface StateMessage {
 export interface TranscriptMessage {
   type: 'transcript'
   text: string
-  trigger: 'audio' | 'manual'
+  trigger: 'audio' | 'manual' | 'browser'
 }
 
 export interface SpeakMessage {
@@ -49,7 +49,8 @@ export function parseConversationMessage(raw: string): ConversationMessage | nul
     }
     case 'transcript': {
       const { text, trigger } = data as { text?: unknown; trigger?: unknown }
-      return typeof text === 'string' && (trigger === 'audio' || trigger === 'manual')
+      return typeof text === 'string' &&
+        (trigger === 'audio' || trigger === 'manual' || trigger === 'browser')
         ? { type: 'transcript', text, trigger }
         : null
     }
@@ -89,10 +90,36 @@ interface WakeWordTriggerResponse {
   detected_at: string
 }
 
-/** Push-to-talk — reuses 011's existing REST endpoint rather than a
- * redundant WS control message; the WS connection only ever pushes state. */
+/** Push-to-talk fallback for devices that can't do browser mic capture
+ * (see micCapture.ts's isMicCaptureSupported) — reuses 011's existing
+ * REST endpoint, which drives the *server's own* microphone. */
 export function triggerListening(): Promise<WakeWordTriggerResponse> {
   return apiPost<WakeWordTriggerResponse>('/api/v1/wake-word/trigger')
+}
+
+export interface ConversationListenResponse {
+  accepted: boolean
+  reason: string | null
+}
+
+/** Uploads a browser-captured utterance (mono 16kHz PCM16, see
+ * micCapture.ts) for the backend to transcribe — the browser-mic
+ * counterpart to triggerListening() above, for a client device that
+ * isn't the machine running the backend. A direct fetch, not
+ * apiPost/apiGet, since the body is binary, not JSON — same precedent
+ * as speakText() below. */
+export async function uploadUtterance(pcm: ArrayBuffer): Promise<ConversationListenResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/conversation/listen`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: pcm,
+  })
+
+  if (!response.ok) {
+    throw new ApiError('Request to /api/v1/conversation/listen failed', response.status)
+  }
+
+  return (await response.json()) as ConversationListenResponse
 }
 
 /** Fetches the WAV audio for the echoed transcript — the client, not the

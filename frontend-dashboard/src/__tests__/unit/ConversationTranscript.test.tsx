@@ -15,6 +15,7 @@ describe('ConversationTranscript', () => {
         entries={[
           { id: 1, text: 'turn on the lights', trigger: 'audio' },
           { id: 2, text: "what's the weather", trigger: 'manual' },
+          { id: 3, text: 'turn off the lights', trigger: 'browser' },
         ]}
       />,
     )
@@ -23,5 +24,7 @@ describe('ConversationTranscript', () => {
     expect(screen.getByText('Wake word')).toBeInTheDocument()
     expect(screen.getByText("what's the weather")).toBeInTheDocument()
     expect(screen.getByText('Push-to-talk')).toBeInTheDocument()
+    expect(screen.getByText('turn off the lights')).toBeInTheDocument()
+    expect(screen.getByText('Browser mic')).toBeInTheDocument()
   })
 })

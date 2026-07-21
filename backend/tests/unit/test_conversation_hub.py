@@ -28,7 +28,7 @@ class _BrokenSink:
         raise RuntimeError("boom")
 
 
-def _wake_event(trigger: Literal["audio", "manual"] = "manual") -> WakeWordEvent:
+def _wake_event(trigger: Literal["audio", "manual", "browser"] = "manual") -> WakeWordEvent:
     return WakeWordEvent(
         model=None, confidence=1.0, detected_at=datetime.now(UTC), trigger=trigger, audio=None
     )
@@ -175,6 +175,27 @@ async def test_a_transcript_arriving_cancels_the_pending_timeout() -> None:
     states = [m["state"] for m in sink.messages if m["type"] == "state"]
     assert states == ["idle", "listening", "speaking", "idle"]  # no stray "thinking"
     assert not any(m["type"] == "error" for m in sink.messages)
+
+
+@pytest.mark.asyncio
+async def test_a_browser_triggered_turn_reports_the_browser_trigger() -> None:
+    # Proves the hub needed zero code changes for the new "browser" trigger
+    # (added for browser-mic upload turns) — it already reacts generically
+    # to any WakeWordEvent/TranscriptionEvent regardless of trigger value.
+    hub, wake_bus, transcription_bus = _make_hub()
+    sink = _FakeSink()
+    await hub.register(sink)
+    await hub.start()
+
+    wake_event = _wake_event(trigger="browser")
+    await wake_bus.publish(wake_event)
+    await transcription_bus.publish(_transcription_event(wake_event, text="turn off the lights"))
+    await hub.stop()
+
+    transcript_messages = [m for m in sink.messages if m["type"] == "transcript"]
+    assert transcript_messages == [
+        {"type": "transcript", "text": "turn off the lights", "trigger": "browser"}
+    ]
 
 
 @pytest.mark.asyncio

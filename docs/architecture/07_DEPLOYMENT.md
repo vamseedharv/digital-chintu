@@ -198,6 +198,29 @@ Hugging Face), but a handful of individual voices carry other licenses
 (e.g. CC BY 4.0, or research-only for some Blizzard-derived voices) — check
 a voice's own `MODEL_CARD` before using anything other than the default.
 
+### Browser Mic Capture (014)
+
+`014_Conversation_UI`'s push-to-talk button captures audio in the
+**browser** (`getUserMedia`) and uploads it to
+`POST /api/v1/conversation/listen`, rather than only ever starting the
+**backend server's own** microphone — this is what makes `/conversation`
+work when opened from a phone or another device on the network, not just
+the machine running the backend.
+
+**`getUserMedia` requires a secure context** — HTTPS, or
+`localhost`/`127.0.0.1`. A common self-hosted setup (a Raspberry Pi
+serving the dashboard over plain `http://<lan-ip>:5173` on the LAN, no
+TLS) will **not** get a mic-permission prompt on a remote device; the UI
+correctly detects this and falls back to the server-mic path
+(`POST /api/v1/wake-word/trigger`) with an explanatory caption instead of
+failing silently. To get real browser-mic capture from a remote device on
+such a deployment, put TLS in front of it — a reverse proxy with a
+certificate (e.g. Caddy/nginx + Let's Encrypt or a self-signed cert),
+[Tailscale](https://tailscale.com/) (which provides HTTPS via MagicDNS),
+or a local dev tool like [mkcert](https://github.com/FiloSottile/mkcert)
+for LAN testing. This is a deployment choice, not something this repo
+configures for you.
+
 ### Sources
 
 - [dscripka/openWakeWord (GitHub)](https://github.com/dscripka/openWakeWord)

@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Browser-mic capture for the Conversation UI (`014_Conversation_UI`):
+  push-to-talk now captures audio in the **browser** (`getUserMedia` +
+  `MediaRecorder`, resampled to mono 16kHz PCM16 client-side via
+  `OfflineAudioContext`) and uploads it to a new
+  `POST /api/v1/conversation/listen`, instead of only ever starting the
+  backend server's own microphone. This is what makes `/conversation`
+  actually work when opened from a phone or another device on the
+  network — previously "press to talk" always started the *server's*
+  mic, regardless of which device the browser was on, and never
+  triggered a mic-permission prompt at all. `WakeWordEvent.trigger`
+  gained a third, additive `"browser"` value; `SttRuntime` gained
+  `transcribe_uploaded()`, reusing `012`'s existing transcribe-and-publish
+  logic instead of duplicating it, and skips its own mic capture for
+  `"browser"`-triggered turns. Falls back automatically to the original
+  server-mic trigger (with an explanatory caption) when the browser can't
+  do mic capture — `getUserMedia` requires a secure context (HTTPS or
+  localhost), so a plain-HTTP LAN deployment correctly degrades instead
+  of failing silently; see `docs/architecture/07_DEPLOYMENT.md`.
 - Conversation UI (`014_Conversation_UI`): the visible front-end for the
   `011`/`012`/`013` voice pipeline, and this app's **first WebSocket
   connection** (`GET /api/v1/conversation/ws`,

@@ -11,6 +11,14 @@ aren't available, and hands wake events off through a small pub/sub
 contract the not-yet-built `012_STT` will subscribe to without touching
 this code.
 
+**Addendum (`014`'s browser-mic capture)**: `WakeWordEvent.trigger`'s
+`Literal` was widened from `["audio", "manual"]` to add `"browser"` — a
+turn whose audio was captured and uploaded by a client device rather than
+this runtime's own microphone (see `POST /api/v1/conversation/listen` in
+`docs/features/014_Conversation_UI.md`). Purely additive: `WakeWordRuntime`
+itself is otherwise unchanged and never publishes a `"browser"` trigger —
+only `014`'s new endpoint does.
+
 ## Objective
 
 Give the assistant a way to notice it's being addressed, without requiring

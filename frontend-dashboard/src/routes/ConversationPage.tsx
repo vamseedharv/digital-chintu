@@ -9,15 +9,30 @@ import { useConversation } from '../api/useConversation'
 
 export function ConversationPage() {
   const { appName } = useOutletContext<AppShellContext>()
-  const { connectionState, pipelineState, transcript, errorMessage, triggerListening } =
-    useConversation()
+  const {
+    connectionState,
+    pipelineState,
+    transcript,
+    errorMessage,
+    micCaptureSupported,
+    isRecording,
+    startPushToTalk,
+    stopPushToTalk,
+  } = useConversation()
 
-  const handleTrigger = () => {
-    triggerListening().catch(() => {
+  const handleStart = () => {
+    startPushToTalk().catch(() => {
       // A failed *request* itself (e.g. a network hiccup) is logged, not
       // surfaced as a blocking error — pipeline-level problems (STT/TTS
-      // unavailable) already come through the WS "error" channel instead.
-      console.error('Failed to trigger listening')
+      // unavailable, mic permission denied) already come through the WS
+      // "error" channel or useConversation's own errorMessage state.
+      console.error('Failed to start push-to-talk')
+    })
+  }
+
+  const handleStop = () => {
+    stopPushToTalk().catch(() => {
+      console.error('Failed to stop push-to-talk')
     })
   }
 
@@ -40,7 +55,10 @@ export function ConversationPage() {
       <VoiceControlButton
         pipelineState={pipelineState}
         disconnected={connectionState !== 'open'}
-        onTrigger={handleTrigger}
+        micCaptureSupported={micCaptureSupported}
+        isRecording={isRecording}
+        onStart={handleStart}
+        onStop={handleStop}
       />
 
       <ConversationTranscript entries={transcript} />

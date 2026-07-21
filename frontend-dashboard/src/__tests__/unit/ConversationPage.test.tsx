@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ConversationPage } from '../../routes/ConversationPage'
@@ -37,7 +38,10 @@ function baseResult(overrides: Partial<UseConversationResult> = {}): UseConversa
     transcript: [],
     errorMessage: null,
     isSpeaking: false,
-    triggerListening: vi.fn().mockResolvedValue(undefined),
+    micCaptureSupported: false,
+    isRecording: false,
+    startPushToTalk: vi.fn().mockResolvedValue(undefined),
+    stopPushToTalk: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   }
 }
@@ -76,5 +80,29 @@ describe('ConversationPage', () => {
     renderConversationPage()
 
     expect(screen.getByRole('alert')).toHaveTextContent('Speech-to-text may be unavailable')
+  })
+
+  it('calls startPushToTalk when the button is pressed', async () => {
+    const startPushToTalk = vi.fn().mockResolvedValue(undefined)
+    useConversationMock.mockReturnValue(baseResult({ startPushToTalk }))
+    const user = userEvent.setup()
+
+    renderConversationPage()
+    await user.click(screen.getByRole('button', { name: /press to talk/i }))
+
+    expect(startPushToTalk).toHaveBeenCalledTimes(1)
+  })
+
+  it('calls stopPushToTalk when clicked while recording', async () => {
+    const stopPushToTalk = vi.fn().mockResolvedValue(undefined)
+    useConversationMock.mockReturnValue(
+      baseResult({ micCaptureSupported: true, isRecording: true, stopPushToTalk }),
+    )
+    const user = userEvent.setup()
+
+    renderConversationPage()
+    await user.click(screen.getByRole('button', { name: /recording/i }))
+
+    expect(stopPushToTalk).toHaveBeenCalledTimes(1)
   })
 })

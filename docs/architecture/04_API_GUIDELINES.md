@@ -47,8 +47,10 @@ Conventions established, to carry forward for the next WS feature:
 
 - **Read-only server push, no client -> server protocol.** The socket only
   ever broadcasts state; any *action* a client can take is a normal REST
-  call instead (`014` reuses `POST /api/v1/wake-word/trigger` — see
-  `docs/features/014_Conversation_UI.md`). This keeps the WS handler itself
+  call instead — `014` reuses `POST /api/v1/wake-word/trigger` for the
+  server's own mic, and adds `POST /api/v1/conversation/listen` for a
+  browser-captured upload (see `docs/features/014_Conversation_UI.md`).
+  This keeps the WS handler itself
   trivial (`accept()`, register, loop on `receive_text()` purely to detect
   disconnect, unregister in `finally`) and avoids a second control-plane
   duplicating what REST already does well.

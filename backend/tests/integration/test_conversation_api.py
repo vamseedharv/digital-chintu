@@ -84,3 +84,60 @@ def test_openapi_schema_documents_the_conversation_status_endpoint(client: TestC
     paths = response.json()["paths"]
     assert "/api/v1/conversation/status" in paths
     assert "get" in paths["/api/v1/conversation/status"]
+
+
+def test_openapi_schema_documents_the_listen_endpoint(client: TestClient) -> None:
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    paths = response.json()["paths"]
+    assert "/api/v1/conversation/listen" in paths
+    assert "post" in paths["/api/v1/conversation/listen"]
+
+
+def test_listen_rejects_an_empty_body(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/conversation/listen",
+        content=b"",
+        headers={"content-type": "application/octet-stream"},
+    )
+
+    assert response.status_code == 400
+
+
+def test_listen_rejects_an_oversized_body(client: TestClient) -> None:
+    oversized = b"\x00\x00" * (30 * 16_000 + 1)  # one sample over the 30s cap
+
+    response = client.post(
+        "/api/v1/conversation/listen",
+        content=oversized,
+        headers={"content-type": "application/octet-stream"},
+    )
+
+    assert response.status_code == 413
+
+
+def test_listen_degrades_gracefully_when_stt_is_unavailable() -> None:
+    # A real end-to-end check, same real-condition pattern test_stt_api.py
+    # uses: pywhispercpp genuinely isn't installed in this venv, so
+    # SttRuntime is genuinely unavailable — the endpoint must still accept
+    # the upload and report why, not crash, and the WS must still see the
+    # "listening" state the WakeWordEvent triggers.
+    with (
+        make_test_client(create_app()) as client,
+        client.websocket_connect("/api/v1/conversation/ws") as websocket,
+    ):
+        assert websocket.receive_json() == {"type": "state", "state": "idle"}
+
+        response = client.post(
+            "/api/v1/conversation/listen",
+            content=b"\x00\x00" * 1600,
+            headers={"content-type": "application/octet-stream"},
+        )
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["accepted"] is False
+        assert body["reason"] is not None
+
+        assert websocket.receive_json() == {"type": "state", "state": "listening"}

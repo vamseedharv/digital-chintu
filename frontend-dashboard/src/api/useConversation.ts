@@ -4,15 +4,17 @@ import {
   parseConversationMessage,
   speakText,
   triggerListening,
+  uploadUtterance,
 } from './conversation'
 import type { PipelineState } from './conversation'
+import { MicRecorder, isMicCaptureSupported } from './micCapture'
 
 export type ConnectionState = 'connecting' | 'open' | 'closed' | 'error'
 
 export interface TranscriptEntry {
   id: number
   text: string
-  trigger: 'audio' | 'manual'
+  trigger: 'audio' | 'manual' | 'browser'
 }
 
 // Session-only, capped — no server-side history exists (see
@@ -20,13 +22,19 @@ export interface TranscriptEntry {
 // grow this list forever.
 const MAX_TRANSCRIPT_ENTRIES = 20
 
+// Safety net so a forgotten "stop" doesn't leave the mic open forever.
+const MAX_RECORDING_MS = 15_000
+
 export interface UseConversationResult {
   connectionState: ConnectionState
   pipelineState: PipelineState
   transcript: TranscriptEntry[]
   errorMessage: string | null
   isSpeaking: boolean
-  triggerListening: () => Promise<void>
+  micCaptureSupported: boolean
+  isRecording: boolean
+  startPushToTalk: () => Promise<void>
+  stopPushToTalk: () => Promise<void>
 }
 
 export function useConversation(): UseConversationResult {
@@ -35,7 +43,11 @@ export function useConversation(): UseConversationResult {
   const [transcript, setTranscript] = useState<TranscriptEntry[]>([])
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [isSpeaking, setIsSpeaking] = useState(false)
+  const [isRecording, setIsRecording] = useState(false)
   const nextEntryId = useRef(0)
+  const [micCaptureSupported] = useState(isMicCaptureSupported)
+  const recorderRef = useRef<MicRecorder | null>(null)
+  const autoStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     // Guards against a stale connection's callbacks firing after this
@@ -105,9 +117,40 @@ export function useConversation(): UseConversationResult {
     }
   }, [])
 
-  const trigger = useCallback(async () => {
-    await triggerListening()
+  const stopPushToTalk = useCallback(async () => {
+    if (autoStopTimerRef.current !== null) {
+      clearTimeout(autoStopTimerRef.current)
+      autoStopTimerRef.current = null
+    }
+    const recorder = recorderRef.current
+    if (!recorder) return
+    recorderRef.current = null
+    setIsRecording(false)
+    try {
+      const pcm = await recorder.stop()
+      await uploadUtterance(pcm)
+    } catch {
+      setErrorMessage('Failed to upload the recorded audio.')
+    }
   }, [])
+
+  const startPushToTalk = useCallback(async () => {
+    if (!micCaptureSupported) {
+      // Falls back to the server's own microphone — see
+      // docs/features/014_Conversation_UI.md's secure-context limitation.
+      await triggerListening()
+      return
+    }
+    try {
+      recorderRef.current = await MicRecorder.start()
+      setIsRecording(true)
+      autoStopTimerRef.current = setTimeout(() => {
+        void stopPushToTalk()
+      }, MAX_RECORDING_MS)
+    } catch {
+      setErrorMessage('Microphone access was denied or unavailable.')
+    }
+  }, [micCaptureSupported, stopPushToTalk])
 
   return {
     connectionState,
@@ -115,6 +158,9 @@ export function useConversation(): UseConversationResult {
     transcript,
     errorMessage,
     isSpeaking,
-    triggerListening: trigger,
+    micCaptureSupported,
+    isRecording,
+    startPushToTalk,
+    stopPushToTalk,
   }
 }

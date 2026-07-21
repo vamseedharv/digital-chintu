@@ -122,6 +122,14 @@ class SttRuntime:
                 await task
 
     async def _on_wake(self, event: WakeWordEvent) -> None:
+        # "browser" triggers already carry their own uploaded audio (see
+        # transcribe_uploaded) — this runtime must not also open the
+        # server's own mic for them, or every remote browser turn would
+        # waste a local capture and, worse, open the server's physical mic
+        # for audio that was never meant to come from it.
+        if event.trigger == "browser":
+            return
+
         # Fire-and-forget: must return immediately. WakeWordEventBus.publish()
         # awaits each listener in turn, so blocking here for the several
         # seconds a capture takes would stall the wake-word listen loop
@@ -147,23 +155,44 @@ class SttRuntime:
             assert engine is not None  # only subscribed to wake_bus while set
             audio_source = self._audio_source_factory()
             pcm = await self._capture_utterance(audio_source)
-            text = await asyncio.to_thread(engine.transcribe, pcm)
-            if not text:
-                return
-            transcribed_at = datetime.now(UTC)
-            self._last_transcription = text
-            self._last_transcribed_at = transcribed_at
-            await self._transcription_bus.publish(
-                TranscriptionEvent(
-                    text=text, confidence=None, transcribed_at=transcribed_at, wake_event=wake_event
-                )
-            )
+            await self._transcribe_and_publish(engine, pcm, wake_event)
         except AudioUnavailable as exc:
             logger.warning("STT couldn't capture audio for an utterance: %s", exc)
         except Exception:
             logger.exception("STT failed to transcribe an utterance")
         finally:
             self._capturing = False
+
+    async def transcribe_uploaded(
+        self, pcm: bytes, wake_event: WakeWordEvent
+    ) -> TranscriptionEvent | None:
+        """Transcribes browser-supplied audio directly, bypassing this
+        runtime's own AudioSource capture — see
+        app/api/v1/endpoints/conversation.py's POST /conversation/listen.
+        Returns None (publishing nothing) if STT isn't available or the
+        result is empty, same as a normal wake-triggered capture."""
+        if not self._available or self._engine is None:
+            return None
+        try:
+            return await self._transcribe_and_publish(self._engine, pcm, wake_event)
+        except Exception:
+            logger.exception("STT failed to transcribe uploaded audio")
+            return None
+
+    async def _transcribe_and_publish(
+        self, engine: SttEngine, pcm: bytes, wake_event: WakeWordEvent
+    ) -> TranscriptionEvent | None:
+        text = await asyncio.to_thread(engine.transcribe, pcm)
+        if not text:
+            return None
+        transcribed_at = datetime.now(UTC)
+        self._last_transcription = text
+        self._last_transcribed_at = transcribed_at
+        event = TranscriptionEvent(
+            text=text, confidence=None, transcribed_at=transcribed_at, wake_event=wake_event
+        )
+        await self._transcription_bus.publish(event)
+        return event
 
     async def _capture_utterance(self, audio_source: AudioSource) -> bytes:
         frame_count = max(1, round(self._utterance_seconds * 1000 / _FRAME_MS))
