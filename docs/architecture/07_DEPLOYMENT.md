@@ -150,7 +150,9 @@ mic, STT still can't produce a transcription from it).
 **Wake phrase vs. acoustic model**: OpenWakeWord ships six pretrained
 models (`alexa`, `hey_mycroft`, `hey_jarvis`, `hey_rhasspy`, plus two
 command phrases) — none matches an arbitrary assistant name. `WAKE_WORD_MODEL`
-picks which model actually listens; the *displayed/spoken* phrase
+(env default) or the DB-overridable `wake_word_model` setting
+(`PATCH /api/v1/settings`, see `docs/features/031_Voice_Settings.md`) picks
+which model actually listens; the *displayed/spoken* phrase
 (`GET /api/v1/config`'s `wake_word`, derived from the assistant name) is
 cosmetic until real custom-wake-word training exists. See
 [docs/features/011_Wake_Word.md](../features/011_Wake_Word.md) for the

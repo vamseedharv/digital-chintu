@@ -9,6 +9,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Voice Settings (`backend/app/core/config.py`, `frontend-dashboard/src/
+  routes/SettingsPage.tsx`, `031_Voice_Settings`): extends `008_Settings`'s
+  existing DB-override mechanism to the wake-word/STT knobs `011`/`012`
+  had left env-only, rather than building a separate settings path.
+  `wake_word_model` (which of the four pretrained openWakeWord models),
+  `wake_word_sensitivity`, `stt_model` (a curated whisper.cpp subset —
+  `tiny`/`tiny.en`/`base`/`base.en`/`small`/`small.en`; medium/large
+  excluded, "desktop/server hardware only" per
+  `docs/architecture/07_DEPLOYMENT.md`), and `default_language` are now
+  genuinely DB-overridable via `GET`/`PATCH /api/v1/settings`, following
+  `013`'s `tts_voice` precedent exactly. `default_language` now actually
+  drives STT transcription (passed to `pywhispercpp`'s `Model(...,
+  language=...)`, region subtag stripped at the point of use — "en-US"
+  becomes "en") instead of sitting inert, and `GET /api/v1/config` reflects
+  DB overrides for it too.
+- A new "Voice" section on the existing Settings page (not a separate
+  route) gives all seven voice-pipeline settings a UI control for the
+  first time — including `wake_word_enabled`/`stt_enabled`/`tts_enabled`/
+  `tts_voice`, which already existed server-side (`008`/`011`-`013`) but
+  had no frontend control until now. `wake_word_enabled` is presented as
+  "Always listening" vs. "Push-to-talk only" — the same toggle, framed for
+  what it actually does. A new `components/ui/RangeField.tsx` primitive
+  (mirroring `TextField`/`SelectField`'s conventions) renders wake-word
+  sensitivity as a labeled, described range slider with a live percentage
+  readout.
+- Architectural change required to make this real (not just stored inertly
+  until a restart nobody triggers correctly): `WakeWordRuntime`/
+  `SttRuntime` move `model_name`/`sensitivity`/`language` from constructor
+  parameters to `start()` parameters — the same deferral `013` already
+  established for `TtsRuntime`'s `voice`, necessary because a DB-resolved
+  value can't be baked into a constructor called before the database is
+  reachable.
+- Incidental fix found via manual QA against a real dev backend with the
+  `voice` extras actually installed and exercised (previously unreachable
+  by this repo's fixture-driven tests): `WakeWordRuntime.start()` never
+  cleared `self._reason` on its success path, so `GET /api/v1/wake-word/
+  status` could report `listening: true` alongside a stale "not started
+  yet" reason.
+- Backend tests: `test_config.py` (new `WakeWordModel`/`SttModel` enum
+  coverage), `test_settings_service.py`/`test_settings_api.py`/
+  `test_config_api.py` (new + updated for the four new fields),
+  `test_voice_runtime.py`/`test_stt_runtime.py` (updated for the
+  `start()`-parameter refactor, plus new tests for the BCP-47-to-whisper
+  language derivation). Frontend: `RangeField.test.tsx` (new),
+  `SettingsPage.test.tsx` (rewritten around a full `SettingsResponse`
+  fixture, plus new tests per voice-section control).
 - Conversation UI (`backend/app/core/voice/conversation.py`,
   `frontend-dashboard/src/routes/ConversationPage.tsx`,
   `014_Conversation_UI`): the visible front-end for the wake-word -> STT ->
@@ -356,6 +402,25 @@ fresh browser's initial theme yet; tracked in `BACKLOG.md`. See
   `test.describe.configure({ mode: 'serial' })` in `smoke.spec.ts` (the
   onboarding test's temporary flip to `false` would otherwise race with
   other tests' page loads under `fullyParallel`).
+
+### Fixed
+
+- Found via manual QA of `014_Conversation_UI` against a real dev backend
+  with the `voice` extras actually installed and exercised for the first
+  time (previously unreachable by this repo's fixture-driven tests, which
+  deliberately run without them):
+  - `TtsEngine.synthesize()` (`013_Text_To_Speech`) passed a bare
+    `io.BytesIO()` to Piper's `synthesize_wav()`, which calls
+    `setframerate()`/`setsampwidth()`/`setnchannels()` on whatever it's
+    given — crashed with `AttributeError` since `BytesIO` has none of
+    those. Now wraps the buffer via `wave.open()` first.
+  - `MicrophoneAudioSource` (`011_Wake_Word`) passed a numeric
+    `VOICE_AUDIO_DEVICE` straight through as a string, but `sounddevice`
+    only auto-resolves a *name* substring that way — a numeric device
+    index (the only unambiguous way to pick a specific device when
+    multiple host APIs expose near-identical names for the same physical
+    mic, common on Windows) silently failed with "no usable audio input
+    device". Now coerces a digit string to `int` first.
 
 ## [0.2.0] - 2026-07-09
 

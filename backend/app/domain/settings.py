@@ -6,7 +6,7 @@ docs/architecture/03_DATABASE_DESIGN.md and docs/features/008_Settings.md.
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.core.config import Theme
+from app.core.config import SttModel, Theme, WakeWordModel
 
 
 class SettingKey(StrEnum):
@@ -23,6 +23,12 @@ class SettingKey(StrEnum):
     STT_ENABLED = "stt_enabled"
     TTS_ENABLED = "tts_enabled"
     TTS_VOICE = "tts_voice"
+    # 031_Voice_Settings: extends wake-word/STT's previously env-only knobs
+    # to genuine DB overrides, same tier as tts_voice above.
+    WAKE_WORD_MODEL = "wake_word_model"
+    WAKE_WORD_SENSITIVITY = "wake_word_sensitivity"
+    STT_MODEL = "stt_model"
+    DEFAULT_LANGUAGE = "default_language"
 
 
 @dataclass(frozen=True)
@@ -42,7 +48,14 @@ class EffectiveSettings:
     knobs — voice selection is meant to be a genuine per-deployment
     preference, not just infra config (see
     docs/features/013_Text_To_Speech.md); `tts_enabled` mirrors
-    `wake_word_enabled`/`stt_enabled`."""
+    `wake_word_enabled`/`stt_enabled`.
+
+    `wake_word_model`/`wake_word_sensitivity`/`stt_model`/`default_language`
+    (`031_Voice_Settings`) follow `tts_voice`'s exact pattern — a DB override
+    if one exists, else the env default — extending it to the remaining
+    voice-pipeline knobs that were previously env-only. `wake_word` itself
+    (the cosmetic derived phrase) is unchanged: still not independently
+    overridable, see docs/features/011_Wake_Word.md."""
 
     app_name: str
     default_theme: Theme
@@ -52,3 +65,7 @@ class EffectiveSettings:
     stt_enabled: bool
     tts_enabled: bool
     tts_voice: str
+    wake_word_model: WakeWordModel
+    wake_word_sensitivity: float
+    stt_model: SttModel
+    default_language: str

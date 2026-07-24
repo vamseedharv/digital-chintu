@@ -40,27 +40,31 @@ class WakeWordRuntime:
     runtime instance can always be created safely in `main.py`'s
     `create_app()` (no database touched, no dependency-override timing
     issues) while the actual DB-backed toggle is resolved later, inside
-    `lifespan()`, once request-scoped dependency overrides are in place."""
+    `lifespan()`, once request-scoped dependency overrides are in place.
+
+    `model_name`/`sensitivity` are *also* parameters of `start()`, not the
+    constructor — both became genuinely DB-overridable settings in
+    `031_Voice_Settings` (same reasoning `013_Text_To_Speech` already
+    established for `TtsRuntime`'s `voice` parameter: a value that can be
+    changed via `PATCH /api/v1/settings` can't be baked into a constructor
+    called before the DB is reachable)."""
 
     def __init__(
         self,
         *,
-        model_name: str,
-        sensitivity: float,
         preroll_seconds: float,
         audio_device: str = "",
         event_bus: WakeWordEventBus = wake_word_events,
         engine: WakeWordEngine | None = None,
         audio_source: AudioSource | None = None,
     ) -> None:
-        self._model_name = model_name
-        self._sensitivity = sensitivity
         self._preroll_seconds = preroll_seconds
         self._audio_device = audio_device
         self._event_bus = event_bus
         self._injected_engine = engine
         self._injected_audio_source = audio_source
 
+        self._model_name: str | None = None
         self._enabled = False
         self._listening = False
         self._reason: str | None = "wake-word runtime has not started yet"
@@ -75,18 +79,17 @@ class WakeWordRuntime:
             reason=self._reason,
         )
 
-    async def start(self, *, enabled: bool) -> None:
+    async def start(self, *, enabled: bool, model_name: str, sensitivity: float) -> None:
         self._enabled = enabled
+        self._model_name = model_name
         if not enabled:
             self._reason = "disabled via settings (wake_word_enabled=false)"
             logger.info("Wake-word detection is disabled via settings")
             return
 
         try:
-            engine = self._injected_engine or WakeWordEngine(self._model_name, self._sensitivity)
-            audio_source = self._injected_audio_source or MicrophoneAudioSource(
-                self._audio_device
-            )
+            engine = self._injected_engine or WakeWordEngine(model_name, sensitivity)
+            audio_source = self._injected_audio_source or MicrophoneAudioSource(self._audio_device)
         except (ModelUnavailable, AudioUnavailable) as exc:
             self._reason = str(exc)
             logger.warning("Wake-word detection unavailable: %s", exc)
@@ -94,6 +97,7 @@ class WakeWordRuntime:
 
         self._task = asyncio.create_task(self._listen_loop(engine, audio_source))
         self._listening = True
+        self._reason = None
 
     async def stop(self) -> None:
         if self._task is None:

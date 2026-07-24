@@ -52,15 +52,32 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         effective_settings = None
 
     try:
+        wake_word_enabled = effective_settings.wake_word_enabled if effective_settings else False
+        wake_word_model = (
+            effective_settings.wake_word_model
+            if effective_settings
+            else get_settings().wake_word_model
+        )
+        wake_word_sensitivity = (
+            effective_settings.wake_word_sensitivity
+            if effective_settings
+            else get_settings().wake_word_sensitivity
+        )
         await wake_word_runtime.start(
-            enabled=effective_settings.wake_word_enabled if effective_settings else False
+            enabled=wake_word_enabled, model_name=wake_word_model, sensitivity=wake_word_sensitivity
         )
     except Exception:
         logger.exception("Wake-word runtime failed to start")
 
     try:
         stt_enabled = effective_settings.stt_enabled if effective_settings else False
-        await stt_runtime.start(enabled=stt_enabled)
+        stt_model = effective_settings.stt_model if effective_settings else get_settings().stt_model
+        stt_language = (
+            effective_settings.default_language
+            if effective_settings
+            else get_settings().default_language
+        )
+        await stt_runtime.start(enabled=stt_enabled, model_name=stt_model, language=stt_language)
     except Exception:
         logger.exception("STT runtime failed to start")
 
@@ -129,17 +146,15 @@ def create_app() -> FastAPI:
 
     # No DB access here — dependency overrides (see tests/conftest.py) aren't
     # installed until after create_app() returns, so the DB-backed
-    # wake_word_enabled/stt_enabled/tts_enabled/tts_voice settings are
-    # resolved later, in lifespan(). Constructing these runtimes needs no
-    # DB and is always safe.
+    # wake_word_enabled/wake_word_model/wake_word_sensitivity/stt_enabled/
+    # stt_model/default_language/tts_enabled/tts_voice settings are resolved
+    # later, in lifespan(). Constructing these runtimes needs no DB and is
+    # always safe.
     app.state.wake_word_runtime = WakeWordRuntime(
-        model_name=settings.wake_word_model,
-        sensitivity=settings.wake_word_sensitivity,
         preroll_seconds=settings.wake_word_preroll_seconds,
         audio_device=settings.voice_audio_device,
     )
     app.state.stt_runtime = SttRuntime(
-        model_name=settings.stt_model,
         utterance_seconds=settings.stt_utterance_seconds,
         audio_device=settings.voice_audio_device,
     )

@@ -15,7 +15,7 @@ import pytest
 from app.core.voice.audio import FRAME_BYTES, AudioUnavailable
 from app.core.voice.events import WakeWordEvent, WakeWordEventBus
 from app.core.voice.stt_events import TranscriptionEvent, TranscriptionEventBus
-from app.core.voice.stt_runtime import SttRuntime
+from app.core.voice.stt_runtime import SttRuntime, _whisper_language
 
 _FIXTURE_PATH = Path(__file__).parent.parent / "fixtures" / "sample_utterance.wav"
 
@@ -66,9 +66,54 @@ def _wake_event(trigger: str = "audio") -> WakeWordEvent:
 
 
 def _make_runtime(**overrides: object) -> SttRuntime:
-    defaults: dict[str, object] = {"model_name": "tiny.en", "utterance_seconds": 0.5}
+    defaults: dict[str, object] = {"utterance_seconds": 0.5}
     defaults.update(overrides)
     return SttRuntime(**defaults)  # type: ignore[arg-type]
+
+
+async def _start(runtime: SttRuntime, *, enabled: bool, **overrides: object) -> None:
+    """`model_name` moved to `start()` in 031_Voice_Settings (see
+    stt_runtime.py's docstring) — this wrapper supplies a test default so
+    each call site only needs to override what it actually cares about."""
+    defaults: dict[str, object] = {"model_name": "tiny.en"}
+    defaults.update(overrides)
+    await runtime.start(enabled=enabled, **defaults)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("bcp47_tag", "expected"),
+    [("en-US", "en"), ("hi-IN", "hi"), ("fr", "fr"), ("EN", "en")],
+)
+def test_whisper_language_strips_the_region_subtag(bcp47_tag: str, expected: str) -> None:
+    assert _whisper_language(bcp47_tag) == expected
+
+
+@pytest.mark.asyncio
+async def test_start_passes_the_derived_whisper_language_to_a_newly_constructed_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # No engine injected here on purpose — this proves start() itself
+    # derives and forwards the language, which the fake-engine tests below
+    # can't (they bypass SttEngine construction entirely by injecting one
+    # directly). Patches the name as imported into stt_runtime, not the
+    # class itself, so no real pywhispercpp model is loaded.
+    captured: dict[str, object] = {}
+
+    class _CapturingEngine:
+        def __init__(self, model_name: str, language: str = "") -> None:
+            captured["model_name"] = model_name
+            captured["language"] = language
+
+        def transcribe(self, pcm: bytes) -> str:
+            return ""
+
+    monkeypatch.setattr("app.core.voice.stt_runtime.SttEngine", _CapturingEngine)
+    runtime = _make_runtime()
+
+    await runtime.start(enabled=True, model_name="base", language="hi-IN")
+
+    assert captured == {"model_name": "base", "language": "hi"}
+    await runtime.stop()
 
 
 @pytest.mark.asyncio
@@ -76,7 +121,7 @@ async def test_disabled_via_settings_never_subscribes() -> None:
     wake_bus = WakeWordEventBus()
     runtime = _make_runtime(wake_bus=wake_bus)
 
-    await runtime.start(enabled=False)
+    await _start(runtime, enabled=False)
 
     assert runtime.status.available is False
     assert runtime.status.enabled is False
@@ -90,7 +135,7 @@ async def test_missing_voice_dependencies_degrade_gracefully_instead_of_raising(
     # venv (see backend/pyproject.toml's `voice` extra) — start() must not raise.
     runtime = _make_runtime()
 
-    await runtime.start(enabled=True)
+    await _start(runtime, enabled=True)
 
     assert runtime.status.available is False
     assert runtime.status.enabled is True
@@ -126,7 +171,7 @@ async def test_a_wake_event_triggers_capture_and_publishes_a_transcription() -> 
         transcription_bus=transcription_bus,
         audio_source_factory=lambda: _FakeAudioSource(_FIXTURE_FRAMES),
     )
-    await runtime.start(enabled=True)
+    await _start(runtime, enabled=True)
     assert runtime.status.available is True
     assert runtime.status.model == "tiny.en"
 
@@ -163,7 +208,7 @@ async def test_a_manual_trigger_wake_event_also_produces_a_transcription() -> No
         transcription_bus=transcription_bus,
         audio_source_factory=lambda: _FakeAudioSource(_FIXTURE_FRAMES),
     )
-    await runtime.start(enabled=True)
+    await _start(runtime, enabled=True)
 
     await wake_bus.publish(_wake_event(trigger="manual"))
     await asyncio.wait_for(got_event.wait(), timeout=1)
@@ -190,7 +235,7 @@ async def test_an_empty_transcription_publishes_nothing() -> None:
         transcription_bus=transcription_bus,
         audio_source_factory=lambda: _FakeAudioSource(_FIXTURE_FRAMES),
     )
-    await runtime.start(enabled=True)
+    await _start(runtime, enabled=True)
 
     await wake_bus.publish(_wake_event())
     await asyncio.sleep(0.2)
@@ -217,7 +262,7 @@ async def test_overlapping_wake_events_are_ignored_while_already_capturing() -> 
         transcription_bus=transcription_bus,
         audio_source_factory=lambda: _FakeAudioSource(_FIXTURE_FRAMES),
     )
-    await runtime.start(enabled=True)
+    await _start(runtime, enabled=True)
 
     await wake_bus.publish(_wake_event())
     await wake_bus.publish(_wake_event())  # should be dropped — already capturing
@@ -244,7 +289,7 @@ async def test_a_crashing_engine_does_not_raise_and_resets_for_the_next_wake() -
         wake_bus=wake_bus,
         audio_source_factory=lambda: _FakeAudioSource(_FIXTURE_FRAMES),
     )
-    await runtime.start(enabled=True)
+    await _start(runtime, enabled=True)
 
     await wake_bus.publish(_wake_event())
     await asyncio.sleep(0.1)
@@ -267,7 +312,7 @@ async def test_audio_capture_failure_degrades_gracefully_without_raising() -> No
     runtime = _make_runtime(
         engine=engine, wake_bus=wake_bus, audio_source_factory=_RaisingAudioSourceFactory()
     )
-    await runtime.start(enabled=True)
+    await _start(runtime, enabled=True)
 
     await wake_bus.publish(_wake_event())
     await asyncio.sleep(0.1)

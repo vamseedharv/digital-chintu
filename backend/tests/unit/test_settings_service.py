@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy.orm import Session
 
-from app.core.config import Theme, get_settings
+from app.core.config import SttModel, Theme, WakeWordModel, get_settings
 from app.repositories.settings_repository import SettingsRepository
 from app.services.settings_service import SettingsService
 
@@ -89,3 +89,56 @@ def test_onboarding_complete_can_be_flipped_back_to_false(db_session: Session) -
     service.update_onboarding_complete(False)
 
     assert service.get_effective_settings().onboarding_complete is False
+
+
+def test_effective_settings_include_the_voice_pipeline_env_defaults(db_session: Session) -> None:
+    service = _service(db_session)
+    defaults = get_settings()
+
+    effective = service.get_effective_settings()
+
+    assert effective.wake_word_model == defaults.wake_word_model
+    assert effective.wake_word_sensitivity == defaults.wake_word_sensitivity
+    assert effective.stt_model == defaults.stt_model
+    assert effective.default_language == defaults.default_language
+
+
+def test_update_wake_word_model_is_reflected_in_effective_settings(db_session: Session) -> None:
+    service = _service(db_session)
+
+    service.update_wake_word_model(WakeWordModel.ALEXA)
+
+    assert service.get_effective_settings().wake_word_model == WakeWordModel.ALEXA
+
+
+def test_update_wake_word_sensitivity_is_reflected_in_effective_settings(
+    db_session: Session,
+) -> None:
+    service = _service(db_session)
+
+    service.update_wake_word_sensitivity(0.9)
+
+    assert service.get_effective_settings().wake_word_sensitivity == 0.9
+
+
+def test_update_stt_model_is_reflected_in_effective_settings(db_session: Session) -> None:
+    service = _service(db_session)
+
+    service.update_stt_model(SttModel.SMALL)
+
+    assert service.get_effective_settings().stt_model == SttModel.SMALL
+
+
+def test_update_default_language_is_reflected_in_effective_settings(db_session: Session) -> None:
+    service = _service(db_session)
+
+    service.update_default_language("hi-IN")
+
+    assert service.get_effective_settings().default_language == "hi-IN"
+
+
+def test_update_default_language_rejects_a_malformed_tag(db_session: Session) -> None:
+    service = _service(db_session)
+
+    with pytest.raises(ValueError, match="BCP-47-style tag"):
+        service.update_default_language("english")

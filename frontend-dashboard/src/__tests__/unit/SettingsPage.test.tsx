@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SettingsPage } from '../../routes/SettingsPage'
+import type { SettingsResponse } from '../../api/settings'
 
 function renderPage() {
   return render(
@@ -12,19 +13,31 @@ function renderPage() {
   )
 }
 
+// A full, valid SettingsResponse — every test's fetch mock starts from this
+// and overrides only what it cares about, so adding a field to the backend
+// contract doesn't force every test in this file to change.
+const baseSettings: SettingsResponse = {
+  app_name: 'Chintu',
+  default_theme: 'system',
+  onboarding_complete: true,
+  wake_word: 'Hey Chintu',
+  wake_word_enabled: true,
+  stt_enabled: true,
+  tts_enabled: true,
+  tts_voice: 'en_US-lessac-low',
+  wake_word_model: 'hey_jarvis',
+  wake_word_sensitivity: 0.5,
+  stt_model: 'tiny.en',
+  default_language: 'en-US',
+}
+
+function okResponse(data: SettingsResponse) {
+  return { ok: true, json: async () => data }
+}
+
 describe('SettingsPage', () => {
   beforeEach(() => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({
-          app_name: 'Chintu',
-          default_theme: 'system',
-          onboarding_complete: true,
-        }),
-      }),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse(baseSettings)))
   })
 
   afterEach(() => {
@@ -37,13 +50,35 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/loading settings/i)
   })
 
-  it('populates the form with the fetched settings', async () => {
+  it('populates the assistant/theme fields with the fetched settings', async () => {
     renderPage()
 
     await waitFor(() => {
       expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
     })
     expect(screen.getByLabelText('Theme')).toHaveValue('system')
+  })
+
+  it('populates the voice section with the fetched settings', async () => {
+    renderPage()
+
+    // Waits on the language field specifically — several of this form's
+    // local draft states default to the same value the fixture happens to
+    // fetch (e.g. wake word model), which would let a `waitFor` on one of
+    // those resolve before the fetch-driven effect has actually run at all.
+    // The language field's default ('') genuinely differs from the fetched
+    // value ('en-US'), so waiting on it actually proves the effect ran.
+    await waitFor(() => {
+      expect(screen.getByLabelText('Speech-to-text language')).toHaveValue('en-US')
+    })
+    expect(screen.getByLabelText('Wake word')).toHaveValue('hey_jarvis')
+    expect(screen.getByLabelText('Wake word sensitivity')).toHaveValue('0.5')
+    expect(screen.getByText('50%')).toBeInTheDocument()
+    expect(screen.getByLabelText('Listening mode')).toHaveValue('true')
+    expect(screen.getByLabelText('Speech-to-text')).toHaveValue('true')
+    expect(screen.getByLabelText('Speech-to-text model')).toHaveValue('tiny.en')
+    expect(screen.getByLabelText('Text-to-speech')).toHaveValue('true')
+    expect(screen.getByLabelText('Text-to-speech voice')).toHaveValue('en_US-lessac-low')
   })
 
   it('shows an error state when settings fail to load', async () => {
@@ -60,14 +95,8 @@ describe('SettingsPage', () => {
     const user = userEvent.setup()
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ app_name: 'Chintu', default_theme: 'system' }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ app_name: 'Jarvis', default_theme: 'system' }),
-      })
+      .mockResolvedValueOnce(okResponse(baseSettings))
+      .mockResolvedValueOnce(okResponse({ ...baseSettings, app_name: 'Jarvis' }))
     vi.stubGlobal('fetch', fetchMock)
 
     renderPage()
@@ -86,9 +115,19 @@ describe('SettingsPage', () => {
     })
 
     expect(fetchMock.mock.calls).toHaveLength(2)
-    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
-      method: 'PATCH',
-      body: JSON.stringify({ app_name: 'Jarvis', default_theme: 'system' }),
+    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(requestInit.method).toBe('PATCH')
+    expect(JSON.parse(requestInit.body as string)).toEqual({
+      app_name: 'Jarvis',
+      default_theme: 'system',
+      wake_word_model: 'hey_jarvis',
+      wake_word_sensitivity: 0.5,
+      wake_word_enabled: true,
+      stt_enabled: true,
+      stt_model: 'tiny.en',
+      default_language: 'en-US',
+      tts_enabled: true,
+      tts_voice: 'en_US-lessac-low',
     })
   })
 
@@ -96,14 +135,8 @@ describe('SettingsPage', () => {
     const user = userEvent.setup()
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ app_name: 'Chintu', default_theme: 'system' }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ app_name: 'Chintu', default_theme: 'dark' }),
-      })
+      .mockResolvedValueOnce(okResponse(baseSettings))
+      .mockResolvedValueOnce(okResponse({ ...baseSettings, default_theme: 'dark' }))
     vi.stubGlobal('fetch', fetchMock)
 
     renderPage()
@@ -119,10 +152,146 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
-      method: 'PATCH',
-      body: JSON.stringify({ app_name: 'Chintu', default_theme: 'dark' }),
+    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({ default_theme: 'dark' })
+  })
+
+  it('saves a changed wake word selection', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse(baseSettings))
+      .mockResolvedValueOnce(okResponse({ ...baseSettings, wake_word_model: 'alexa' }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Wake word')).toHaveValue('hey_jarvis')
     })
+
+    await user.selectOptions(screen.getByLabelText('Wake word'), 'alexa')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({ wake_word_model: 'alexa' })
+  })
+
+  it('saves an adjusted wake word sensitivity', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse(baseSettings))
+      .mockResolvedValueOnce(okResponse({ ...baseSettings, wake_word_sensitivity: 0.8 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Wake word sensitivity')).toHaveValue('0.5')
+    })
+
+    const { fireEvent } = await import('@testing-library/react')
+    fireEvent.change(screen.getByLabelText('Wake word sensitivity'), { target: { value: '0.8' } })
+    expect(screen.getByText('80%')).toBeInTheDocument()
+
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({ wake_word_sensitivity: 0.8 })
+  })
+
+  it('saves a switch to push-to-talk-only listening mode', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse(baseSettings))
+      .mockResolvedValueOnce(okResponse({ ...baseSettings, wake_word_enabled: false }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Listening mode')).toHaveValue('true')
+    })
+
+    await user.selectOptions(screen.getByLabelText('Listening mode'), 'false')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({ wake_word_enabled: false })
+  })
+
+  it('saves a changed speech-to-text model and language', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse(baseSettings))
+      .mockResolvedValueOnce(
+        okResponse({ ...baseSettings, stt_model: 'base', default_language: 'hi-IN' }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Speech-to-text model')).toHaveValue('tiny.en')
+    })
+
+    await user.selectOptions(screen.getByLabelText('Speech-to-text model'), 'base')
+    const languageInput = screen.getByLabelText('Speech-to-text language')
+    await user.clear(languageInput)
+    await user.type(languageInput, 'hi-IN')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({
+      stt_model: 'base',
+      default_language: 'hi-IN',
+    })
+  })
+
+  it('saves a changed TTS voice', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse(baseSettings))
+      .mockResolvedValueOnce(okResponse({ ...baseSettings, tts_voice: 'en_US-amy-medium' }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Text-to-speech voice')).toHaveValue('en_US-lessac-low')
+    })
+
+    const voiceInput = screen.getByLabelText('Text-to-speech voice')
+    await user.clear(voiceInput)
+    await user.type(voiceInput, 'en_US-amy-medium')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({ tts_voice: 'en_US-amy-medium' })
   })
 
   it('links to /onboarding so setup can be re-run', async () => {
@@ -142,10 +311,7 @@ describe('SettingsPage', () => {
     const user = userEvent.setup()
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ app_name: 'Chintu', default_theme: 'system' }),
-      })
+      .mockResolvedValueOnce(okResponse(baseSettings))
       .mockRejectedValueOnce(new Error('network error'))
     vi.stubGlobal('fetch', fetchMock)
 

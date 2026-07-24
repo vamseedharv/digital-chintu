@@ -36,20 +36,25 @@ class _FakeEngine:
 
 
 def _make_runtime(**overrides: object) -> WakeWordRuntime:
-    defaults: dict[str, object] = {
-        "model_name": "hey_jarvis",
-        "sensitivity": 0.5,
-        "preroll_seconds": 1.0,
-    }
+    defaults: dict[str, object] = {"preroll_seconds": 1.0}
     defaults.update(overrides)
     return WakeWordRuntime(**defaults)  # type: ignore[arg-type]
+
+
+async def _start(runtime: WakeWordRuntime, *, enabled: bool, **overrides: object) -> None:
+    """`model_name`/`sensitivity` moved to `start()` in 031_Voice_Settings
+    (see runtime.py's docstring) — this wrapper supplies test defaults so
+    each call site only needs to override what it actually cares about."""
+    defaults: dict[str, object] = {"model_name": "hey_jarvis", "sensitivity": 0.5}
+    defaults.update(overrides)
+    await runtime.start(enabled=enabled, **defaults)  # type: ignore[arg-type]
 
 
 @pytest.mark.asyncio
 async def test_disabled_via_settings_never_starts_listening() -> None:
     runtime = _make_runtime()
 
-    await runtime.start(enabled=False)
+    await _start(runtime, enabled=False)
 
     assert runtime.status.listening is False
     assert runtime.status.enabled is False
@@ -64,7 +69,7 @@ async def test_missing_voice_dependencies_degrade_gracefully_instead_of_raising(
     # extra) — start() must not raise.
     runtime = _make_runtime()
 
-    await runtime.start(enabled=True)
+    await _start(runtime, enabled=True)
 
     assert runtime.status.listening is False
     assert runtime.status.enabled is True
@@ -97,7 +102,7 @@ async def test_a_detection_publishes_an_event_with_the_preroll_buffer() -> None:
     bus.subscribe(listener)
     runtime = _make_runtime(event_bus=bus, engine=engine, audio_source=audio_source)
 
-    await runtime.start(enabled=True)
+    await _start(runtime, enabled=True)
     assert runtime.status.listening is True
     assert runtime.status.model == "hey_jarvis"
 
@@ -125,7 +130,7 @@ async def test_no_detection_publishes_nothing() -> None:
 
     bus.subscribe(listener)
     runtime = _make_runtime(event_bus=bus, engine=engine, audio_source=audio_source)
-    await runtime.start(enabled=True)
+    await _start(runtime, enabled=True)
     await asyncio.sleep(0.05)
     await runtime.stop()
 
@@ -141,7 +146,7 @@ async def test_a_crashing_engine_stops_listening_without_raising() -> None:
     audio_source = _FakeAudioSource([b"A" * 2560])
     runtime = _make_runtime(engine=_CrashingEngine(), audio_source=audio_source)
 
-    await runtime.start(enabled=True)
+    await _start(runtime, enabled=True)
     assert runtime.status.listening is True
 
     # Give the listen loop a turn to run, hit the crash, and update status.
@@ -165,7 +170,7 @@ async def test_manual_trigger_works_regardless_of_listening_state() -> None:
 
     bus.subscribe(listener)
     runtime = _make_runtime(event_bus=bus)  # no engine/audio_source -> unavailable
-    await runtime.start(enabled=True)
+    await _start(runtime, enabled=True)
     assert runtime.status.listening is False
 
     event = await runtime.trigger_manual()
@@ -180,7 +185,7 @@ async def test_manual_trigger_works_regardless_of_listening_state() -> None:
 async def test_manual_trigger_works_when_disabled_via_settings() -> None:
     bus = WakeWordEventBus()
     runtime = _make_runtime(event_bus=bus)
-    await runtime.start(enabled=False)
+    await _start(runtime, enabled=False)
 
     event = await runtime.trigger_manual()
 

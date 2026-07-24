@@ -1,15 +1,12 @@
 """Application configuration, loaded from environment variables / .env file."""
 
-import re
 from enum import StrEnum
 from functools import lru_cache
 
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.core.validation import validate_short_text
-
-_LANGUAGE_TAG_RE = re.compile(r"[a-z]{2,3}(-[A-Z]{2})?")
+from app.core.validation import validate_language_tag, validate_short_text
 
 
 class Environment(StrEnum):
@@ -26,6 +23,35 @@ class Theme(StrEnum):
     LIGHT = "light"
     DARK = "dark"
     SYSTEM = "system"
+
+
+class WakeWordModel(StrEnum):
+    """The pretrained openWakeWord models available today — see
+    docs/architecture/07_DEPLOYMENT.md's "Wake phrase vs. acoustic model":
+    none matches an arbitrary assistant name, so this is the actual
+    enumerable choice a user is making, not a free-text wake phrase (see
+    docs/features/031_Voice_Settings.md)."""
+
+    ALEXA = "alexa"
+    HEY_MYCROFT = "hey_mycroft"
+    HEY_JARVIS = "hey_jarvis"
+    HEY_RHASSPY = "hey_rhasspy"
+
+
+class SttModel(StrEnum):
+    """A curated subset of whisper.cpp's standard model catalog — matches
+    docs/architecture/07_DEPLOYMENT.md's "Speech-to-Text" sizing table
+    (tiny/base/small, each with an English-only `.en` variant). Deliberately
+    excludes medium/large: the deployment doc calls those "desktop/server
+    hardware only", not a fit for this project's Pi-first default posture
+    (see docs/features/031_Voice_Settings.md)."""
+
+    TINY = "tiny"
+    TINY_EN = "tiny.en"
+    BASE = "base"
+    BASE_EN = "base.en"
+    SMALL = "small"
+    SMALL_EN = "small.en"
 
 
 class Settings(BaseSettings):
@@ -50,41 +76,57 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/chintu.db"
 
     # Assistant identity/behavior defaults. `app_name` is the assistant's
-    # display/spoken name (CLAUDE.md: "never hardcoded"); the rest are
-    # env-driven defaults a future onboarding/settings feature can read —
-    # this layer doesn't persist per-user overrides, see docs/features/008_Settings.md.
+    # display/spoken name (CLAUDE.md: "never hardcoded") — these are the
+    # values before any DB override, see docs/features/008_Settings.md.
     #
     # `wake_word` is `None` unless an operator pins an exact phrase via
     # WAKE_WORD — the *effective* phrase (what /api/v1/config and
     # /api/v1/settings actually report) defaults to "Hey {app_name}" instead,
     # computed in app/services/settings_service.py so it tracks a DB-overridden
     # app_name too. See docs/features/011_Wake_Word.md for why the phrase text
-    # is decoupled from which acoustic model is listening.
+    # is decoupled from which acoustic model is listening. `wake_word`
+    # itself has no DB override of its own — same reasoning, unchanged by
+    # 031_Voice_Settings (see that doc's Non-goals).
     wake_word: str | None = None
     default_theme: Theme = Theme.SYSTEM
+    # DB-overridable as of 031_Voice_Settings (an obvious extension 008
+    # explicitly flagged — "once a real need exists (voice/multilingual
+    # features)" — this is that need): governs the language passed to
+    # whisper.cpp for STT (see app/core/voice/stt_runtime.py). A BCP-47-style
+    # tag; whisper.cpp itself only wants the primary subtag (e.g. "en" from
+    # "en-US"), derived at the point of use, not stored pre-truncated.
     default_language: str = "en-US"
 
-    # Wake-word detection (docs/features/011_Wake_Word.md). All env-only,
-    # deployment-level knobs — not managed by 008_Settings, same tier as
-    # plugins_dir. Detection itself is an opt-in extra (`pip install
+    # Wake-word detection (docs/features/011_Wake_Word.md). Env-only
+    # defaults, but `wake_word_model`/`wake_word_sensitivity` are now also
+    # genuinely DB-overridable (`031_Voice_Settings`, same pattern
+    # `013_Text_To_Speech` established for `tts_voice`) — these are just
+    # the values before any override. `wake_word_preroll_seconds`/
+    # `voice_audio_device` remain env-only deployment knobs (not asked for
+    # in 031's scope). Detection itself is an opt-in extra (`pip install
     # '.[voice]'`); these fields are harmless to set even when that extra
-    # isn't installed.
-    wake_word_model: str = "hey_jarvis"
+    # isn't installed. Still read once at startup, not hot-reloaded — same
+    # documented limitation as wake_word_enabled/stt_enabled below.
+    wake_word_model: WakeWordModel = WakeWordModel.HEY_JARVIS
     wake_word_sensitivity: float = Field(default=0.5, ge=0.0, le=1.0)
     wake_word_preroll_seconds: float = Field(default=1.0, ge=0.0, le=10.0)
     # Empty string means "use the system's default audio input device."
     voice_audio_device: str = ""
 
     # Speech-to-text (docs/features/012_Speech_To_Text.md). Also an opt-in
-    # `voice` extra (whisper.cpp via pywhispercpp), also env-only/deployment
-    # -level. "tiny.en" is the default deliberately, not "base"/"small": it's
-    # the only size that fits comfortably inside docker-compose.yml's
-    # existing 512m backend mem_limit (~273MB RAM) alongside the rest of the
-    # app; "base" (~388MB) is tight, "small" (~852MB) doesn't fit at all
-    # without raising that limit — see 07_DEPLOYMENT.md's "Speech-to-Text"
-    # section for the full accuracy-vs-Pi-feasibility trade-off.
-    stt_model: str = "tiny.en"
-    # How long to record after a wake event before transcribing.
+    # `voice` extra (whisper.cpp via pywhispercpp). `stt_model` is now
+    # DB-overridable too (`031_Voice_Settings`) — this is just the default
+    # before any override. "tiny.en" is the default deliberately, not
+    # "base"/"small": it's the only size that fits comfortably inside
+    # docker-compose.yml's existing 512m backend mem_limit (~273MB RAM)
+    # alongside the rest of the app; "base" (~388MB) is tight, "small"
+    # (~852MB) doesn't fit at all without raising that limit — see
+    # 07_DEPLOYMENT.md's "Speech-to-Text" section for the full
+    # accuracy-vs-Pi-feasibility trade-off (still worth knowing even though
+    # a user can now pick a heavier model via Settings).
+    stt_model: SttModel = SttModel.TINY_EN
+    # How long to record after a wake event before transcribing. Env-only —
+    # not asked for in 031's scope.
     stt_utterance_seconds: float = Field(default=5.0, ge=1.0, le=30.0)
 
     # Text-to-speech (docs/features/013_Text_To_Speech.md). Also an opt-in
@@ -97,15 +139,13 @@ class Settings(BaseSettings):
     # is 3-5x faster than high on constrained hardware, and lessac is the
     # voice used throughout Piper's own reference documentation.
     #
-    # Unlike wake_word_model/stt_model, this default is *also* exposed as a
-    # genuinely DB-overridable setting (`tts_voice`, see domain/settings.py)
-    # — "voice selection exposed via Settings" is an explicit deliverable
-    # for 013, and unlike wake-word/STT's env-only deployment knobs, an
-    # operator picking a different Piper voice is exactly the kind of
-    # per-deployment preference 008_Settings already exists for (same
-    # pattern as default_theme). Still read once at startup, not
-    # hot-reloaded — same documented limitation as wake_word_enabled/
-    # stt_enabled.
+    # This default is *also* exposed as a genuinely DB-overridable setting
+    # (`tts_voice`, see domain/settings.py) — "voice selection exposed via
+    # Settings" was an explicit deliverable for 013, and `031_Voice_Settings`
+    # extends the same DB-override treatment to wake_word_model/
+    # wake_word_sensitivity/stt_model/default_language above. Still read
+    # once at startup, not hot-reloaded — same documented limitation as
+    # wake_word_enabled/stt_enabled.
     tts_voice: str = "en_US-lessac-low"
     # Where downloaded voice models are cached. Defaults to the same data/
     # directory as the SQLite database (not plugins_dir's convention, since
@@ -128,7 +168,7 @@ class Settings(BaseSettings):
     # access. See 05_PLUGIN_SDK.md's "Enabling / disabling".
     enabled_plugins: str = ""
 
-    @field_validator("app_name", "wake_word_model", "stt_model", "tts_voice")
+    @field_validator("app_name", "tts_voice")
     @classmethod
     def _not_blank(cls, value: str, info: ValidationInfo) -> str:
         return validate_short_text(value, info.field_name or "value")
@@ -141,9 +181,7 @@ class Settings(BaseSettings):
     @field_validator("default_language")
     @classmethod
     def _valid_language_tag(cls, value: str) -> str:
-        if not _LANGUAGE_TAG_RE.fullmatch(value):
-            raise ValueError("default_language must be a BCP-47-style tag, e.g. 'en' or 'en-US'")
-        return value
+        return validate_language_tag(value, "default_language")
 
     @model_validator(mode="after")
     def _production_must_not_run_with_debug(self) -> "Settings":

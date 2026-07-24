@@ -1,16 +1,18 @@
 """Read/write runtime settings — a DB-backed override layer on top of the
 env-driven defaults in app.core.config.Settings. `app_name`, `default_theme`,
 `onboarding_complete`, `wake_word_enabled`, `stt_enabled`, `tts_enabled`,
-and `tts_voice` are managed here today (`wake_word` itself is read-only/
-derived, not independently overridable — see docs/features/011_Wake_Word.md);
-see docs/features/008_Settings.md for what's deliberately out of scope."""
+`tts_voice`, `wake_word_model`, `wake_word_sensitivity`, `stt_model`, and
+`default_language` are managed here (`wake_word` itself is read-only/derived,
+not independently overridable — see docs/features/011_Wake_Word.md); see
+docs/features/008_Settings.md and docs/features/031_Voice_Settings.md for
+what's deliberately out of scope."""
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from app.api.v1.deps import get_settings_service
-from app.core.config import Theme
-from app.core.validation import validate_short_text
+from app.core.config import SttModel, Theme, WakeWordModel
+from app.core.validation import validate_language_tag, validate_short_text
 from app.domain.settings import EffectiveSettings
 from app.services.settings_service import SettingsService
 
@@ -28,6 +30,10 @@ class SettingsResponse(BaseModel):
     stt_enabled: bool
     tts_enabled: bool
     tts_voice: str
+    wake_word_model: WakeWordModel
+    wake_word_sensitivity: float
+    stt_model: SttModel
+    default_language: str
 
 
 class SettingsUpdate(BaseModel):
@@ -42,6 +48,10 @@ class SettingsUpdate(BaseModel):
     stt_enabled: bool | None = None
     tts_enabled: bool | None = None
     tts_voice: str | None = None
+    wake_word_model: WakeWordModel | None = None
+    wake_word_sensitivity: float | None = Field(default=None, ge=0.0, le=1.0)
+    stt_model: SttModel | None = None
+    default_language: str | None = None
 
     @field_validator("app_name")
     @classmethod
@@ -52,6 +62,11 @@ class SettingsUpdate(BaseModel):
     @classmethod
     def _valid_tts_voice(cls, value: str | None) -> str | None:
         return validate_short_text(value, "tts_voice") if value is not None else None
+
+    @field_validator("default_language")
+    @classmethod
+    def _valid_default_language(cls, value: str | None) -> str | None:
+        return validate_language_tag(value, "default_language") if value is not None else None
 
 
 def _to_response(effective: EffectiveSettings) -> SettingsResponse:
@@ -64,6 +79,10 @@ def _to_response(effective: EffectiveSettings) -> SettingsResponse:
         stt_enabled=effective.stt_enabled,
         tts_enabled=effective.tts_enabled,
         tts_voice=effective.tts_voice,
+        wake_word_model=effective.wake_word_model,
+        wake_word_sensitivity=effective.wake_word_sensitivity,
+        stt_model=effective.stt_model,
+        default_language=effective.default_language,
     )
 
 
@@ -93,5 +112,13 @@ def update_settings_endpoint(
         service.update_tts_enabled(update.tts_enabled)
     if update.tts_voice is not None:
         service.update_tts_voice(update.tts_voice)
+    if update.wake_word_model is not None:
+        service.update_wake_word_model(update.wake_word_model)
+    if update.wake_word_sensitivity is not None:
+        service.update_wake_word_sensitivity(update.wake_word_sensitivity)
+    if update.stt_model is not None:
+        service.update_stt_model(update.stt_model)
+    if update.default_language is not None:
+        service.update_default_language(update.default_language)
 
     return _to_response(service.get_effective_settings())

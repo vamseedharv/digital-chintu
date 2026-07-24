@@ -42,18 +42,24 @@ No real plugin exists yet; that's Phase 8 (`041_Home_Assistant`,
 
 ## Phase 2 — Voice Pipeline — 🔄 In progress
 
-`011_Wake_Word`, `012_Speech_To_Text`, `013_Text_To_Speech`, and
-`014_Conversation_UI` are all ✅ Done (see
+`011_Wake_Word`, `012_Speech_To_Text`, `013_Text_To_Speech`,
+`014_Conversation_UI`, and `031_Voice_Settings` are all ✅ Done (see
 [docs/features/011_Wake_Word.md](docs/features/011_Wake_Word.md)/
 [012_Speech_To_Text.md](docs/features/012_Speech_To_Text.md)/
 [013_Text_To_Speech.md](docs/features/013_Text_To_Speech.md)/
-[014_Conversation_UI.md](docs/features/014_Conversation_UI.md)). `014` adds
+[014_Conversation_UI.md](docs/features/014_Conversation_UI.md)/
+[031_Voice_Settings.md](docs/features/031_Voice_Settings.md)). `014` adds
 the pipeline's first real-time WebSocket (`GET /api/v1/ws/conversation`)
 and its first dashboard route (`/conversation`), echoing transcripts back
 through TTS in lieu of a real reply since `015_Intent_Router` hasn't
-started yet. `031_Voice_Settings`, `032_Multilingual` haven't started.
-Depends on OpenWakeWord / Whisper.cpp / Piper (per
-[docs/Foundation/04_Tech_Stack.md](docs/Foundation/04_Tech_Stack.md)).
+started yet. `031` extends `008_Settings`'s DB-override mechanism to the
+wake-word/STT knobs `011`/`012` had left env-only, and gives all of
+`011`-`013`'s settings (several already DB-backed but UI-less) a "Voice"
+section on the existing Settings page. `032_Multilingual` hasn't started —
+`031` makes `default_language` DB-overridable and wires it into real STT
+transcription, but broader multilingual UX (localization, per-language
+voices) is still `032`'s job. Depends on OpenWakeWord / Whisper.cpp / Piper
+(per [docs/Foundation/04_Tech_Stack.md](docs/Foundation/04_Tech_Stack.md)).
 
 All three validated Raspberry Pi resource constraints early, as intended —
 published/community numbers only (no physical Pi was available),

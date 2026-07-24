@@ -36,6 +36,15 @@ class SttStatus:
     last_transcribed_at: datetime | None
 
 
+def _whisper_language(bcp47_tag: str) -> str:
+    """whisper.cpp only understands a bare ISO 639-1/639-2 code ("en",
+    "hi") — `default_language` is stored as a full BCP-47-style tag
+    ("en-US", "hi-IN") because that's also how it's validated/displayed
+    elsewhere (see app/core/validation.py's `validate_language_tag`), so
+    the region subtag is stripped only at this point of use."""
+    return bcp47_tag.split("-")[0].lower()
+
+
 class SttRuntime:
     """`engine`/`audio_source_factory` are injectable so tests can drive
     this with small fakes — no real pywhispercpp/sounddevice needed. When
@@ -45,12 +54,15 @@ class SttRuntime:
 
     Construction takes no DB-dependent state (`stt_enabled` lives in the
     settings DB) — `enabled` is a parameter of `start()` instead, mirroring
-    WakeWordRuntime exactly (see its docstring for why)."""
+    WakeWordRuntime exactly (see its docstring for why). `model_name` and
+    `language` are *also* parameters of `start()`, not the constructor, for
+    the same reason `WakeWordRuntime.start()` now takes `model_name`/
+    `sensitivity`: both became genuinely DB-overridable settings in
+    `031_Voice_Settings`."""
 
     def __init__(
         self,
         *,
-        model_name: str,
         utterance_seconds: float,
         audio_device: str = "",
         wake_bus: WakeWordEventBus = wake_word_events,
@@ -58,7 +70,6 @@ class SttRuntime:
         engine: SttEngine | None = None,
         audio_source_factory: Callable[[], AudioSource] | None = None,
     ) -> None:
-        self._model_name = model_name
         self._utterance_seconds = utterance_seconds
         self._audio_device = audio_device
         self._wake_bus = wake_bus
@@ -66,6 +77,7 @@ class SttRuntime:
         self._injected_engine = engine
         self._audio_source_factory = audio_source_factory or self._default_audio_source_factory
 
+        self._model_name: str | None = None
         self._enabled = False
         self._available = False
         self._reason: str | None = "STT runtime has not started yet"
@@ -89,15 +101,18 @@ class SttRuntime:
             last_transcribed_at=self._last_transcribed_at,
         )
 
-    async def start(self, *, enabled: bool) -> None:
+    async def start(self, *, enabled: bool, model_name: str, language: str = "en-US") -> None:
         self._enabled = enabled
+        self._model_name = model_name
         if not enabled:
             self._reason = "disabled via settings (stt_enabled=false)"
             logger.info("Speech-to-text is disabled via settings")
             return
 
         try:
-            engine = self._injected_engine or SttEngine(self._model_name)
+            engine = self._injected_engine or SttEngine(
+                model_name, language=_whisper_language(language)
+            )
         except TranscriptionUnavailable as exc:
             self._reason = str(exc)
             logger.warning("Speech-to-text unavailable: %s", exc)

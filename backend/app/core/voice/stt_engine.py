@@ -33,9 +33,14 @@ def write_pcm16_wav(pcm: bytes, path: Path) -> None:
 
 
 class SttEngine:
-    """Loads a single whisper.cpp model and transcribes captured utterances."""
+    """Loads a single whisper.cpp model and transcribes captured utterances.
 
-    def __init__(self, model_name: str) -> None:
+    `language` (031_Voice_Settings) is a bare whisper.cpp language code
+    ("en", "hi", ...) — see app/core/voice/stt_runtime.py's `_whisper_language`
+    for how it's derived from the DB-overridable `default_language` setting.
+    An empty string lets whisper.cpp auto-detect, its own default."""
+
+    def __init__(self, model_name: str, language: str = "") -> None:
         try:
             from pywhispercpp.model import Model
         except ImportError as exc:
@@ -45,7 +50,9 @@ class SttEngine:
             ) from exc
 
         try:
-            self._model = Model(model_name, print_realtime=False, print_progress=False)
+            self._model = Model(
+                model_name, print_realtime=False, print_progress=False, language=language
+            )
         except Exception as exc:
             raise TranscriptionUnavailable(
                 f"could not load STT model '{model_name}': {exc}"

@@ -3,8 +3,8 @@ of each managed setting (a DB override if one exists, otherwise the
 env-driven default) and validates new values before they're persisted.
 """
 
-from app.core.config import Theme, get_settings
-from app.core.validation import validate_short_text
+from app.core.config import SttModel, Theme, WakeWordModel, get_settings
+from app.core.validation import validate_language_tag, validate_short_text
 from app.domain.settings import EffectiveSettings, SettingKey
 from app.repositories.settings_repository import SettingsRepository
 
@@ -36,6 +36,21 @@ class SettingsService:
         tts_enabled = self._bool_override(overrides, SettingKey.TTS_ENABLED, default=True)
         tts_voice = overrides.get(SettingKey.TTS_VOICE, defaults.tts_voice)
 
+        wake_word_model_override = overrides.get(SettingKey.WAKE_WORD_MODEL)
+        wake_word_model = (
+            WakeWordModel(wake_word_model_override)
+            if wake_word_model_override is not None
+            else defaults.wake_word_model
+        )
+        wake_word_sensitivity = self._float_override(
+            overrides, SettingKey.WAKE_WORD_SENSITIVITY, default=defaults.wake_word_sensitivity
+        )
+        stt_model_override = overrides.get(SettingKey.STT_MODEL)
+        stt_model = (
+            SttModel(stt_model_override) if stt_model_override is not None else defaults.stt_model
+        )
+        default_language = overrides.get(SettingKey.DEFAULT_LANGUAGE, defaults.default_language)
+
         return EffectiveSettings(
             app_name=app_name,
             default_theme=default_theme,
@@ -45,12 +60,21 @@ class SettingsService:
             stt_enabled=stt_enabled,
             tts_enabled=tts_enabled,
             tts_voice=tts_voice,
+            wake_word_model=wake_word_model,
+            wake_word_sensitivity=wake_word_sensitivity,
+            stt_model=stt_model,
+            default_language=default_language,
         )
 
     @staticmethod
     def _bool_override(overrides: dict[str, str], key: SettingKey, *, default: bool) -> bool:
         override = overrides.get(key)
         return override == "true" if override is not None else default
+
+    @staticmethod
+    def _float_override(overrides: dict[str, str], key: SettingKey, *, default: float) -> float:
+        override = overrides.get(key)
+        return float(override) if override is not None else default
 
     def update_app_name(self, value: str) -> None:
         validated = validate_short_text(value, "app_name")
@@ -74,3 +98,16 @@ class SettingsService:
     def update_tts_voice(self, value: str) -> None:
         validated = validate_short_text(value, "tts_voice")
         self._repository.set(SettingKey.TTS_VOICE, validated)
+
+    def update_wake_word_model(self, value: WakeWordModel) -> None:
+        self._repository.set(SettingKey.WAKE_WORD_MODEL, value.value)
+
+    def update_wake_word_sensitivity(self, value: float) -> None:
+        self._repository.set(SettingKey.WAKE_WORD_SENSITIVITY, str(value))
+
+    def update_stt_model(self, value: SttModel) -> None:
+        self._repository.set(SettingKey.STT_MODEL, value.value)
+
+    def update_default_language(self, value: str) -> None:
+        validated = validate_language_tag(value, "default_language")
+        self._repository.set(SettingKey.DEFAULT_LANGUAGE, validated)

@@ -1,10 +1,9 @@
 """Read-only runtime configuration — the non-secret subset of `Settings`
 that a client needs to bootstrap against (assistant identity, defaults),
 the same role `/health` already plays for `app_name`. `app_name`,
-`default_theme`, and `wake_word` reflect any DB-backed override from
-`GET /api/v1/settings` (see app/services/settings_service.py) —
-`default_language` doesn't have an override yet and always reports the
-env-driven default."""
+`default_theme`, `wake_word`, and (as of `031_Voice_Settings`)
+`default_language` all reflect any DB-backed override from
+`GET /api/v1/settings` (see app/services/settings_service.py)."""
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -34,6 +33,6 @@ def get_runtime_config(
         app_name=effective.app_name,
         wake_word=effective.wake_word,
         default_theme=effective.default_theme.value,
-        default_language=settings.default_language,
+        default_language=effective.default_language,
         environment=settings.app_env.value,
     )

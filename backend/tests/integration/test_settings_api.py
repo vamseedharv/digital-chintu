@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -15,6 +16,10 @@ def test_get_settings_returns_env_defaults_when_nothing_is_overridden(client: Te
         "stt_enabled": True,
         "tts_enabled": True,
         "tts_voice": "en_US-lessac-low",
+        "wake_word_model": "hey_jarvis",
+        "wake_word_sensitivity": 0.5,
+        "stt_model": "tiny.en",
+        "default_language": "en-US",
     }
 
 
@@ -32,6 +37,10 @@ def test_patch_updates_app_name_and_returns_the_new_value(client: TestClient) ->
         "stt_enabled": True,
         "tts_enabled": True,
         "tts_voice": "en_US-lessac-low",
+        "wake_word_model": "hey_jarvis",
+        "wake_word_sensitivity": 0.5,
+        "stt_model": "tiny.en",
+        "default_language": "en-US",
     }
 
 
@@ -48,6 +57,10 @@ def test_patch_updates_default_theme_and_returns_the_new_value(client: TestClien
         "stt_enabled": True,
         "tts_enabled": True,
         "tts_voice": "en_US-lessac-low",
+        "wake_word_model": "hey_jarvis",
+        "wake_word_sensitivity": 0.5,
+        "stt_model": "tiny.en",
+        "default_language": "en-US",
     }
 
 
@@ -73,6 +86,10 @@ def test_a_partial_update_leaves_the_other_field_unchanged(client: TestClient) -
         "stt_enabled": True,
         "tts_enabled": True,
         "tts_voice": "en_US-lessac-low",
+        "wake_word_model": "hey_jarvis",
+        "wake_word_sensitivity": 0.5,
+        "stt_model": "tiny.en",
+        "default_language": "en-US",
     }
 
 
@@ -89,6 +106,10 @@ def test_an_empty_update_is_a_no_op(client: TestClient) -> None:
         "stt_enabled": True,
         "tts_enabled": True,
         "tts_voice": "en_US-lessac-low",
+        "wake_word_model": "hey_jarvis",
+        "wake_word_sensitivity": 0.5,
+        "stt_model": "tiny.en",
+        "default_language": "en-US",
     }
 
 
@@ -163,6 +184,10 @@ def test_skipping_onboarding_does_not_touch_app_name_or_theme(client: TestClient
         "stt_enabled": True,
         "tts_enabled": True,
         "tts_voice": "en_US-lessac-low",
+        "wake_word_model": "hey_jarvis",
+        "wake_word_sensitivity": 0.5,
+        "stt_model": "tiny.en",
+        "default_language": "en-US",
     }
 
 
@@ -182,10 +207,19 @@ def test_config_reflects_an_overridden_app_name_and_theme(client: TestClient) ->
     body = response.json()
     assert body["app_name"] == "Jarvis"
     assert body["default_theme"] == "dark"
-    # wake_word now tracks a renamed assistant too (011_Wake_Word) — the
-    # only setting still purely env-driven is default_language.
+    # wake_word tracks a renamed assistant too (011_Wake_Word).
     assert body["wake_word"] == "Hey Jarvis"
     assert body["default_language"] == "en-US"
+
+
+def test_config_reflects_an_overridden_default_language(client: TestClient) -> None:
+    # default_language became DB-overridable in 031_Voice_Settings — /config
+    # must reflect that override too, not just the env default.
+    client.patch("/api/v1/settings", json={"default_language": "hi-IN"})
+
+    response = client.get("/api/v1/config")
+
+    assert response.json()["default_language"] == "hi-IN"
 
 
 def test_wake_word_tracks_app_name_renames(client: TestClient) -> None:
@@ -303,6 +337,117 @@ def test_tts_enabled_and_wake_word_enabled_are_independent(client: TestClient) -
     assert response.json()["tts_enabled"] is False
     assert response.json()["wake_word_enabled"] is True
     assert response.json()["stt_enabled"] is True
+
+
+def test_wake_word_model_defaults_to_the_env_configured_model(client: TestClient) -> None:
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["wake_word_model"] == "hey_jarvis"
+
+
+def test_patch_can_change_wake_word_model(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"wake_word_model": "alexa"})
+
+    assert response.status_code == 200
+    assert response.json()["wake_word_model"] == "alexa"
+
+
+def test_wake_word_model_persists_across_requests(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"wake_word_model": "hey_mycroft"})
+
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["wake_word_model"] == "hey_mycroft"
+
+
+def test_patch_rejects_an_unknown_wake_word_model(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"wake_word_model": "hey_computer"})
+
+    assert response.status_code == 422
+
+
+def test_wake_word_sensitivity_defaults_to_the_env_configured_value(client: TestClient) -> None:
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["wake_word_sensitivity"] == 0.5
+
+
+def test_patch_can_change_wake_word_sensitivity(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"wake_word_sensitivity": 0.8})
+
+    assert response.status_code == 200
+    assert response.json()["wake_word_sensitivity"] == 0.8
+
+
+def test_wake_word_sensitivity_persists_across_requests(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"wake_word_sensitivity": 0.9})
+
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["wake_word_sensitivity"] == 0.9
+
+
+@pytest.mark.parametrize("sensitivity", [-0.1, 1.1])
+def test_patch_rejects_an_out_of_range_wake_word_sensitivity(
+    client: TestClient, sensitivity: float
+) -> None:
+    response = client.patch("/api/v1/settings", json={"wake_word_sensitivity": sensitivity})
+
+    assert response.status_code == 422
+
+
+def test_stt_model_defaults_to_the_env_configured_model(client: TestClient) -> None:
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["stt_model"] == "tiny.en"
+
+
+def test_patch_can_change_stt_model(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"stt_model": "base"})
+
+    assert response.status_code == 200
+    assert response.json()["stt_model"] == "base"
+
+
+def test_stt_model_persists_across_requests(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"stt_model": "small.en"})
+
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["stt_model"] == "small.en"
+
+
+def test_patch_rejects_an_unknown_stt_model(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"stt_model": "medium"})
+
+    assert response.status_code == 422
+
+
+def test_default_language_defaults_to_the_env_configured_value(client: TestClient) -> None:
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["default_language"] == "en-US"
+
+
+def test_patch_can_change_default_language(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"default_language": "hi-IN"})
+
+    assert response.status_code == 200
+    assert response.json()["default_language"] == "hi-IN"
+
+
+def test_default_language_persists_across_requests(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"default_language": "fr"})
+
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["default_language"] == "fr"
+
+
+def test_patch_rejects_a_malformed_default_language(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"default_language": "english"})
+
+    assert response.status_code == 422
 
 
 def test_openapi_schema_documents_the_settings_endpoint(client: TestClient) -> None:

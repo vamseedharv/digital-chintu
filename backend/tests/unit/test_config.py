@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import Environment, Settings, Theme, get_settings
+from app.core.config import Environment, Settings, SttModel, Theme, WakeWordModel, get_settings
 
 
 def test_defaults_are_safe_for_an_unconfigured_deployment() -> None:
@@ -23,6 +23,7 @@ def test_defaults_are_safe_for_an_unconfigured_deployment() -> None:
     assert settings.wake_word_sensitivity == 0.5
     assert settings.wake_word_preroll_seconds == 1.0
     assert settings.voice_audio_device == ""
+    assert settings.stt_model == "tiny.en"
 
 
 @pytest.mark.parametrize(
@@ -128,7 +129,31 @@ def test_wake_word_sensitivity_out_of_range_is_rejected(sensitivity: float) -> N
 
 def test_blank_wake_word_model_is_rejected() -> None:
     with pytest.raises(ValidationError):
-        Settings(_env_file=None, wake_word_model="   ")  # type: ignore[call-arg]
+        Settings(_env_file=None, wake_word_model="   ")  # type: ignore[call-arg, arg-type]
+
+
+def test_unknown_wake_word_model_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, wake_word_model="hey_computer")  # type: ignore[call-arg, arg-type]
+
+
+@pytest.mark.parametrize("model", list(WakeWordModel))
+def test_every_pretrained_wake_word_model_is_accepted(model: WakeWordModel) -> None:
+    settings = Settings(_env_file=None, wake_word_model=model)  # type: ignore[call-arg]
+
+    assert settings.wake_word_model is model
+
+
+def test_unknown_stt_model_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, stt_model="medium")  # type: ignore[call-arg, arg-type]
+
+
+@pytest.mark.parametrize("model", list(SttModel))
+def test_every_curated_stt_model_is_accepted(model: SttModel) -> None:
+    settings = Settings(_env_file=None, stt_model=model)  # type: ignore[call-arg]
+
+    assert settings.stt_model is model
 
 
 @pytest.mark.parametrize("invalid_tag", ["english", "EN", "en_US", "en-us", ""])
