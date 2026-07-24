@@ -2,7 +2,16 @@
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import config, health, plugins, settings, stt, tts, wake_word
+from app.api.v1.endpoints import (
+    config,
+    conversation,
+    health,
+    plugins,
+    settings,
+    stt,
+    tts,
+    wake_word,
+)
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["health"])
@@ -12,3 +21,4 @@ api_router.include_router(settings.router, tags=["settings"])
 api_router.include_router(wake_word.router, tags=["wake-word"])
 api_router.include_router(stt.router, tags=["stt"])
 api_router.include_router(tts.router, tags=["tts"])
+api_router.include_router(conversation.router, tags=["conversation"])

@@ -42,13 +42,17 @@ No real plugin exists yet; that's Phase 8 (`041_Home_Assistant`,
 
 ## Phase 2 — Voice Pipeline — 🔄 In progress
 
-`011_Wake_Word`, `012_Speech_To_Text`, and `013_Text_To_Speech` — the core
-voice trio — are all ✅ Done (see
+`011_Wake_Word`, `012_Speech_To_Text`, `013_Text_To_Speech`, and
+`014_Conversation_UI` are all ✅ Done (see
 [docs/features/011_Wake_Word.md](docs/features/011_Wake_Word.md)/
 [012_Speech_To_Text.md](docs/features/012_Speech_To_Text.md)/
-[013_Text_To_Speech.md](docs/features/013_Text_To_Speech.md)).
-`014_Conversation_UI`, `031_Voice_Settings`, `032_Multilingual` haven't
-started. Depends on OpenWakeWord / Whisper.cpp / Piper (per
+[013_Text_To_Speech.md](docs/features/013_Text_To_Speech.md)/
+[014_Conversation_UI.md](docs/features/014_Conversation_UI.md)). `014` adds
+the pipeline's first real-time WebSocket (`GET /api/v1/ws/conversation`)
+and its first dashboard route (`/conversation`), echoing transcripts back
+through TTS in lieu of a real reply since `015_Intent_Router` hasn't
+started yet. `031_Voice_Settings`, `032_Multilingual` haven't started.
+Depends on OpenWakeWord / Whisper.cpp / Piper (per
 [docs/Foundation/04_Tech_Stack.md](docs/Foundation/04_Tech_Stack.md)).
 
 All three validated Raspberry Pi resource constraints early, as intended —

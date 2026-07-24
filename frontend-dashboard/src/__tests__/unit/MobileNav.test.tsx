@@ -91,10 +91,13 @@ describe('MobileNav', () => {
     )
 
     // Focusable elements: the close button (focused on open), then the
-    // Home and Settings nav links. Tabbing through all of them should wrap
-    // back to the close button instead of leaving the drawer.
+    // Home, Conversation, and Settings nav links. Tabbing through all of
+    // them should wrap back to the close button instead of leaving the drawer.
     await user.tab()
     expect(screen.getByRole('link', { name: /home/i })).toHaveFocus()
+
+    await user.tab()
+    expect(screen.getByRole('link', { name: /conversation/i })).toHaveFocus()
 
     await user.tab()
     expect(screen.getByRole('link', { name: /settings/i })).toHaveFocus()

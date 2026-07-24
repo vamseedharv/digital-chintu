@@ -1,4 +1,4 @@
-import { Home, Settings } from 'lucide-react'
+import { Home, Mic, Settings } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 export interface NavItem {
@@ -12,5 +12,6 @@ export interface NavItem {
 // that don't exist yet.
 export const navItems: NavItem[] = [
   { label: 'Home', path: '/', icon: Home },
+  { label: 'Conversation', path: '/conversation', icon: Mic },
   { label: 'Settings', path: '/settings', icon: Settings },
 ]

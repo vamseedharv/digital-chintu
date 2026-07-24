@@ -15,8 +15,12 @@ is migrated automatically — no separate step needed:
 
 ```bash
 npm install
-npx playwright install --with-deps chromium
+npx playwright install --with-deps chromium firefox webkit
 ```
+
+`firefox`/`webkit` are only needed to run `e2e/conversation.spec.ts`'s
+cross-browser/mobile-viewport projects (see below) — `chromium` alone is
+enough for everything else.
 
 ## Run
 
@@ -37,6 +41,16 @@ first-run user through setup, theme toggle works) — not wired into the
 default CI gate in `.github/workflows/ci.yml`, to keep CI fast. Run it
 locally, or add a dedicated CI job once there's enough UI surface to justify
 the extra runtime.
+
+`e2e/conversation.spec.ts` (`014_Conversation_UI`) covers the voice
+pipeline's conversation surface — a full push-to-talk turn (listening ->
+transcript -> thinking -> speaking/idle) and the pipeline-unavailable
+notices. Unlike the rest of this suite, it never talks to the real backend:
+the WebSocket is mocked with `page.routeWebSocket` and the wake-word/TTS
+REST calls with `page.route`, so it needs no `voice` extras, no
+microphone/speaker, and touches no shared state — which is what lets it run
+on all four projects in `playwright.config.ts` (`chromium`, `firefox`,
+`webkit`, `mobile-chrome`) instead of just `chromium`.
 
 The settings and onboarding tests drive the real dev database (not a
 sandboxed one, unlike the backend/frontend unit and integration suites) and

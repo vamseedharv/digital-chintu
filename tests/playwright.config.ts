@@ -27,7 +27,29 @@ export default defineConfig({
   use: {
     baseURL: FRONTEND_URL,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    // The full smoke suite (real dev backend, serial DB mutation) runs on
+    // chromium only, same as before this feature. conversation.spec.ts is
+    // fully network-mocked (no shared backend state touched — see its own
+    // header comment), so it's safe to additionally run cross-browser and
+    // at a mobile viewport without risking races with the rest of the suite.
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+      testMatch: /conversation\.spec\.ts/,
+    },
+    {
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
+      testMatch: /conversation\.spec\.ts/,
+    },
+    {
+      name: 'mobile-chrome',
+      use: { ...devices['Pixel 7'] },
+      testMatch: /conversation\.spec\.ts/,
+    },
+  ],
   // Requires `backend/.venv` to already exist (see scripts/setup.sh /
   // scripts/setup.ps1) and frontend-dashboard dependencies to be installed.
   webServer: [

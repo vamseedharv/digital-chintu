@@ -9,6 +9,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Conversation UI (`backend/app/core/voice/conversation.py`,
+  `frontend-dashboard/src/routes/ConversationPage.tsx`,
+  `014_Conversation_UI`): the visible front-end for the wake-word -> STT ->
+  TTS pipeline. A new `GET /api/v1/ws/conversation` WebSocket — the API
+  guidelines' first real WebSocket feature — pushes a `status` snapshot on
+  connect plus `listening_started`/`transcript` events as the existing
+  `011`/`012` event buses fire, with **no changes** to those modules. A new
+  `/conversation` dashboard route shows a live transcript and a
+  listening/thinking/speaking state indicator (`role="status"
+  aria-live="polite"`, screen-reader announceable) plus a push-to-talk
+  button (the existing `POST /api/v1/wake-word/trigger` fallback).
+- Since `015_Intent_Router` hasn't started, there's no real assistant reply
+  yet — the frontend echoes each transcript back through
+  `POST /api/v1/tts/speak` to exercise listening -> thinking -> speaking
+  end-to-end, clearly labeled ("You said:" / "Assistant said:") rather than
+  pretending to be a real conversation. `013`'s request-driven TTS design
+  is unchanged: the frontend calls `synthesize()` via HTTP directly, the
+  backend never triggers TTS itself.
+- No browser microphone access anywhere in this feature — the assistant's
+  microphone is the server/device's own audio input (per `011`'s design);
+  the dashboard is a remote control/monitor for it. Combined with using
+  only standard `WebSocket`/`fetch`/`HTMLAudioElement` APIs, this is fully
+  platform-agnostic: identical behavior on Raspberry Pi/Linux/Windows/
+  Docker and in Chromium/Firefox/WebKit, desktop or mobile.
+- Backend tests: `tests/unit/test_conversation_runtime.py` (fake buses/
+  connections), `tests/integration/test_conversation_api.py`
+  (`TestClient.websocket_connect` through the real app, same fail-soft
+  pattern `011`-`013` already exercise). Frontend tests: `useConversation`
+  (fake `WebSocket`/`Audio`), the three new presentational components, and
+  `ConversationPage`; `App.test.tsx`/`MobileNav.test.tsx` updated for the
+  new nav item. E2E: `tests/e2e/conversation.spec.ts` — fully
+  network-mocked (`page.routeWebSocket` + `page.route`), so it needs no
+  `voice` extras or real hardware, and runs cross-browser plus a mobile
+  viewport (`chromium`/`firefox`/`webkit`/`mobile-chrome`, scoped via
+  `playwright.config.ts`'s per-project `testMatch` so the existing
+  shared-backend `smoke.spec.ts` stays chromium-only).
 - Text-to-speech (`backend/app/core/voice/tts_*.py`, `013_Text_To_Speech`):
   an **opt-in** Piper integration (`piper-tts`, added to the same `voice`
   extras group `011`/`012` introduced), architecturally the odd one out

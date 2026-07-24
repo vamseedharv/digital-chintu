@@ -4,6 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/router'
 import { ThemeProvider } from '../../theme/ThemeProvider'
 
+// Navigating to /conversation mounts useConversation, which opens a real
+// WebSocket — stub it so that never attempts an actual network connection
+// (jsdom's own WebSocket would otherwise try to reach ws://localhost:8000).
+class FakeWebSocket {
+  onopen: (() => void) | null = null
+  onclose: (() => void) | null = null
+  onerror: (() => void) | null = null
+  onmessage: ((event: { data: string }) => void) | null = null
+  send(): void {}
+  close(): void {
+    this.onclose?.()
+  }
+}
+
 function renderApp(initialEntries: string[] = ['/']) {
   const router = createMemoryRouter(routes, { initialEntries })
   return render(
@@ -15,6 +29,8 @@ function renderApp(initialEntries: string[] = ['/']) {
 
 describe('App', () => {
   beforeEach(() => {
+    vi.stubGlobal('WebSocket', FakeWebSocket)
+
     // URL-aware: AppShell now fetches both /health (app name, connectivity)
     // and /settings (the onboarding-complete gate). Default to onboarding
     // already complete so existing tests exercise the normal app, not a
@@ -147,6 +163,18 @@ describe('App', () => {
     await user.click(screen.getByRole('link', { name: /settings/i }))
 
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
+  })
+
+  it('navigates to the Conversation page via the sidebar link', async () => {
+    const { user } = await import('@testing-library/user-event').then((m) => ({
+      user: m.default.setup(),
+    }))
+
+    renderApp()
+
+    await user.click(screen.getByRole('link', { name: /conversation/i }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Conversation' })).toBeInTheDocument()
   })
 
   it('opens the mobile nav when the hamburger button is clicked', async () => {

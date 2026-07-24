@@ -33,9 +33,15 @@ conventions as new endpoints are added.
 
 ## WebSocket
 
-Not implemented yet. When a feature needs real-time push (see
-`docs/SDS/02_Backend/022_WebSockets.md`), register it alongside the REST
-routes under `api/v1/` rather than as a separate top-level concern.
+First implemented by `014_Conversation_UI`: `GET /api/v1/ws/conversation`
+(`backend/app/api/v1/endpoints/conversation.py`), registered alongside the
+REST routes under `api/v1/router.py` exactly as this doc previously
+recommended sight-unseen — not a separate top-level concern. Server ->
+client JSON messages only (a `status` snapshot on connect, then
+`listening_started`/`transcript` events); no client -> server messages are
+defined yet. FastAPI's generated OpenAPI schema does not document
+WebSocket routes — `/openapi.json` has no entry for this endpoint, which is
+expected, not a gap.
 
 ## Versioning
 

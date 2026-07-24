@@ -45,6 +45,15 @@ section; not dated commitments.
 
 ## Verification gaps (environment-blocked, not skipped)
 
+- [ ] `tests/e2e/conversation.spec.ts`'s `firefox` project
+  (`014_Conversation_UI`) couldn't be run on this Windows dev machine —
+  Playwright's bundled Firefox fails to launch here with "the application
+  has failed to start because its side-by-side configuration is incorrect"
+  (a missing Visual C++ redistributable on this machine specifically, not a
+  code/config issue — `chromium`, `webkit`, and `mobile-chrome` all launch
+  and pass the same spec cleanly). Re-run `npx playwright test
+  e2e/conversation.spec.ts --project=firefox` once that's installed, or from
+  CI/a machine that already has it.
 - [ ] Run `scripts/setup.ps1` on native Windows PowerShell (this session only
   verified its logic mirrors the tested `scripts/setup.sh`, never executed
   it directly — no native PowerShell runner was available).

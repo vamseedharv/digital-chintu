@@ -1,5 +1,9 @@
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
 
+// Derives the WebSocket origin from API_BASE_URL (http -> ws, https -> wss)
+// rather than a separate env var — there's only ever one backend origin.
+export const API_WS_BASE_URL = API_BASE_URL.replace(/^http/, 'ws')
+
 export class ApiError extends Error {
   readonly status: number
 
@@ -32,4 +36,33 @@ export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
   }
 
   return (await response.json()) as T
+}
+
+export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  })
+
+  if (!response.ok) {
+    throw new ApiError(`Request to ${path} failed`, response.status)
+  }
+
+  return (await response.json()) as T
+}
+
+// For endpoints that return raw bytes (e.g. audio/wav) instead of JSON.
+export async function apiPostForBlob(path: string, body: unknown): Promise<Blob> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+
+  if (!response.ok) {
+    throw new ApiError(`Request to ${path} failed`, response.status)
+  }
+
+  return await response.blob()
 }
