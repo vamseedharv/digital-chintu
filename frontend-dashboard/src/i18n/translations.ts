@@ -1,0 +1,318 @@
+// The canonical (English) dictionary — every other locale's shape is
+// checked against this one via `satisfies`, so a missing translation key
+// is a compile-time error, not a silent runtime fallback to English.
+export const en = {
+  'nav.primary': 'Primary',
+  'nav.home': 'Home',
+  'nav.conversation': 'Conversation',
+  'nav.settings': 'Settings',
+  'nav.openMenu': 'Open navigation',
+  'nav.closeMenu': 'Close navigation',
+
+  'theme.switchToDark': 'Switch to dark mode',
+  'theme.switchToLight': 'Switch to light mode',
+  'theme.darkMode': 'Dark mode',
+  'theme.lightMode': 'Light mode',
+
+  'appShell.skipToContent': 'Skip to content',
+
+  'health.title': 'Backend connection',
+  'health.checkingSrOnly': 'Checking backend health…',
+  'health.ok': '{{appName}} backend is {{status}} ({{environment}})',
+  'health.error': 'Could not reach the backend. Is it running?',
+
+  'dashboard.greeting.morning': 'Good morning',
+  'dashboard.greeting.afternoon': 'Good afternoon',
+  'dashboard.greeting.evening': 'Good evening',
+  'dashboard.greeting.night': 'Good night',
+  'dashboard.readyToHelp': '{{appName}} is ready to help.',
+  'dashboard.clock.title': 'Clock',
+  'dashboard.weather.title': 'Weather',
+  'dashboard.weather.description': 'Local weather at a glance.',
+  'dashboard.reminders.title': 'Reminders',
+  'dashboard.reminders.description': 'Upcoming reminders and alarms.',
+  'dashboard.todo.title': 'To-do',
+  'dashboard.todo.description': 'Your to-do list.',
+  'dashboard.shopping.title': 'Shopping list',
+  'dashboard.shopping.description': 'A shared shopping list.',
+  'dashboard.comingSoon': 'Coming soon',
+
+  'common.save': 'Save',
+  'common.saved': 'Saved.',
+  'common.backToHome': 'Back to Home',
+  'common.enabled': 'Enabled',
+  'common.disabled': 'Disabled',
+  'common.theme.system': 'Match system',
+  'common.theme.light': 'Light',
+  'common.theme.dark': 'Dark',
+
+  'settings.title': 'Settings',
+  'settings.loadingSrOnly': 'Loading settings…',
+  'settings.loadError': 'Could not load settings. Is the backend running?',
+  'settings.saveError': 'Could not save settings.',
+  'settings.runSetupAgain': 'Run setup again',
+  'settings.assistantName.label': 'Assistant name',
+  'settings.assistantName.description':
+    'Shown throughout the app and used in voice/greeting features.',
+  'settings.theme.label': 'Theme',
+  'settings.theme.description':
+    "The default for a browser that hasn't chosen light or dark itself yet.",
+  'settings.voiceHeading': 'Voice',
+  'settings.wakeWord.label': 'Wake word',
+  'settings.wakeWord.description': 'Which pretrained wake word the assistant listens for.',
+  'settings.wakeWord.heyJarvis': 'Hey Jarvis',
+  'settings.wakeWord.heyMycroft': 'Hey Mycroft',
+  'settings.wakeWord.alexa': 'Alexa',
+  'settings.wakeWord.heyRhasspy': 'Hey Rhasspy',
+  'settings.sensitivity.label': 'Wake word sensitivity',
+  'settings.sensitivity.description':
+    'Higher catches more wake words, but risks more false triggers.',
+  'settings.listeningMode.label': 'Listening mode',
+  'settings.listeningMode.description':
+    'Always listening reacts to the wake word on its own; push-to-talk only reacts when you press the button.',
+  'settings.listeningMode.always': 'Always listening',
+  'settings.listeningMode.pushToTalk': 'Push-to-talk only',
+  'settings.stt.label': 'Speech-to-text',
+  'settings.stt.description':
+    'Turns your speech into text after a wake. Push-to-talk (above) always works regardless.',
+  'settings.sttModel.label': 'Speech-to-text model',
+  'settings.sttModel.description':
+    'Larger models are more accurate but need more RAM and time — see docs/architecture/07_DEPLOYMENT.md.',
+  'settings.sttModel.tinyEn': 'Tiny (English only) — fastest, recommended for Raspberry Pi',
+  'settings.sttModel.tiny': 'Tiny (multilingual)',
+  'settings.sttModel.baseEn': 'Base (English only)',
+  'settings.sttModel.base': 'Base (multilingual)',
+  'settings.sttModel.smallEn': 'Small (English only) — needs more RAM',
+  'settings.sttModel.small': 'Small (multilingual) — needs more RAM',
+  'settings.language.label': 'Speech-to-text language',
+  'settings.language.description':
+    "A BCP-47-style tag, e.g. 'en' or 'en-US' — also sets the dashboard's display language.",
+  'settings.tts.label': 'Text-to-speech',
+  'settings.tts.description': 'Speaks responses back out loud.',
+  'settings.ttsVoice.label': 'Text-to-speech voice',
+  'settings.ttsVoice.description':
+    "A Piper voice name, e.g. 'en_US-lessac-low' — browse voices at huggingface.co/rhasspy/piper-voices.",
+  'settings.ttsVoice.recommended': 'Recommended for this language: {{voices}}.',
+
+  'onboarding.welcome': 'Welcome',
+  'onboarding.intro':
+    "Let's get your assistant set up. You can change any of this later from Settings.",
+  'onboarding.loadingSrOnly': 'Loading current settings…',
+  'onboarding.loadError': 'Could not load current settings. Is the backend running?',
+  'onboarding.nameLabel': 'What should we call your assistant?',
+  'onboarding.nameDescription': 'Used throughout the app and in voice/greeting features.',
+  'onboarding.themeDescription': 'You can switch light/dark anytime from the header.',
+  'onboarding.saveError': 'Could not save your settings. Try again.',
+  'onboarding.getStarted': 'Get started',
+  'onboarding.skip': 'Skip for now',
+
+  'notFound.title': 'Page not found',
+  'notFound.description': "The page you're looking for doesn't exist or has moved.",
+  'error.title': 'Something went wrong',
+  'error.genericDescription': 'An unexpected error occurred. Try reloading the page.',
+
+  'conversation.title': 'Conversation',
+  'conversation.pushToTalk': 'Push to talk',
+  'conversation.listeningInProgress': 'Listening in progress…',
+  'conversation.startListening': 'Start listening',
+  'conversation.sttUnavailable':
+    "Speech-to-text isn't available on this server{{reasonSuffix}} — transcripts won't appear, but wake events will still show below.",
+  'conversation.ttsUnavailable':
+    "Spoken responses aren't available right now — transcripts will still appear as text.",
+  'conversation.empty': 'Nothing said yet — press "Push to talk" or say the wake word to start.',
+  'conversation.youSaid': 'You said:',
+  'conversation.assistantSaid': 'Assistant said:',
+  'conversation.status.connecting': 'Connecting…',
+  'conversation.status.connectingToPipeline': 'Connecting to the voice pipeline…',
+  'conversation.status.ready': 'Ready.',
+  'conversation.status.disconnectedReconnecting':
+    'Disconnected from the voice pipeline. Reconnecting…',
+  'conversation.status.listening': 'Listening for your request.',
+  'conversation.status.heardThinking': 'Heard: {{text}}. Thinking.',
+  'conversation.status.speaking': 'Speaking: {{text}}',
+  'conversation.status.speakUnavailable':
+    'Transcribed, but a spoken reply is not available right now.',
+  'conversation.status.couldNotReachBackend': 'Could not reach the backend to start listening.',
+  'conversation.status.noSpeechDetected':
+    'No speech detected — speech-to-text may be unavailable, or nothing was heard.',
+}
+
+export type TranslationKey = keyof typeof en
+
+export const es = {
+  'nav.primary': 'Principal',
+  'nav.home': 'Inicio',
+  'nav.conversation': 'Conversación',
+  'nav.settings': 'Ajustes',
+  'nav.openMenu': 'Abrir navegación',
+  'nav.closeMenu': 'Cerrar navegación',
+
+  'theme.switchToDark': 'Cambiar a modo oscuro',
+  'theme.switchToLight': 'Cambiar a modo claro',
+  'theme.darkMode': 'Modo oscuro',
+  'theme.lightMode': 'Modo claro',
+
+  'appShell.skipToContent': 'Saltar al contenido',
+
+  'health.title': 'Conexión con el backend',
+  'health.checkingSrOnly': 'Comprobando el estado del backend…',
+  'health.ok': 'El backend de {{appName}} está {{status}} ({{environment}})',
+  'health.error': 'No se pudo conectar con el backend. ¿Está en ejecución?',
+
+  'dashboard.greeting.morning': 'Buenos días',
+  'dashboard.greeting.afternoon': 'Buenas tardes',
+  'dashboard.greeting.evening': 'Buenas tardes',
+  'dashboard.greeting.night': 'Buenas noches',
+  'dashboard.readyToHelp': '{{appName}} está listo para ayudar.',
+  'dashboard.clock.title': 'Reloj',
+  'dashboard.weather.title': 'Clima',
+  'dashboard.weather.description': 'El clima local de un vistazo.',
+  'dashboard.reminders.title': 'Recordatorios',
+  'dashboard.reminders.description': 'Próximos recordatorios y alarmas.',
+  'dashboard.todo.title': 'Tareas',
+  'dashboard.todo.description': 'Tu lista de tareas.',
+  'dashboard.shopping.title': 'Lista de compras',
+  'dashboard.shopping.description': 'Una lista de compras compartida.',
+  'dashboard.comingSoon': 'Próximamente',
+
+  'common.save': 'Guardar',
+  'common.saved': 'Guardado.',
+  'common.backToHome': 'Volver al inicio',
+  'common.enabled': 'Activado',
+  'common.disabled': 'Desactivado',
+  'common.theme.system': 'Igual que el sistema',
+  'common.theme.light': 'Claro',
+  'common.theme.dark': 'Oscuro',
+
+  'settings.title': 'Ajustes',
+  'settings.loadingSrOnly': 'Cargando ajustes…',
+  'settings.loadError': 'No se pudieron cargar los ajustes. ¿Está el backend en ejecución?',
+  'settings.saveError': 'No se pudieron guardar los ajustes.',
+  'settings.runSetupAgain': 'Repetir la configuración',
+  'settings.assistantName.label': 'Nombre del asistente',
+  'settings.assistantName.description':
+    'Se muestra en toda la aplicación y se usa en la voz y el saludo.',
+  'settings.theme.label': 'Tema',
+  'settings.theme.description':
+    'El valor predeterminado para un navegador que aún no ha elegido claro u oscuro.',
+  'settings.voiceHeading': 'Voz',
+  'settings.wakeWord.label': 'Palabra de activación',
+  'settings.wakeWord.description': 'Qué palabra de activación preentrenada escucha el asistente.',
+  'settings.wakeWord.heyJarvis': 'Hey Jarvis',
+  'settings.wakeWord.heyMycroft': 'Hey Mycroft',
+  'settings.wakeWord.alexa': 'Alexa',
+  'settings.wakeWord.heyRhasspy': 'Hey Rhasspy',
+  'settings.sensitivity.label': 'Sensibilidad de la palabra de activación',
+  'settings.sensitivity.description':
+    'Un valor más alto detecta más activaciones, pero arriesga más falsos positivos.',
+  'settings.listeningMode.label': 'Modo de escucha',
+  'settings.listeningMode.description':
+    'Escucha permanente reacciona a la palabra de activación por sí sola; solo pulsar para hablar reacciona cuando presionas el botón.',
+  'settings.listeningMode.always': 'Escucha permanente',
+  'settings.listeningMode.pushToTalk': 'Solo pulsar para hablar',
+  'settings.stt.label': 'Voz a texto',
+  'settings.stt.description':
+    'Convierte tu voz en texto tras una activación. Pulsar para hablar (arriba) siempre funciona igualmente.',
+  'settings.sttModel.label': 'Modelo de voz a texto',
+  'settings.sttModel.description':
+    'Los modelos más grandes son más precisos pero necesitan más RAM y tiempo — consulta docs/architecture/07_DEPLOYMENT.md.',
+  'settings.sttModel.tinyEn': 'Tiny (solo inglés) — el más rápido, recomendado para Raspberry Pi',
+  'settings.sttModel.tiny': 'Tiny (multilingüe)',
+  'settings.sttModel.baseEn': 'Base (solo inglés)',
+  'settings.sttModel.base': 'Base (multilingüe)',
+  'settings.sttModel.smallEn': 'Small (solo inglés) — necesita más RAM',
+  'settings.sttModel.small': 'Small (multilingüe) — necesita más RAM',
+  'settings.language.label': 'Idioma de voz a texto',
+  'settings.language.description':
+    "Una etiqueta de estilo BCP-47, p. ej. 'en' o 'es' — también fija el idioma del panel.",
+  'settings.tts.label': 'Texto a voz',
+  'settings.tts.description': 'Dice las respuestas en voz alta.',
+  'settings.ttsVoice.label': 'Voz de texto a voz',
+  'settings.ttsVoice.description':
+    "Un nombre de voz de Piper, p. ej. 'en_US-lessac-low' — explora voces en huggingface.co/rhasspy/piper-voices.",
+  'settings.ttsVoice.recommended': 'Recomendadas para este idioma: {{voices}}.',
+
+  'onboarding.welcome': 'Bienvenido',
+  'onboarding.intro':
+    'Vamos a configurar tu asistente. Puedes cambiar todo esto más tarde desde Ajustes.',
+  'onboarding.loadingSrOnly': 'Cargando los ajustes actuales…',
+  'onboarding.loadError':
+    'No se pudieron cargar los ajustes actuales. ¿Está el backend en ejecución?',
+  'onboarding.nameLabel': '¿Cómo debemos llamar a tu asistente?',
+  'onboarding.nameDescription': 'Se usa en toda la aplicación y en la voz y el saludo.',
+  'onboarding.themeDescription':
+    'Puedes cambiar entre claro y oscuro en cualquier momento desde el encabezado.',
+  'onboarding.saveError': 'No se pudieron guardar tus ajustes. Inténtalo de nuevo.',
+  'onboarding.getStarted': 'Comenzar',
+  'onboarding.skip': 'Omitir por ahora',
+
+  'notFound.title': 'Página no encontrada',
+  'notFound.description': 'La página que buscas no existe o se ha movido.',
+  'error.title': 'Algo salió mal',
+  'error.genericDescription': 'Ocurrió un error inesperado. Intenta recargar la página.',
+
+  'conversation.title': 'Conversación',
+  'conversation.pushToTalk': 'Pulsar para hablar',
+  'conversation.listeningInProgress': 'Escuchando…',
+  'conversation.startListening': 'Empezar a escuchar',
+  'conversation.sttUnavailable':
+    'La conversión de voz a texto no está disponible en este servidor{{reasonSuffix}} — las transcripciones no aparecerán, pero los eventos de activación sí se mostrarán abajo.',
+  'conversation.ttsUnavailable':
+    'Las respuestas habladas no están disponibles ahora mismo — las transcripciones seguirán apareciendo como texto.',
+  'conversation.empty':
+    'Aún no se ha dicho nada — pulsa "Pulsar para hablar" o di la palabra de activación para empezar.',
+  'conversation.youSaid': 'Dijiste:',
+  'conversation.assistantSaid': 'El asistente dijo:',
+  'conversation.status.connecting': 'Conectando…',
+  'conversation.status.connectingToPipeline': 'Conectando con el sistema de voz…',
+  'conversation.status.ready': 'Listo.',
+  'conversation.status.disconnectedReconnecting': 'Desconectado del sistema de voz. Reconectando…',
+  'conversation.status.listening': 'Escuchando tu solicitud.',
+  'conversation.status.heardThinking': 'Se oyó: {{text}}. Pensando.',
+  'conversation.status.speaking': 'Hablando: {{text}}',
+  'conversation.status.speakUnavailable':
+    'Transcrito, pero una respuesta hablada no está disponible ahora mismo.',
+  'conversation.status.couldNotReachBackend':
+    'No se pudo conectar con el backend para empezar a escuchar.',
+  'conversation.status.noSpeechDetected':
+    'No se detectó voz — puede que la conversión de voz a texto no esté disponible, o no se oyó nada.',
+} satisfies Record<TranslationKey, string>
+
+export type Locale = 'en' | 'es'
+
+export const SUPPORTED_LOCALES: Locale[] = ['en', 'es']
+export const DEFAULT_LOCALE: Locale = 'en'
+
+export const dictionaries: Record<Locale, Record<TranslationKey, string>> = { en, es }
+
+// A full BCP-47 tag for each supported locale, for Intl.DateTimeFormat/etc.
+// (native Date#toLocaleString APIs want a real tag, not our short locale
+// code) — see components/dashboard/ClockWidget.tsx.
+export const INTL_TAG: Record<Locale, string> = { en: 'en-US', es: 'es-ES' }
+
+// A small curated set of known-good Piper voices per language — Piper's
+// full catalog (huggingface.co/rhasspy/piper-voices) is too large to
+// enumerate, so `tts_voice` stays a free-text setting (see
+// docs/features/013_Text_To_Speech.md), but a couple of concrete
+// recommendations per language make "voice packs per language" discoverable
+// instead of requiring a trip to the catalog for every deployment. Keyed by
+// the primary language subtag (e.g. "es" from "es-ES").
+export const RECOMMENDED_TTS_VOICES: Record<string, string[]> = {
+  en: ['en_US-lessac-low', 'en_US-amy-medium', 'en_GB-alan-medium'],
+  es: ['es_ES-davefx-medium', 'es_MX-ald-medium'],
+  fr: ['fr_FR-siwis-medium'],
+  de: ['de_DE-thorsten-medium'],
+}
+
+// The dashboard's display language tracks the same `default_language`
+// setting that drives STT transcription (see docs/features/032_Multilingual.md)
+// — one authoritative language setting, not a separate "UI language" one.
+// Only the primary subtag matters here ("es" from "es-ES"); unsupported or
+// not-yet-loaded values fall back to English rather than erroring, same
+// fail-soft spirit as the rest of this app's Settings-driven UI.
+export function resolveLocale(bcp47Tag: string | undefined): Locale {
+  if (!bcp47Tag) return DEFAULT_LOCALE
+  const primary = bcp47Tag.split('-')[0]?.toLowerCase()
+  const match = SUPPORTED_LOCALES.find((locale) => locale === primary)
+  return match ?? DEFAULT_LOCALE
+}

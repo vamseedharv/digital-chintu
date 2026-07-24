@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import type { ConversationTurn } from '../../api/useConversation'
+import { useTranslation } from '../../i18n/useTranslation'
 import { Text } from '../ui/Text'
 
 export interface ConversationTranscriptProps {
@@ -11,12 +12,10 @@ export interface ConversationTranscriptProps {
 // technique for a live-updating log (see docs/architecture/09_UI_DESIGN_SYSTEM.md's
 // accessibility notes for this app's general approach to live regions).
 export function ConversationTranscript({ turns }: ConversationTranscriptProps) {
+  const { t } = useTranslation()
+
   if (turns.length === 0) {
-    return (
-      <Text variant="muted">
-        Nothing said yet — press "Push to talk" or say the wake word to start.
-      </Text>
-    )
+    return <Text variant="muted">{t('conversation.empty')}</Text>
   }
 
   return (
@@ -32,7 +31,9 @@ export function ConversationTranscript({ turns }: ConversationTranscriptProps) {
           )}
         >
           <span className="sr-only">
-            {turn.role === 'user' ? 'You said: ' : 'Assistant said: '}
+            {turn.role === 'user'
+              ? t('conversation.youSaid')
+              : t('conversation.assistantSaid')}{' '}
           </span>
           {turn.text}
         </li>

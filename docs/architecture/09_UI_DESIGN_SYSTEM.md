@@ -92,6 +92,30 @@ feature's) renders through it, so a new widget only writes its content.
   toggle. On first load with nothing stored, it follows
   `prefers-color-scheme`.
 
+## Internationalization
+
+- `frontend-dashboard/src/i18n/` (`032_Multilingual`) — `translations.ts`
+  (English canonical dictionary; other locales checked against its key set
+  via `satisfies`, so a missing translation is a compile error), `I18nContext`
+  /`I18nProvider`/`useTranslation` (same three-file split as `theme/`, same
+  ESLint-enforced reason). Unlike `ThemeContext` (throws outside its
+  provider), `I18nContext`'s default value is a real English translator —
+  missing i18n wiring is a safe fallback, not a bug signal, so isolated
+  component tests never need to wrap themselves in `I18nProvider`.
+- Locale is derived from the same DB-backed `default_language` Settings
+  value that drives STT transcription (`008`/`012`/`031`) — there is no
+  separate "UI language" setting. Only the primary BCP-47 subtag is used
+  ("es" from "es-ES"); an unsupported value falls back to English.
+- Only English and Spanish are actually translated today
+  (`SUPPORTED_LOCALES`) — the mechanism supports more, but adding a locale
+  means translating every key, not just registering a tag.
+- `ClockWidget` formats date/time using the active locale's real `Intl`
+  tag (`INTL_TAG`), not a hardcoded or environment-default one — the one
+  piece of this app's UI where locale affects more than string lookup.
+- `useConversation.ts` reads the translator via a ref, not as a hook/effect
+  dependency — the WebSocket-connect effect must not tear down and
+  reconnect a live connection just because the language setting changed.
+
 ## Accessibility
 
 Semantic landmarks (`header`, `nav`, `main`), a skip-to-content link

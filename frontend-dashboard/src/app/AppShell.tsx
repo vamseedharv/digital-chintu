@@ -4,6 +4,7 @@ import { Menu } from 'lucide-react'
 import { useHealth } from '../api/useHealth'
 import type { HealthState } from '../api/useHealth'
 import { useSettings } from '../api/useSettings'
+import { useTranslation } from '../i18n/useTranslation'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { Sidebar } from '../components/layout/Sidebar'
 import { MobileNav } from '../components/layout/MobileNav'
@@ -17,6 +18,7 @@ export interface AppShellContext {
 }
 
 export function AppShell() {
+  const { t } = useTranslation()
   const health = useHealth()
   const { state: settingsState } = useSettings()
   const appName = health.kind === 'success' ? health.data.app_name : DEFAULT_APP_NAME
@@ -45,7 +47,7 @@ export function AppShell() {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lg dark:focus:bg-slate-800"
       >
-        Skip to content
+        {t('appShell.skipToContent')}
       </a>
 
       <Sidebar appName={appName} />
@@ -56,7 +58,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
-            aria-label="Open navigation"
+            aria-label={t('nav.openMenu')}
             className="rounded-lg p-2 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:bg-slate-800 md:hidden"
           >
             <Menu className="h-5 w-5" />

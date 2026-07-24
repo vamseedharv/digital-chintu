@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { Loader2, Mic, Volume2, WifiOff } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ConnectionState, VoiceState } from '../../api/useConversation'
+import { useTranslation } from '../../i18n/useTranslation'
 
 const STATE_ICON: Record<VoiceState, { icon: LucideIcon; className: string }> = {
   idle: { icon: Mic, className: 'text-slate-500 dark:text-slate-400' },
@@ -30,6 +31,7 @@ export function VoiceStateIndicator({
   connectionState,
   liveMessage,
 }: VoiceStateIndicatorProps) {
+  const { t } = useTranslation()
   const disconnected = connectionState !== 'open'
   const { icon: Icon, className } = disconnected
     ? { icon: WifiOff, className: 'text-slate-500 dark:text-slate-400' }
@@ -45,7 +47,7 @@ export function VoiceStateIndicator({
         aria-hidden="true"
         className={clsx('h-5 w-5', !disconnected && voiceState === 'thinking' && 'animate-spin')}
       />
-      {connectionState === 'connecting' ? 'Connecting…' : liveMessage}
+      {connectionState === 'connecting' ? t('conversation.status.connecting') : liveMessage}
     </p>
   )
 }

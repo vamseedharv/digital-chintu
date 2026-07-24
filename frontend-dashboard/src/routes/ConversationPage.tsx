@@ -5,8 +5,10 @@ import { VoiceStateIndicator } from '../components/conversation/VoiceStateIndica
 import { Card } from '../components/ui/Card'
 import { Heading } from '../components/ui/Heading'
 import { Text } from '../components/ui/Text'
+import { useTranslation } from '../i18n/useTranslation'
 
 export function ConversationPage() {
+  const { t } = useTranslation()
   const {
     connectionState,
     voiceState,
@@ -22,7 +24,7 @@ export function ConversationPage() {
 
   return (
     <div className="space-y-6">
-      <Heading level={1}>Conversation</Heading>
+      <Heading level={1}>{t('conversation.title')}</Heading>
 
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -40,14 +42,14 @@ export function ConversationPage() {
 
         {sttUnavailable && (
           <Text variant="muted" role="note">
-            Speech-to-text isn't available on this server
-            {statusSnapshot?.stt.reason ? ` (${statusSnapshot.stt.reason})` : ''} — transcripts
-            won't appear, but wake events will still show below.
+            {t('conversation.sttUnavailable', {
+              reasonSuffix: statusSnapshot?.stt.reason ? ` (${statusSnapshot.stt.reason})` : '',
+            })}
           </Text>
         )}
         {(ttsUnavailable || speakUnavailable) && (
           <Text variant="muted" role="note">
-            Spoken responses aren't available right now — transcripts will still appear as text.
+            {t('conversation.ttsUnavailable')}
           </Text>
         )}
 

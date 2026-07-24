@@ -9,6 +9,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Multilingual support (`frontend-dashboard/src/i18n/`, `032_Multilingual`)
+  — closes Phase 2 (Voice Pipeline). Two parts:
+  - **Backend**: no new mechanism — `031_Voice_Settings` already made
+    `default_language` DB-overridable and wired it into real Whisper.cpp
+    transcription. This feature adds test coverage proving it end-to-end
+    for a second concrete language: `tests/unit/test_stt_runtime.py`
+    parametrized over English/Spanish/Hindi, and a new
+    `tests/integration/test_multilingual_api.py` proving a full Spanish
+    configuration (`default_language`, `stt_model`, `tts_voice` together)
+    round-trips through `GET`/`PATCH /api/v1/settings` and
+    `GET /api/v1/config`.
+  - **Frontend**: this dashboard's first i18n — checked for existing
+    scaffolding first (none existed). A new `src/i18n/` module (English
+    canonical dictionary, Spanish checked against it via `satisfies` so a
+    missing key is a compile error) translates the *entire* UI — nav,
+    theme toggle, health status, dashboard widgets, Settings (including
+    `031`'s Voice section), onboarding, 404/error pages, and the full
+    Conversation UI (`014`), including `useConversation.ts`'s dynamic
+    status messages. Driven by the same `default_language` setting that
+    drives STT — no separate "UI language" setting. `ClockWidget` now
+    formats the time/date using the active locale's real `Intl` tag.
+    `SettingsPage`'s TTS voice field suggests a couple of known-good Piper
+    voices for whichever language is currently being configured.
+    `useConversation.ts` reads translations via a ref, not a callback
+    dependency — otherwise a language-setting change would tear down and
+    reconnect the live voice-pipeline WebSocket.
+  - Tests: `i18n.test.tsx` (new — locale resolution, fallback,
+    interpolation, provider behavior), a new Spanish end-to-end test in
+    `App.test.tsx` (dashboard, nav, and Settings all render in Spanish
+    from one `default_language` setting), `greeting.test.ts`/
+    `ClockWidget.test.tsx` updated for the locale-aware changes. Every
+    other existing frontend test required no changes — the i18n context's
+    default value is real English (not `undefined`, unlike `ThemeContext`
+    which throws outside its provider), so untouched tests keep seeing
+    the same English text as before.
 - Voice Settings (`backend/app/core/config.py`, `frontend-dashboard/src/
   routes/SettingsPage.tsx`, `031_Voice_Settings`): extends `008_Settings`'s
   existing DB-override mechanism to the wake-word/STT knobs `011`/`012`

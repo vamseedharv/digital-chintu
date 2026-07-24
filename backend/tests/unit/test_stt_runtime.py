@@ -82,15 +82,27 @@ async def _start(runtime: SttRuntime, *, enabled: bool, **overrides: object) -> 
 
 @pytest.mark.parametrize(
     ("bcp47_tag", "expected"),
-    [("en-US", "en"), ("hi-IN", "hi"), ("fr", "fr"), ("EN", "en")],
+    # es-ES is one of this repo's two verified end-to-end languages for
+    # 032_Multilingual (alongside English) — see docs/features/032_Multilingual.md.
+    [("en-US", "en"), ("es-ES", "es"), ("hi-IN", "hi"), ("fr", "fr"), ("EN", "en")],
 )
 def test_whisper_language_strips_the_region_subtag(bcp47_tag: str, expected: str) -> None:
     assert _whisper_language(bcp47_tag) == expected
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("model_name", "bcp47_tag", "expected_language"),
+    [
+        # English and Spanish are this repo's two verified end-to-end
+        # languages for 032_Multilingual — see docs/features/032_Multilingual.md.
+        ("small", "en-US", "en"),
+        ("small", "es-ES", "es"),
+        ("base", "hi-IN", "hi"),
+    ],
+)
 async def test_start_passes_the_derived_whisper_language_to_a_newly_constructed_engine(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, model_name: str, bcp47_tag: str, expected_language: str
 ) -> None:
     # No engine injected here on purpose — this proves start() itself
     # derives and forwards the language, which the fake-engine tests below
@@ -110,9 +122,9 @@ async def test_start_passes_the_derived_whisper_language_to_a_newly_constructed_
     monkeypatch.setattr("app.core.voice.stt_runtime.SttEngine", _CapturingEngine)
     runtime = _make_runtime()
 
-    await runtime.start(enabled=True, model_name="base", language="hi-IN")
+    await runtime.start(enabled=True, model_name=model_name, language=bcp47_tag)
 
-    assert captured == {"model_name": "base", "language": "hi"}
+    assert captured == {"model_name": model_name, "language": expected_language}
     await runtime.stop()
 
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from '../../i18n/useTranslation'
 import { Heading } from '../ui/Heading'
 import { Text } from '../ui/Text'
 import { getGreeting } from './greeting'
@@ -11,6 +12,7 @@ const REFRESH_INTERVAL_MS = 60_000
 
 export function GreetingWidget({ appName }: { appName: string }) {
   const [now, setNow] = useState(() => new Date())
+  const { t } = useTranslation()
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), REFRESH_INTERVAL_MS)
@@ -19,9 +21,9 @@ export function GreetingWidget({ appName }: { appName: string }) {
 
   return (
     <div>
-      <Heading level={1}>{getGreeting(now)}</Heading>
+      <Heading level={1}>{t(getGreeting(now))}</Heading>
       <Text variant="muted" className="mt-1">
-        {appName} is ready to help.
+        {t('dashboard.readyToHelp', { appName })}
       </Text>
     </div>
   )

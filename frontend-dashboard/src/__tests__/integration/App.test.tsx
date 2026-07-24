@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/router'
+import { I18nProvider } from '../../i18n/I18nProvider'
 import { ThemeProvider } from '../../theme/ThemeProvider'
 
 // Navigating to /conversation mounts useConversation, which opens a real
@@ -22,7 +23,9 @@ function renderApp(initialEntries: string[] = ['/']) {
   const router = createMemoryRouter(routes, { initialEntries })
   return render(
     <ThemeProvider>
-      <RouterProvider router={router} />
+      <I18nProvider>
+        <RouterProvider router={router} />
+      </I18nProvider>
     </ThemeProvider>,
   )
 }
@@ -200,5 +203,57 @@ describe('App', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Close navigation' })).not.toBeInTheDocument()
     })
+  })
+
+  // 032_Multilingual: the dashboard's display language tracks the
+  // DB-backed default_language setting (not a separate "UI language" one —
+  // see i18n/I18nProvider.tsx). Spanish is one of this repo's two verified
+  // end-to-end languages, alongside English (every other test in this file).
+  it('renders the whole app in Spanish when default_language is es-ES', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/api/v1/settings')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              app_name: 'Chintu',
+              default_theme: 'system',
+              onboarding_complete: true,
+              wake_word: 'Hey Chintu',
+              wake_word_enabled: true,
+              stt_enabled: true,
+              tts_enabled: true,
+              tts_voice: 'es_ES-davefx-medium',
+              wake_word_model: 'hey_jarvis',
+              wake_word_sensitivity: 0.5,
+              stt_model: 'small',
+              default_language: 'es-ES',
+            }),
+          })
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ status: 'ok', app_name: 'Chintu', environment: 'test' }),
+        })
+      }),
+    )
+
+    renderApp()
+
+    await waitFor(() => {
+      expect(screen.getByText('Chintu está listo para ayudar.')).toBeInTheDocument()
+    })
+    expect(screen.getByRole('link', { name: 'Ajustes' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Conversación' })).toBeInTheDocument()
+
+    const { user } = await import('@testing-library/user-event').then((m) => ({
+      user: m.default.setup(),
+    }))
+    await user.click(screen.getByRole('link', { name: 'Ajustes' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Nombre del asistente')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Voz' })).toBeInTheDocument()
   })
 })

@@ -5,9 +5,11 @@ import { ClockWidget } from '../components/dashboard/ClockWidget'
 import { GreetingWidget } from '../components/dashboard/GreetingWidget'
 import { PlaceholderWidget } from '../components/dashboard/PlaceholderWidget'
 import { HealthStatus } from '../components/HealthStatus'
+import { useTranslation } from '../i18n/useTranslation'
 
 export function DashboardPage() {
   const { health, appName } = useOutletContext<AppShellContext>()
+  const { t } = useTranslation()
 
   return (
     <div className="space-y-6">
@@ -18,19 +20,23 @@ export function DashboardPage() {
         <HealthStatus health={health} />
         <PlaceholderWidget
           icon={CloudSun}
-          title="Weather"
-          description="Local weather at a glance."
+          title={t('dashboard.weather.title')}
+          description={t('dashboard.weather.description')}
         />
         <PlaceholderWidget
           icon={Bell}
-          title="Reminders"
-          description="Upcoming reminders and alarms."
+          title={t('dashboard.reminders.title')}
+          description={t('dashboard.reminders.description')}
         />
-        <PlaceholderWidget icon={CheckSquare} title="To-do" description="Your to-do list." />
+        <PlaceholderWidget
+          icon={CheckSquare}
+          title={t('dashboard.todo.title')}
+          description={t('dashboard.todo.description')}
+        />
         <PlaceholderWidget
           icon={ShoppingCart}
-          title="Shopping list"
-          description="A shared shopping list."
+          title={t('dashboard.shopping.title')}
+          description={t('dashboard.shopping.description')}
         />
       </div>
     </div>

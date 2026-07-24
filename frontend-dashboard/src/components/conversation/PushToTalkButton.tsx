@@ -1,5 +1,6 @@
 import { Mic } from 'lucide-react'
 import { Button } from '../ui/Button'
+import { useTranslation } from '../../i18n/useTranslation'
 import type { ConnectionState, VoiceState } from '../../api/useConversation'
 
 export interface PushToTalkButtonProps {
@@ -14,13 +15,19 @@ export interface PushToTalkButtonProps {
 // docs/features/011_Wake_Word.md); this dashboard is a remote control/
 // monitor for it, on any platform, with no OS-specific permission dialogs.
 export function PushToTalkButton({ voiceState, connectionState, onPress }: PushToTalkButtonProps) {
+  const { t } = useTranslation()
   const busy = voiceState !== 'idle'
   const disabled = busy || connectionState !== 'open'
 
   return (
-    <Button type="button" onClick={onPress} disabled={disabled} aria-label="Start listening">
+    <Button
+      type="button"
+      onClick={onPress}
+      disabled={disabled}
+      aria-label={t('conversation.startListening')}
+    >
       <Mic aria-hidden="true" className="h-4 w-4" />
-      {busy ? 'Listening in progress…' : 'Push to talk'}
+      {busy ? t('conversation.listeningInProgress') : t('conversation.pushToTalk')}
     </Button>
   )
 }

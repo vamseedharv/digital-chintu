@@ -2,12 +2,17 @@ import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ClockWidget } from '../../components/dashboard/ClockWidget'
 
+// Matches the component's own explicit tag for the default (English)
+// locale — not the environment's default (`[]`), which isn't guaranteed to
+// be en-US on every machine/CI runner this test executes on.
+const EN_US = 'en-US'
+
 function formattedTime(date: Date): string {
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return date.toLocaleTimeString(EN_US, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
 function formattedDate(date: Date): string {
-  return date.toLocaleDateString([], {
+  return date.toLocaleDateString(EN_US, {
     weekday: 'long',
     year: 'numeric',
     month: 'long',

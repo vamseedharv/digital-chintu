@@ -2,20 +2,25 @@ import { isRouteErrorResponse, useRouteError } from 'react-router'
 import { AlertTriangle } from 'lucide-react'
 import { EmptyState } from '../components/ui/EmptyState'
 import { LinkButton } from '../components/ui/LinkButton'
+import { useTranslation } from '../i18n/useTranslation'
 
 export function ErrorPage() {
+  const { t } = useTranslation()
   const error = useRouteError()
 
+  // A route error response (404/500/etc.) carries its own status text,
+  // which isn't meaningfully translatable (it's whatever the server/router
+  // reports) — only the generic fallback below is.
   const description = isRouteErrorResponse(error)
     ? `${error.status} ${error.statusText}`
-    : 'An unexpected error occurred. Try reloading the page.'
+    : t('error.genericDescription')
 
   return (
     <EmptyState
       icon={AlertTriangle}
-      title="Something went wrong"
+      title={t('error.title')}
       description={description}
-      action={<LinkButton to="/">Back to Home</LinkButton>}
+      action={<LinkButton to="/">{t('common.backToHome')}</LinkButton>}
     />
   )
 }

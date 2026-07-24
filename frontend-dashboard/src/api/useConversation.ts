@@ -6,6 +6,7 @@ import {
   type ConversationServerMessage,
   type StatusMessage,
 } from './conversation'
+import { useTranslation } from '../i18n/useTranslation'
 
 export type VoiceState = 'idle' | 'listening' | 'thinking' | 'speaking'
 export type ConnectionState = 'connecting' | 'open' | 'closed'
@@ -42,11 +43,24 @@ function makeTurnId(): string {
 }
 
 export function useConversation(): UseConversationResult {
+  const { t } = useTranslation()
+  // Read via a ref, not a callback dependency: `t`'s identity changes
+  // whenever the language setting changes (see i18n/I18nProvider.tsx), and
+  // this hook's callbacks/effects form a dependency chain ending in the
+  // WebSocket-connect effect — putting `t` in any of those deps would tear
+  // down and reconnect a live socket just because the user changed a
+  // display-language setting. A ref decouples "which text is currently
+  // correct" from "when callbacks/effects are recreated".
+  const tRef = useRef(t)
+  tRef.current = t
+
   const [connectionState, setConnectionState] = useState<ConnectionState>('connecting')
   const [voiceState, setVoiceState] = useState<VoiceState>('idle')
   const [statusSnapshot, setStatusSnapshot] = useState<StatusMessage | null>(null)
   const [turns, setTurns] = useState<ConversationTurn[]>([])
-  const [liveMessage, setLiveMessage] = useState('Connecting to the voice pipeline…')
+  const [liveMessage, setLiveMessage] = useState(() =>
+    tRef.current('conversation.status.connectingToPipeline'),
+  )
   const [speakUnavailable, setSpeakUnavailable] = useState(false)
 
   const voiceStateRef = useRef<VoiceState>('idle')
@@ -71,9 +85,7 @@ export function useConversation(): UseConversationResult {
     listeningTimeoutRef.current = setTimeout(() => {
       if (voiceStateRef.current === 'listening') {
         setVoiceState('idle')
-        setLiveMessage(
-          'No speech detected — speech-to-text may be unavailable, or nothing was heard.',
-        )
+        setLiveMessage(tRef.current('conversation.status.noSpeechDetected'))
       }
     }, LISTENING_TIMEOUT_MS)
   }, [clearListeningTimeout])
@@ -104,13 +116,13 @@ export function useConversation(): UseConversationResult {
         const cleanup = () => {
           URL.revokeObjectURL(url)
           setVoiceState('idle')
-          setLiveMessage('Ready.')
+          setLiveMessage(tRef.current('conversation.status.ready'))
         }
         audio.onended = cleanup
         audio.onerror = cleanup
         audio.onplay = () => {
           setVoiceState('speaking')
-          setLiveMessage(`Speaking: ${text}`)
+          setLiveMessage(tRef.current('conversation.status.speaking', { text }))
         }
         try {
           await audio.play()
@@ -124,7 +136,7 @@ export function useConversation(): UseConversationResult {
       } catch {
         setSpeakUnavailable(true)
         setVoiceState('idle')
-        setLiveMessage('Transcribed, but a spoken reply is not available right now.')
+        setLiveMessage(tRef.current('conversation.status.speakUnavailable'))
       }
     },
     [addTurn],
@@ -138,7 +150,7 @@ export function useConversation(): UseConversationResult {
       }
       if (message.type === 'listening_started') {
         setVoiceState('listening')
-        setLiveMessage('Listening for your request.')
+        setLiveMessage(tRef.current('conversation.status.listening'))
         armListeningTimeout()
         return
       }
@@ -146,7 +158,7 @@ export function useConversation(): UseConversationResult {
         clearListeningTimeout()
         addTurn('user', message.text)
         setVoiceState('thinking')
-        setLiveMessage(`Heard: ${message.text}. Thinking.`)
+        setLiveMessage(tRef.current('conversation.status.heardThinking', { text: message.text }))
         void handleSpokenResponse(message.text)
       }
     },
@@ -166,7 +178,7 @@ export function useConversation(): UseConversationResult {
       socket.onopen = () => {
         if (cancelled) return
         setConnectionState('open')
-        setLiveMessage('Ready.')
+        setLiveMessage(tRef.current('conversation.status.ready'))
       }
       socket.onmessage = (event) => {
         if (cancelled) return
@@ -180,7 +192,7 @@ export function useConversation(): UseConversationResult {
       socket.onclose = () => {
         if (cancelled) return
         setConnectionState('closed')
-        setLiveMessage('Disconnected from the voice pipeline. Reconnecting…')
+        setLiveMessage(tRef.current('conversation.status.disconnectedReconnecting'))
         reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS)
       }
       socket.onerror = () => {
@@ -201,14 +213,14 @@ export function useConversation(): UseConversationResult {
   const startListening = useCallback(async () => {
     if (voiceStateRef.current !== 'idle') return
     setVoiceState('listening')
-    setLiveMessage('Listening for your request.')
+    setLiveMessage(tRef.current('conversation.status.listening'))
     armListeningTimeout()
     try {
       await triggerWakeWord()
     } catch {
       clearListeningTimeout()
       setVoiceState('idle')
-      setLiveMessage('Could not reach the backend to start listening.')
+      setLiveMessage(tRef.current('conversation.status.couldNotReachBackend'))
     }
   }, [armListeningTimeout, clearListeningTimeout])
 

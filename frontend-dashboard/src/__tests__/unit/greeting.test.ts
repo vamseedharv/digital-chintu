@@ -7,17 +7,17 @@ function atHour(hour: number): Date {
 
 describe('getGreeting', () => {
   it.each([
-    [0, 'Good night'],
-    [4, 'Good night'],
-    [5, 'Good morning'],
-    [11, 'Good morning'],
-    [12, 'Good afternoon'],
-    [16, 'Good afternoon'],
-    [17, 'Good evening'],
-    [20, 'Good evening'],
-    [21, 'Good night'],
-    [23, 'Good night'],
-  ])('at hour %i returns "%s"', (hour, expected) => {
+    [0, 'dashboard.greeting.night'],
+    [4, 'dashboard.greeting.night'],
+    [5, 'dashboard.greeting.morning'],
+    [11, 'dashboard.greeting.morning'],
+    [12, 'dashboard.greeting.afternoon'],
+    [16, 'dashboard.greeting.afternoon'],
+    [17, 'dashboard.greeting.evening'],
+    [20, 'dashboard.greeting.evening'],
+    [21, 'dashboard.greeting.night'],
+    [23, 'dashboard.greeting.night'],
+  ] as const)('at hour %i returns the "%s" translation key', (hour, expected) => {
     expect(getGreeting(atHour(hour))).toBe(expected)
   })
 })

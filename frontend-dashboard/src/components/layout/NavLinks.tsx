@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { NavLink } from 'react-router'
 import { navItems } from '../../app/navigation'
+import { useTranslation } from '../../i18n/useTranslation'
 
 export interface NavLinksProps {
   /** Called after navigating — e.g. MobileNav closes itself on link click. */
@@ -10,6 +11,8 @@ export interface NavLinksProps {
 /** Shared by Sidebar (desktop) and MobileNav (mobile drawer) so the two
  * responsive variants of the same navigation can't drift out of sync. */
 export function NavLinks({ onNavigate }: NavLinksProps) {
+  const { t } = useTranslation()
+
   return (
     <>
       {navItems.map((item) => (
@@ -29,7 +32,7 @@ export function NavLinks({ onNavigate }: NavLinksProps) {
           }
         >
           <item.icon aria-hidden="true" className="h-4 w-4" />
-          {item.label}
+          {t(item.labelKey)}
         </NavLink>
       ))}
     </>

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { X } from 'lucide-react'
+import { useTranslation } from '../../i18n/useTranslation'
 import { NavLinks } from './NavLinks'
 
 export interface MobileNavProps {
@@ -16,6 +17,7 @@ const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled])'
 const DRAWER_TRANSITION = { duration: 0.2 }
 
 export function MobileNav({ appName, open, onClose }: MobileNavProps) {
+  const { t } = useTranslation()
   const navRef = useRef<HTMLElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -74,7 +76,7 @@ export function MobileNav({ appName, open, onClose }: MobileNavProps) {
             animate={{ x: 0 }}
             exit={{ x: '-100%' }}
             transition={{ type: 'tween', ...DRAWER_TRANSITION }}
-            aria-label="Primary"
+            aria-label={t('nav.primary')}
             className="glass fixed inset-y-0 left-0 z-50 flex w-64 flex-col gap-1 p-4 md:hidden"
           >
             <div className="mb-4 flex items-center justify-between">
@@ -85,7 +87,7 @@ export function MobileNav({ appName, open, onClose }: MobileNavProps) {
                 ref={closeButtonRef}
                 type="button"
                 onClick={onClose}
-                aria-label="Close navigation"
+                aria-label={t('nav.closeMenu')}
                 className="rounded-lg p-1.5 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:bg-slate-800"
               >
                 <X className="h-5 w-5" />
