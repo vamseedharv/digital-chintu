@@ -10,6 +10,7 @@ docs/architecture/07_DEPLOYMENT.md's "Text-to-Speech" section."""
 import io
 import subprocess
 import sys
+import wave
 from pathlib import Path
 
 
@@ -71,7 +72,15 @@ class TtsEngine:
         a complete WAV file's bytes (not a stream — see
         docs/features/013_Text_To_Speech.md for why streaming, while
         possible with Piper's own chunked API, is deliberately out of
-        scope for this pass)."""
+        scope for this pass).
+
+        `synthesize_wav()` expects an already-opened `wave.Wave_write`
+        object (it calls `setnchannels`/`setframerate`/etc. on whatever is
+        passed in) — a bare `io.BytesIO()` doesn't have those methods.
+        `wave.open()` on a file-like object never closes it itself (only
+        a path string it opened would be), so the buffer is still readable
+        via `getvalue()` after the `with` block flushes the WAV header."""
         buffer = io.BytesIO()
-        self._voice.synthesize_wav(text, buffer)
+        with wave.open(buffer, "wb") as wav_file:
+            self._voice.synthesize_wav(text, wav_file)
         return buffer.getvalue()

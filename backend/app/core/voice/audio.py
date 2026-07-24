@@ -42,7 +42,15 @@ class MicrophoneAudioSource:
             ) from exc
 
         self._sounddevice = sounddevice
-        self._device = device or None
+        # sounddevice's `device` param only auto-resolves a *name* substring
+        # to an index — a numeric string like "4" is not coerced to `int`
+        # and is instead (mis)treated as a literal name substring, which
+        # never matches. A numeric VOICE_AUDIO_DEVICE is the only
+        # unambiguous way to pick a specific device when multiple host APIs
+        # expose near-identical names for the same physical device (a real,
+        # common case on Windows — e.g. "Microphone Array (Realtek(R)
+        # Audio)" via MME/DirectSound/WASAPI all at once).
+        self._device: int | str | None = int(device) if device.isdigit() else (device or None)
         try:
             # Raises sounddevice.PortAudioError (subclass of Exception) if
             # the device doesn't exist or can't be opened.
