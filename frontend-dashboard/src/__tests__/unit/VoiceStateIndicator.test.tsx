@@ -3,15 +3,15 @@ import { describe, expect, it } from 'vitest'
 import { VoiceStateIndicator } from '../../components/conversation/VoiceStateIndicator'
 
 describe('VoiceStateIndicator', () => {
-  it('shows a connecting message while the socket is not open', () => {
+  it('always shows "Connecting…" while the socket is connecting, regardless of liveMessage', () => {
     render(
-      <VoiceStateIndicator voiceState="idle" connectionState="connecting" liveMessage="" />,
+      <VoiceStateIndicator voiceState="idle" connectionState="connecting" liveMessage="Ready." />,
     )
 
     expect(screen.getByRole('status')).toHaveTextContent('Connecting…')
   })
 
-  it('shows the disconnected live message when closed', () => {
+  it('shows the live message when closed', () => {
     render(
       <VoiceStateIndicator
         voiceState="idle"
@@ -24,15 +24,27 @@ describe('VoiceStateIndicator', () => {
   })
 
   it.each([
-    ['idle', 'Ready'],
-    ['listening', 'Listening…'],
-    ['thinking', 'Thinking…'],
-    ['speaking', 'Speaking…'],
-  ] as const)('shows "%s" -> "%s" once connected', (voiceState, label) => {
+    ['idle', 'Ready.'],
+    ['listening', 'Listening for your request.'],
+    ['thinking', 'Heard: turn on the lights. Thinking.'],
+    ['speaking', 'Speaking: turn on the lights'],
+  ] as const)('shows the live message verbatim while connected (%s)', (voiceState, message) => {
     render(
-      <VoiceStateIndicator voiceState={voiceState} connectionState="open" liveMessage="" />,
+      <VoiceStateIndicator voiceState={voiceState} connectionState="open" liveMessage={message} />,
     )
 
-    expect(screen.getByRole('status')).toHaveTextContent(label)
+    expect(screen.getByRole('status')).toHaveTextContent(message)
+  })
+
+  it('surfaces the listening-timeout notice once connected', () => {
+    render(
+      <VoiceStateIndicator
+        voiceState="idle"
+        connectionState="open"
+        liveMessage="No speech detected — speech-to-text may be unavailable, or nothing was heard."
+      />,
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent(/no speech detected/i)
   })
 })

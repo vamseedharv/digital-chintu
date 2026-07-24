@@ -29,6 +29,14 @@ export interface UseConversationResult {
 
 const RECONNECT_DELAY_MS = 3000
 
+// A generous upper bound on how long a real STT capture+transcribe cycle
+// should ever take (default utterance capture is 5s server-side, see
+// backend/app/core/config.py's `stt_utterance_seconds`, plus transcription
+// time) — without this, "listening" had no way to end on its own if STT is
+// unavailable or never produces a transcript, leaving the UI (and the
+// disabled push-to-talk button) stuck indefinitely.
+const LISTENING_TIMEOUT_MS = 20_000
+
 function makeTurnId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
@@ -48,6 +56,27 @@ export function useConversation(): UseConversationResult {
   if (audioRef.current === null && typeof Audio !== 'undefined') {
     audioRef.current = new Audio()
   }
+
+  const listeningTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  const clearListeningTimeout = useCallback(() => {
+    if (listeningTimeoutRef.current !== undefined) {
+      clearTimeout(listeningTimeoutRef.current)
+      listeningTimeoutRef.current = undefined
+    }
+  }, [])
+
+  const armListeningTimeout = useCallback(() => {
+    clearListeningTimeout()
+    listeningTimeoutRef.current = setTimeout(() => {
+      if (voiceStateRef.current === 'listening') {
+        setVoiceState('idle')
+        setLiveMessage(
+          'No speech detected — speech-to-text may be unavailable, or nothing was heard.',
+        )
+      }
+    }, LISTENING_TIMEOUT_MS)
+  }, [clearListeningTimeout])
 
   const addTurn = useCallback((role: ConversationTurn['role'], text: string) => {
     setTurns((prev) => [...prev, { id: makeTurnId(), role, text, at: new Date().toISOString() }])
@@ -110,16 +139,18 @@ export function useConversation(): UseConversationResult {
       if (message.type === 'listening_started') {
         setVoiceState('listening')
         setLiveMessage('Listening for your request.')
+        armListeningTimeout()
         return
       }
       if (message.type === 'transcript') {
+        clearListeningTimeout()
         addTurn('user', message.text)
         setVoiceState('thinking')
         setLiveMessage(`Heard: ${message.text}. Thinking.`)
         void handleSpokenResponse(message.text)
       }
     },
-    [addTurn, handleSpokenResponse],
+    [addTurn, handleSpokenResponse, clearListeningTimeout, armListeningTimeout],
   )
 
   useEffect(() => {
@@ -135,6 +166,7 @@ export function useConversation(): UseConversationResult {
       socket.onopen = () => {
         if (cancelled) return
         setConnectionState('open')
+        setLiveMessage('Ready.')
       }
       socket.onmessage = (event) => {
         if (cancelled) return
@@ -162,20 +194,23 @@ export function useConversation(): UseConversationResult {
       cancelled = true
       if (reconnectTimer) clearTimeout(reconnectTimer)
       socket?.close()
+      clearListeningTimeout()
     }
-  }, [handleMessage])
+  }, [handleMessage, clearListeningTimeout])
 
   const startListening = useCallback(async () => {
     if (voiceStateRef.current !== 'idle') return
     setVoiceState('listening')
     setLiveMessage('Listening for your request.')
+    armListeningTimeout()
     try {
       await triggerWakeWord()
     } catch {
+      clearListeningTimeout()
       setVoiceState('idle')
       setLiveMessage('Could not reach the backend to start listening.')
     }
-  }, [])
+  }, [armListeningTimeout, clearListeningTimeout])
 
   return {
     connectionState,

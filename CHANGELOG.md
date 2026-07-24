@@ -19,7 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/conversation` dashboard route shows a live transcript and a
   listening/thinking/speaking state indicator (`role="status"
   aria-live="polite"`, screen-reader announceable) plus a push-to-talk
-  button (the existing `POST /api/v1/wake-word/trigger` fallback).
+  button (the existing `POST /api/v1/wake-word/trigger` fallback). A
+  "listening" turn that never produces a transcript (STT unavailable, or
+  genuine silence) times out client-side after 20s back to idle with an
+  explanatory message, instead of leaving the UI and the push-to-talk
+  button stuck indefinitely — caught via manual QA against a real dev
+  backend with the `voice` extras not installed.
 - Since `015_Intent_Router` hasn't started, there's no real assistant reply
   yet — the frontend echoes each transcript back through
   `POST /api/v1/tts/speak` to exercise listening -> thinking -> speaking

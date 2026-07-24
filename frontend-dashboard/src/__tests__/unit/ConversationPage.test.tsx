@@ -64,9 +64,7 @@ describe('ConversationPage', () => {
   it('renders transcript turns', () => {
     vi.mocked(useConversationModule.useConversation).mockReturnValue(
       mockResult({
-        turns: [
-          { id: '1', role: 'user', text: 'hello', at: new Date().toISOString() },
-        ],
+        turns: [{ id: '1', role: 'user', text: 'hello', at: new Date().toISOString() }],
       }),
     )
 

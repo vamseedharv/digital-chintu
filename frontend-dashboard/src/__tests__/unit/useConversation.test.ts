@@ -126,6 +126,68 @@ describe('useConversation', () => {
     expect(result.current.voiceState).toBe('listening')
   })
 
+  it('falls back to idle if no transcript ever arrives (STT unavailable or silence)', () => {
+    vi.useFakeTimers()
+    try {
+      const { result } = renderHook(() => useConversation())
+      const socket = latestSocket()
+
+      act(() => {
+        socket.triggerOpen()
+        socket.triggerMessage({
+          type: 'listening_started',
+          trigger: 'manual',
+          detected_at: new Date().toISOString(),
+        })
+      })
+      expect(result.current.voiceState).toBe('listening')
+
+      act(() => {
+        vi.advanceTimersByTime(20_000)
+      })
+
+      expect(result.current.voiceState).toBe('idle')
+      expect(result.current.liveMessage).toMatch(/no speech detected/i)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a transcript arriving before the timeout cancels it', async () => {
+    vi.useFakeTimers()
+    try {
+      const { result } = renderHook(() => useConversation())
+      const socket = latestSocket()
+
+      act(() => {
+        socket.triggerOpen()
+        socket.triggerMessage({
+          type: 'listening_started',
+          trigger: 'manual',
+          detected_at: new Date().toISOString(),
+        })
+        socket.triggerMessage({
+          type: 'transcript',
+          text: 'hello',
+          confidence: 0.9,
+          transcribed_at: new Date().toISOString(),
+          trigger: 'manual',
+        })
+      })
+      expect(result.current.voiceState).toBe('thinking')
+
+      act(() => {
+        vi.advanceTimersByTime(20_000)
+      })
+
+      // The listening timeout must not fire and stomp on "thinking" —
+      // it only ever reverts a state that's still "listening".
+      expect(result.current.voiceState).not.toBe('idle')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('runs a full turn: transcript -> thinking -> speaking -> idle', async () => {
     const speakMock = vi.mocked(conversationApi.speak)
     speakMock.mockResolvedValue(new Blob(['fake-audio'], { type: 'audio/wav' }))

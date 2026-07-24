@@ -109,7 +109,11 @@ not by fighting browser autoplay policy).
 - Fails safely: a WebSocket disconnect auto-reconnects (fixed 3s delay);
   an unavailable STT/TTS component degrades to a visible notice, never a
   silent dead end; a blocked `audio.play()` falls back to idle instead of
-  hanging on "thinking".
+  hanging on "thinking"; a "listening" turn that never produces a
+  transcript (STT unavailable, or genuine silence) times out after 20s
+  back to idle with an explanatory message instead of leaving the UI (and
+  the push-to-talk button) stuck indefinitely — caught in manual QA
+  against a real dev backend with STT unavailable.
 
 ## Backend Design
 
@@ -248,7 +252,7 @@ None new. Reuses the existing `wake_word_enabled`/`stt_enabled`/
   `tests/integration/test_conversation_api.py`. 93% backend statement
   coverage maintained; the new modules are at 100%.
 - Frontend tests: 5 new unit test files plus updates to `App.test.tsx`/
-  `MobileNav.test.tsx` for the new nav item — full suite green (136 tests).
+  `MobileNav.test.tsx` for the new nav item — full suite green (139 tests).
 - `tests/e2e/conversation.spec.ts`, `tests/playwright.config.ts` (new
   `firefox`/`webkit`/`mobile-chrome` projects, scoped to this spec),
   `tests/README.md` updated.
