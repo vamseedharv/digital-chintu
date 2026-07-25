@@ -20,11 +20,12 @@ class FakeWebSocket {
 }
 
 // Shared URL-aware fetch mock: /settings gets the caller's settingsBody,
-// /reminders gets an empty list (RemindersWidget, 017_Reminders, fetches
-// on mount — a malformed body would crash its render, not just show
-// stale data, since it reads `.reminders` off whatever comes back),
-// everything else (health, search status) falls back to a health-shaped
-// body, same as before this feature existed.
+// /reminders and /alarms each get an empty list (RemindersWidget/
+// AlarmsWidget, 017_Reminders/018_Alarms, fetch on mount — a malformed
+// body would crash their render, not just show stale data, since each
+// reads its own list key off whatever comes back), everything else
+// (health, search status) falls back to a health-shaped body, same as
+// before this feature existed.
 function mockBackendFetch(settingsBody: Record<string, unknown>) {
   return vi.fn().mockImplementation((url: string) => {
     if (url.includes('/api/v1/settings')) {
@@ -32,6 +33,9 @@ function mockBackendFetch(settingsBody: Record<string, unknown>) {
     }
     if (url.includes('/api/v1/reminders')) {
       return Promise.resolve({ ok: true, json: async () => ({ reminders: [] }) })
+    }
+    if (url.includes('/api/v1/alarms')) {
+      return Promise.resolve({ ok: true, json: async () => ({ alarms: [] }) })
     }
     return Promise.resolve({
       ok: true,

@@ -10,9 +10,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from app.api.v1.router import api_router
+from app.core.alarms.runtime import AlarmRuntime
 from app.core.config import get_settings
 from app.core.intent.runtime import IntentRouterRuntime
 from app.core.logging import configure_logging
+from app.core.notifications.alarm_sink import AlarmNotificationSink
 from app.core.notifications.logging_sink import LoggingNotificationSink
 from app.core.plugins import DiscoveredPlugin, discover_plugins, register_plugins
 from app.core.reminders.runtime import ReminderRuntime
@@ -104,6 +106,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     conversation_runtime: ConversationRuntime = app.state.conversation_runtime
     intent_router_runtime: IntentRouterRuntime = app.state.intent_router_runtime
     reminder_runtime: ReminderRuntime = app.state.reminder_runtime
+    alarm_runtime: AlarmRuntime = app.state.alarm_runtime
     try:
         # Resolve via whatever get_db dependency is currently installed
         # (respects test overrides — see tests/conftest.py's make_test_client
@@ -172,6 +175,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.exception("Reminder runtime failed to start")
 
     try:
+        # The scheduler's second recurring job (018_Alarms) — same
+        # reasoning as reminder_runtime.start() above: depends only on
+        # the scheduler and the DB, registered last.
+        await alarm_runtime.start()
+    except Exception:
+        logger.exception("Alarm runtime failed to start")
+
+    try:
         yield
     finally:
         for item in plugins:
@@ -185,6 +196,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             # Stopped before the scheduler itself shuts down (see below),
             # same "nothing depends on this, stop it first" reasoning as
             # intent_router_runtime's own comment just below.
+            await alarm_runtime.stop()
+        except Exception:
+            logger.exception("Alarm runtime failed to stop")
+        try:
             await reminder_runtime.stop()
         except Exception:
             logger.exception("Reminder runtime failed to stop")
@@ -302,6 +317,22 @@ def create_app() -> FastAPI:
         get_db_session=_make_db_session_factory(app),
         notification_sink=LoggingNotificationSink(),
         check_interval_seconds=settings.reminder_check_interval_seconds,
+    )
+
+    # Alarms (018_Alarms) — the scheduler's second recurring job, sharing
+    # the same scheduler instance and NotificationSink interface as
+    # reminders above (per this feature's own scope instruction), but
+    # with a dedicated, louder-delivery sink (AlarmNotificationSink) built
+    # on top of the already-constructed tts_runtime — see
+    # app/core/notifications/alarm_sink.py.
+    app.state.alarm_runtime = AlarmRuntime(
+        scheduler=scheduler,
+        get_db_session=_make_db_session_factory(app),
+        notification_sink=AlarmNotificationSink(
+            tts_runtime=app.state.tts_runtime, audio_device=settings.voice_audio_device
+        ),
+        check_interval_seconds=settings.alarm_check_interval_seconds,
+        grace_period_seconds=settings.alarm_grace_period_seconds,
     )
 
     return app

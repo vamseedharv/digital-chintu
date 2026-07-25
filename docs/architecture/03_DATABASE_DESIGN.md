@@ -7,6 +7,8 @@ feature this backs. `context_facts` (`033_Context_Memory`) is the second —
 see [docs/features/033_Context_Memory.md](../features/033_Context_Memory.md).
 `reminders` (`017_Reminders`) is the third — see
 [docs/features/017_Reminders.md](../features/017_Reminders.md).
+`alarms` (`018_Alarms`) is the fourth — see
+[docs/features/018_Alarms.md](../features/018_Alarms.md).
 
 ## Why the first model is `settings`, not a Phase 4 feature
 
@@ -132,6 +134,33 @@ table at this household scale" reasoning as the other two tables — worth
 revisiting only if a real deployment's reminder count ever makes that
 scan measurably slow, not speculatively now.
 
+### `alarms`
+
+The fourth table (`018_Alarms`), reusing `reminders`' surrogate integer
+primary key convention. Unlike `reminders.remind_at` (a UTC-normalized
+absolute instant), `time_of_day`/`last_fired_at` here are deliberately
+**never** tzinfo-aware — see `docs/features/018_Alarms.md`'s "Design
+decision — server/device local wall-clock time, not UTC" for the full
+reasoning (an alarm is a recurring wall-clock schedule, evaluated
+against the server/device's own local clock, not a UTC instant):
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `INTEGER`, primary key, autoincrement | Surrogate key, same convention as `reminders`. |
+| `label` | `VARCHAR(200)`, not null | Non-blank, ≤200 chars (service-validated). |
+| `time_of_day` | `TIME`, not null | Bare wall-clock time, no timezone offset — server/device local. |
+| `days_of_week` | `VARCHAR(64)`, not null | Comma-separated `Weekday` values (e.g. `"monday,wednesday,friday"`), parsed/serialized by the repository — a small, fixed-cardinality (≤7) set, same "generic column, not a schema migration" reasoning `settings.value` established, not a child table. Always non-empty (service-validated). |
+| `enabled` | `BOOLEAN`, not null, default `true` | Whole-alarm on/off toggle, independent of `days_of_week` and `last_fired_at`. |
+| `last_fired_at` | `DATETIME`, nullable | Tracks only the *date* an occurrence last fired (`app/domain/alarms.py`'s `is_alarm_due`); deliberately never tzinfo-aware, unlike `reminders.fired_at`. |
+| `created_at` / `updated_at` | `DATETIME`, not null | Standard bookkeeping, UTC — same pattern as every other table. |
+
+No foreign key to any other table. No indexes beyond the primary key —
+`pop_due_alarms()` fetches every alarm and evaluates `is_alarm_due()` in
+Python rather than a SQL `WHERE` (a comma-separated `days_of_week`
+column plus a grace-window comparison isn't expressible as one query),
+the same "full scan is fine at this household scale" reasoning as every
+other table here.
+
 ## Migrations
 
 [Alembic](https://alembic.sqlalchemy.org/), `backend/alembic/` +
@@ -153,12 +182,13 @@ tests never invoke Alembic at all (see "Testing" below), and production
 startup order is simple and explicit.
 
 `0001_create_settings_table.py`, `0002_create_context_facts_table.py`,
-and `0003_create_reminders_table.py` are the three revisions today, a
-straight-line chain (`0002` revises `0001`, `0003` revises `0002`). All
-directions are tested (`backend/tests/unit/test_migrations.py`, via the
-real `alembic` CLI against a throwaway SQLite file) — `upgrade head`
-creates all three tables with the expected columns, `downgrade base`
-removes them, `downgrade 0001`/`downgrade 0002` each remove only the
+`0003_create_reminders_table.py`, and `0004_create_alarms_table.py` are
+the four revisions today, a straight-line chain (`0002` revises `0001`,
+`0003` revises `0002`, `0004` revises `0003`). All directions are tested
+(`backend/tests/unit/test_migrations.py`, via the real `alembic` CLI
+against a throwaway SQLite file) — `upgrade head` creates all four
+tables with the expected columns, `downgrade base` removes them,
+`downgrade 0001`/`downgrade 0002`/`downgrade 0003` each remove only the
 table(s) above that revision while leaving the rest intact (proving each
 migration is independently reversible, not just collectively), and
 `upgrade head` twice in a row is a safe no-op.
@@ -180,15 +210,15 @@ convention today (see the comment on `make_test_client`), not tooling.
 
 - No per-user rows or any notion of "user" — see
   [docs/features/008_Settings.md](../features/008_Settings.md)'s
-  "Deliberately out of scope". `context_facts` (`033_Context_Memory`) and
-  `reminders` (`017_Reminders`) keep the same limitation: one
-  household-wide list/store, not per-user (`037_User_Profiles` is
-  unstarted).
+  "Deliberately out of scope". `context_facts` (`033_Context_Memory`),
+  `reminders` (`017_Reminders`), and `alarms` (`018_Alarms`) all keep the
+  same limitation: one household-wide list/store, not per-user
+  (`037_User_Profiles` is unstarted).
 - No secrets/encrypted columns — see
   [06_SECURITY.md](06_SECURITY.md) and [BACKLOG.md](../../BACKLOG.md)'s
   Phase 5 secrets-management item.
 - No composite indexes or foreign keys — `settings`, `context_facts`,
-  and `reminders` remain three independent tables; nothing has needed to
-  relate them to each other, and Phase 4's remaining new models
-  (`018_Alarms` etc.) are expected to be independent of all three too,
-  not FK-linked, until an actual need for a join arises.
+  `reminders`, and `alarms` remain four independent tables; nothing has
+  needed to relate them to each other, and Phase 4's remaining new models
+  are expected to be independent of all four too, not FK-linked, until an
+  actual need for a join arises.

@@ -1,6 +1,7 @@
 import { useOutletContext } from 'react-router'
 import { CheckSquare, CloudSun, ShoppingCart } from 'lucide-react'
 import type { AppShellContext } from '../app/AppShell'
+import { AlarmsWidget } from '../components/dashboard/AlarmsWidget'
 import { ClockWidget } from '../components/dashboard/ClockWidget'
 import { GreetingWidget } from '../components/dashboard/GreetingWidget'
 import { PlaceholderWidget } from '../components/dashboard/PlaceholderWidget'
@@ -27,6 +28,7 @@ export function DashboardPage() {
           description={t('dashboard.weather.description')}
         />
         <RemindersWidget />
+        <AlarmsWidget />
         <PlaceholderWidget
           icon={CheckSquare}
           title={t('dashboard.todo.title')}

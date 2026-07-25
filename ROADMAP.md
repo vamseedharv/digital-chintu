@@ -176,8 +176,28 @@ placeholder. Verified against a real process restart that a scheduled
 job and its due state both survive, not just against a test — see `017`'s
 own Manual QA.
 
-`018_Alarms`, `019_Todo`, `020_Shopping_List`, `021_Notes`,
-`022_Google_Calendar` haven't started.
+`018_Alarms` is also ✅ Done (see
+[docs/features/018_Alarms.md](docs/features/018_Alarms.md)) — the fourth
+real database table (`alarms`, straight-line Alembic continuation, no new
+migration tooling) and a **second** recurring scheduler job
+(`alarms-check-due`, alongside `017`'s `reminders-check-due`, on the same
+shared scheduler instance — reusing infrastructure rather than
+duplicating it, per this feature's own explicit scope). Unlike a
+reminder's single absolute UTC instant, an alarm is a recurring
+weekday/time-of-day schedule evaluated against the server/device's own
+local wall clock (not UTC) — a deliberate design choice that resolves the
+DST-transition requirement for free (see `018`'s own design-decision
+section). Delivery reuses the same `NotificationSink` interface `017`
+defined but adds a second, louder implementation
+(`AlarmNotificationSink`): always logs, and additionally speaks via
+`013`'s `TtsRuntime` plus a new local audio-playback capability
+(`app/core/voice/audio_output.py`) when available. A real Dashboard
+`AlarmsWidget` (list, create, inline edit, enable-toggle, delete, a
+weekday-toggle recurrence editor) is a fresh grid tile — no prior
+placeholder existed for alarms.
+
+`019_Todo`, `020_Shopping_List`, `021_Notes`, `022_Google_Calendar`
+haven't started.
 
 ## Phase 5 — Media & Info
 

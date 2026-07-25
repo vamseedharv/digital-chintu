@@ -28,14 +28,17 @@ describe('DashboardPage', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2024, 0, 1, 9, 0, 0))
-    // SearchWidget (034_Search) and RemindersWidget (017_Reminders) each
-    // fetch on mount — stubbed, URL-aware, so this suite never makes a
-    // real network call.
+    // SearchWidget (034_Search), RemindersWidget (017_Reminders), and
+    // AlarmsWidget (018_Alarms) each fetch on mount — stubbed, URL-aware,
+    // so this suite never makes a real network call.
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation((url: string) => {
         if (url.includes('/api/v1/reminders')) {
           return Promise.resolve({ ok: true, json: async () => ({ reminders: [] }) })
+        }
+        if (url.includes('/api/v1/alarms')) {
+          return Promise.resolve({ ok: true, json: async () => ({ alarms: [] }) })
         }
         return Promise.resolve({ ok: true, json: async () => ({ available: false }) })
       }),
@@ -64,6 +67,7 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Search' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Weather' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Reminders' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Alarms' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'To-do' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Shopping list' })).toBeInTheDocument()
   })

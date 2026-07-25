@@ -2,9 +2,9 @@
 concepts live in app/domain instead (see docs/architecture/03_DATABASE_DESIGN.md).
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, Time
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -53,6 +53,42 @@ class ReminderModel(Base):
     # sent for this reminder — None means "not fired yet". Independent of
     # `completed` (see class docstring).
     fired_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+
+class AlarmModel(Base):
+    """A single recurring alarm (018_Alarms) — the fourth real table.
+    `time_of_day` and `days_of_week` describe a recurring wall-clock
+    schedule rather than a single point in time (unlike `ReminderModel`
+    .remind_at) — see app/domain/alarms.py's own module docstring for why
+    this is deliberately server/device local time, not UTC.
+    `days_of_week` is a small (at most 7 values), fixed-cardinality set,
+    stored as a comma-separated string of `Weekday` values (e.g.
+    "monday,wednesday,friday") rather than a child table — the repository
+    layer serializes/parses it, same "generic small column, not a schema
+    migration" reasoning `SettingModel.value` established. `last_fired_at`
+    tracks only the date an occurrence last fired (see
+    app/domain/alarms.py's `is_alarm_due`), distinct from `enabled` (a
+    whole-alarm on/off toggle). No index beyond the primary key, same
+    "small table" reasoning as every other table here.
+    """
+
+    __tablename__ = "alarms"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    label: Mapped[str] = mapped_column(String(200), nullable=False)
+    time_of_day: Mapped[time] = mapped_column(Time, nullable=False)
+    days_of_week: Mapped[str] = mapped_column(String(64), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_fired_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=lambda: datetime.now(UTC)
     )

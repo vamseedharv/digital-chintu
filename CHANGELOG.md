@@ -9,6 +9,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Alarms (`backend/app/services/alarm_service.py`,
+  `backend/app/core/alarms/runtime.py`, `018_Alarms`) — create/list/
+  update/delete/enable-toggle recurring alarms (weekday schedule + time
+  of day), each firing via a **second** recurring scheduler job that
+  shares the scheduler instance and `NotificationSink` interface `017`
+  established, without duplicating either.
+- Unlike a reminder's single absolute UTC instant, an alarm's "time of
+  day" is deliberately **server/device local wall-clock time**
+  (`app/domain/alarms.py`'s `is_alarm_due`, never UTC) — this app has no
+  per-user timezone concept, and a self-hosted assistant's own local
+  clock is the correct reference for a recurring alarm, the same way a
+  physical alarm clock works. This choice also resolves DST transitions
+  correctly with no timezone-aware arithmetic: `datetime.now()` on a
+  correctly-configured OS already reflects the local clock's DST jump.
+- `alarms` is the **fourth** real database table (migration
+  `0004_create_alarms_table.py`, on top of `017_Reminders`'s `0003`) —
+  `days_of_week` stored as a comma-separated string, parsed/serialized by
+  `backend/app/repositories/alarm_repository.py`.
+- `backend/app/core/scheduler.py` now runs a second recurring job,
+  `alarms-check-due` (`ALARM_CHECK_INTERVAL_SECONDS`, default 15s —
+  tighter than reminders', since alarms have a stricter timeliness
+  expectation), alongside `reminders-check-due`, both on the same shared
+  scheduler instance. `ALARM_GRACE_PERIOD_SECONDS` (default 300s) bounds
+  how late a missed alarm can still fire after a backend outage — unlike
+  a reminder, which should still notify however late.
+- A new `AlarmNotificationSink` (`backend/app/core/notifications/alarm_sink.py`)
+  is a **second** implementation of `017`'s `NotificationSink` Protocol:
+  always logs, and — when `013`'s `TtsRuntime` is available —
+  additionally synthesizes and plays a spoken announcement out loud via
+  a new `backend/app/core/voice/audio_output.py` (the output-side
+  counterpart to `011`'s `MicrophoneAudioSource`, same lazy-import/
+  fail-soft pattern, reusing the already-opt-in `sounddevice`/`numpy`
+  voice extras — no new dependency introduced).
+- `GET`/`POST`/`PATCH`/`DELETE /api/v1/alarms[/{id}]` — "enable/disable"
+  is `PATCH {"enabled": ...}`, the same partial-update shape `017`'s
+  `{"completed": true}` established.
+- A real Dashboard `AlarmsWidget` (list, create, inline edit,
+  enable-toggle, delete, a weekday-toggle recurrence editor) is a fresh
+  grid tile — no prior placeholder existed for alarms.
+- Backend tests: `test_alarms_domain.py` (recurrence logic, including
+  dedicated DST-transition coverage for both "spring forward" and "fall
+  back"), `test_alarm_repository.py`, `test_alarm_service.py`,
+  `test_alarm_runtime.py` (including a real-scheduler-tick test),
+  `test_audio_output.py`, `test_alarm_sink.py` (unit — 100% coverage on
+  every new module), extended `test_migrations.py`, new
+  `test_alarms_api.py` (integration, including a real-app
+  due-check-sweep proof). Frontend: `AlarmsWidget.test.tsx`, extended
+  `DashboardPage.test.tsx`/`App.test.tsx`.
 - Reminders (`backend/app/services/reminder_service.py`,
   `backend/app/core/reminders/runtime.py`, `017_Reminders`) — create/
   list/update/delete/complete reminders, each firing at a scheduled time

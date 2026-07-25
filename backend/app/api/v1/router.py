@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    alarms,
     config,
     context,
     conversation,
@@ -30,3 +31,4 @@ api_router.include_router(intent.router, tags=["intent"])
 api_router.include_router(context.router, tags=["context"])
 api_router.include_router(search.router, tags=["search"])
 api_router.include_router(reminders.router, tags=["reminders"])
+api_router.include_router(alarms.router, tags=["alarms"])

@@ -181,6 +181,20 @@ class Settings(BaseSettings):
     # it matters for a household-scale reminder count.
     reminder_check_interval_seconds: float = Field(default=30.0, ge=1.0, le=3600.0)
 
+    # Alarms (docs/features/018_Alarms.md). Reuses the same recurring-
+    # sweep-via-scheduler pattern as reminders above (shared scheduler
+    # instance, see app/core/scheduler.py), but registers its own job and
+    # its own, tighter default interval — alarms have a stricter "don't be
+    # late" expectation than reminders (see app/core/alarms/runtime.py).
+    # `alarm_grace_period_seconds` bounds how long past its scheduled
+    # wall-clock time an alarm can still fire (see app/domain/alarms.py's
+    # `is_alarm_due`) — long enough to survive normal scheduler jitter,
+    # short enough that a multi-hour backend outage doesn't cause an
+    # alarm to ring hours late, unlike a reminder (which should still
+    # notify however late).
+    alarm_check_interval_seconds: float = Field(default=15.0, ge=1.0, le=3600.0)
+    alarm_grace_period_seconds: float = Field(default=300.0, ge=1.0, le=3600.0)
+
     # Plugin extension point (docs/architecture/05_PLUGIN_SDK.md). Relative
     # paths resolve against the process's working directory, same as log_dir
     # — the default matches running `uvicorn` from `backend/` (native dev),
