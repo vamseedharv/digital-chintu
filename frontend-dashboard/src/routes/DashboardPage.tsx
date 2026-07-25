@@ -4,6 +4,7 @@ import type { AppShellContext } from '../app/AppShell'
 import { ClockWidget } from '../components/dashboard/ClockWidget'
 import { GreetingWidget } from '../components/dashboard/GreetingWidget'
 import { PlaceholderWidget } from '../components/dashboard/PlaceholderWidget'
+import { SearchWidget } from '../components/dashboard/SearchWidget'
 import { HealthStatus } from '../components/HealthStatus'
 import { useTranslation } from '../i18n/useTranslation'
 
@@ -18,6 +19,7 @@ export function DashboardPage() {
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         <ClockWidget />
         <HealthStatus health={health} />
+        <SearchWidget />
         <PlaceholderWidget
           icon={CloudSun}
           title={t('dashboard.weather.title')}

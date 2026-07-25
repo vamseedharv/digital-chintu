@@ -50,6 +50,19 @@ section; not dated commitments.
   the scheduler's first real job, but that's a separate decision, not one
   this backlog item should force prematurely.
 
+## Optional follow-up to 034 (Search)
+
+- [ ] Consider adding a self-hosted SearXNG service to the root
+  `docker-compose.yml`, so a fresh `docker compose up` gets working web
+  search out of the box (`SEARCH_PROVIDER_URL` pointed at the new
+  service) instead of requiring an operator to run one separately and
+  set the env var themselves. Not done in `034_Search` itself — a new
+  always-on Docker service (image size, resource footprint on
+  Raspberry-Pi-class hardware, its own update/security-patch cadence) is
+  a bigger infra decision than that feature's own scope, and
+  `SEARCH_PROVIDER_URL` already works today against any existing SearXNG
+  instance (self-hosted elsewhere, or a trusted public one) without this.
+
 ## Before Phase 2 (Voice Pipeline) or another theme-affecting feature starts
 
 - [ ] Wire `frontend-dashboard/src/theme/ThemeProvider.tsx` to actually

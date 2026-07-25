@@ -156,6 +156,21 @@ class Settings(BaseSettings):
     # successful download of a given voice (offline-first).
     tts_models_dir: str = "./data/piper-voices"
 
+    # Web search (docs/features/034_Search.md). Opt-in via configuration,
+    # not a package extra like the voice pipeline — httpx is a lightweight,
+    # always-available base dependency (no native library, no GPL/CC-NC
+    # licensing concern), so there's no reason to gate this behind `pip
+    # install '.[voice]'`-style opt-in. `None` (default) means search is
+    # disabled: GET /api/v1/search/status reports why, POST /api/v1/search
+    # returns 503, and the "search" built-in intent responds with a
+    # friendly "not configured" message instead of crashing. Point this at
+    # a self-hosted SearXNG instance (recommended) or a public one you
+    # trust — see 034_Search.md's "Provider decision" for why SearXNG over
+    # a paid/free-tier commercial API or DuckDuckGo's Instant Answer API.
+    search_provider_url: str | None = None
+    search_max_results: int = Field(default=5, ge=1, le=20)
+    search_timeout_seconds: float = Field(default=5.0, ge=1.0, le=30.0)
+
     # Plugin extension point (docs/architecture/05_PLUGIN_SDK.md). Relative
     # paths resolve against the process's working directory, same as log_dir
     # — the default matches running `uvicorn` from `backend/` (native dev),
@@ -185,6 +200,15 @@ class Settings(BaseSettings):
     @classmethod
     def _wake_word_not_blank_when_set(cls, value: str | None) -> str | None:
         return validate_short_text(value, "wake_word") if value is not None else None
+
+    @field_validator("search_provider_url")
+    @classmethod
+    def _search_provider_url_not_blank_when_set(cls, value: str | None) -> str | None:
+        return (
+            validate_short_text(value, "search_provider_url", max_length=500)
+            if value is not None
+            else None
+        )
 
     @field_validator("default_language")
     @classmethod

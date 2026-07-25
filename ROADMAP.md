@@ -89,7 +89,7 @@ applying the same "surface licensing surprises before coding" discipline
 to any future dependency in this pipeline (e.g. if a different/larger
 Piper voice or an alternative TTS engine is considered later).
 
-## Phase 3 — AI & Context — 🔄 In progress
+## Phase 3 — AI & Context — ✅ Done
 
 `015_Intent_Router` is ✅ Done (see
 [docs/features/015_Intent_Router.md](docs/features/015_Intent_Router.md)) —
@@ -129,8 +129,25 @@ schedule" for the full reasoning, mirroring `008_Settings`' original
 ahead-of-schedule call). Applies the data-minimization guidance in
 [docs/architecture/06_SECURITY.md](docs/architecture/06_SECURITY.md):
 bounded value sizes, no automatic bulk-copying from `016`'s conversation
-history, and a "forget everything" capability. `034_Search` hasn't
-started — the only open item left in Phase 3.
+history, and a "forget everything" capability.
+
+`034_Search` is ✅ Done (see
+[docs/features/034_Search.md](docs/features/034_Search.md)) — **closes
+Phase 3**. A web search capability wired into `015`'s router (a new
+`search` built-in intent — "search for"/"look up"/"look for"/"google") and
+a real Dashboard search widget, backed by a self-hostable SearXNG
+instance rather than a paid/free-tier commercial API or DuckDuckGo's
+Instant Answer API (both considered and rejected — see `034`'s own
+"Provider decision" for the full licensing/rate-limit analysis).
+Deliberately **web search only** — in-app search over notes/todos/
+reminders was explicitly ruled out of scope, since none of that Phase 4
+content exists yet to search over (see `034`'s "Scope decision"). Opt-in
+via `SEARCH_PROVIDER_URL` (unset by default, fails soft everywhere, same
+discipline `011`-`013`'s voice pipeline established for its own optional
+dependencies) — but unlike the voice pipeline, `httpx` is always a base
+runtime dependency (no native library, no GPL/CC-NC licensing concern),
+so there's no `pip install '.[voice]'`-style package opt-in, only a
+configuration one.
 
 ## Phase 4 — Productivity
 

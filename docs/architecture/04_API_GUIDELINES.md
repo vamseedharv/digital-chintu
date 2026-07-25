@@ -1,8 +1,14 @@
 # 04 API Guidelines
 
-Status: **four endpoint modules implemented** (`health`, `config`, `plugins`,
-`settings`) — conventions below are what they follow; apply the same
-conventions as new endpoints are added.
+Status: **eleven endpoint modules implemented** (`health`, `config`,
+`plugins`, `settings`, `wake_word`, `stt`, `tts`, `conversation`, `intent`,
+`context`, `search`) — conventions below are what they follow; apply the
+same conventions as new endpoints are added. `search.py` (`034_Search`)
+follows `wake_word.py`/`stt.py`/`tts.py`'s own status+action split
+(`GET /search/status` reports configuration without a live probe;
+`POST /search` does the real work, `503` on failure — the same
+`TtsUnavailable`-style single-exception-to-`503` pattern `tts.py`'s
+`POST /speak` already established).
 
 ## REST
 

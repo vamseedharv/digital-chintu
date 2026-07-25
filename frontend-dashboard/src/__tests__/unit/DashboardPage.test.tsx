@@ -28,10 +28,17 @@ describe('DashboardPage', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2024, 0, 1, 9, 0, 0))
+    // SearchWidget (034_Search) fetches its status on mount — stubbed so
+    // this suite never makes a real network call.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ available: false }) }),
+    )
   })
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllGlobals()
   })
 
   it('greets using the configured assistant name, not a hardcoded one', () => {
@@ -48,6 +55,7 @@ describe('DashboardPage', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: 'Backend connection' }),
     ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Search' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Weather' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Reminders' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'To-do' })).toBeInTheDocument()

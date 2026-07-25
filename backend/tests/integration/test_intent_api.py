@@ -25,7 +25,9 @@ def test_status_lists_the_built_in_intents(client: TestClient) -> None:
     response = client.get("/api/v1/intent/status")
 
     assert response.status_code == 200
-    assert response.json() == {"registered_intents": ["greeting", "what_time_is_it", "who_are_you"]}
+    assert response.json() == {
+        "registered_intents": ["greeting", "what_time_is_it", "who_are_you", "search"]
+    }
 
 
 def test_route_recognizes_a_built_in_intent(client: TestClient) -> None:

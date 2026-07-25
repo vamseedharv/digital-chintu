@@ -9,6 +9,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Search (`backend/app/services/search_service.py`,
+  `backend/app/core/search/searxng_provider.py`, `034_Search`) — a web
+  search capability wired into `015_Intent_Router` (a new `search`
+  built-in intent — "search for"/"look up"/"look for"/"google") and a
+  real Dashboard `SearchWidget`. **Closes Phase 3 (AI & Context)** —
+  `015`/`016`/`033`/`034` are all now done.
+- Backed by a self-hostable SearXNG instance, not a paid/free-tier
+  commercial search API or DuckDuckGo's Instant Answer API (both
+  considered and rejected — see `034`'s own "Provider decision" for the
+  full licensing/rate-limit analysis). SearXNG needs no API key, imposes
+  no query quota of its own, and is only ever called over plain HTTP
+  (never installed, bundled, or linked), so its AGPL-3.0 license doesn't
+  attach to this codebase — a fundamentally different relationship than
+  `013_Text_To_Speech`'s real piper-tts GPL concern.
+- Deliberately **web search only** — in-app search over notes/todos/
+  reminders was explicitly ruled out of scope, since that Phase 4 content
+  doesn't exist yet to search over (see `034`'s "Scope decision").
+- Opt-in via `SEARCH_PROVIDER_URL` (unset by default, env-only, not
+  DB-overridable, alongside `SEARCH_MAX_RESULTS`/`SEARCH_TIMEOUT_SECONDS`)
+  — unset means `GET /api/v1/search/status` reports unavailable, and both
+  `POST /api/v1/search` (`503`) and the `search` intent (a friendly
+  message) fail soft, the same discipline `011`-`013`'s voice pipeline
+  established. `httpx` is now a base runtime dependency (not just a
+  dev/test one) — a pure-Python HTTP client, no native library, so unlike
+  the voice pipeline this has no `pip install '.[voice]'`-style package
+  opt-in, only a configuration one.
+- `SearchService`/`SearxngSearchProvider` have no `main.py`/`app.state`
+  lifecycle beyond being constructed once (no DB dependency, no
+  background task) — `register_builtin_intents` gained a
+  `get_search_service` resolver mirroring `who_are_you`'s own
+  `get_app_name` pattern, so a test can swap the configured provider
+  after `create_app()` and have both the REST endpoint and the "search"
+  intent pick it up.
+- Backend tests: `test_searxng_provider.py`, `test_search_service.py`
+  (unit — 100% coverage on every new module, via `httpx.MockTransport`,
+  never a real network call), extended `test_builtin_intents.py` and
+  `test_intent_api.py`, new `test_search_api.py` (integration). Frontend:
+  `SearchWidget.test.tsx`, extended `DashboardPage.test.tsx`.
 - Context Memory (`backend/app/services/context_memory_service.py`,
   `backend/app/repositories/context_memory_repository.py`,
   `033_Context_Memory`) — durable, cross-session storage for user

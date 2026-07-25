@@ -36,6 +36,14 @@ export const en = {
   'dashboard.shopping.title': 'Shopping list',
   'dashboard.shopping.description': 'A shared shopping list.',
   'dashboard.comingSoon': 'Coming soon',
+  'dashboard.search.title': 'Search',
+  'dashboard.search.placeholder': 'Search the web…',
+  'dashboard.search.submit': 'Search',
+  'dashboard.search.loadingSrOnly': 'Searching…',
+  'dashboard.search.unavailable':
+    "Web search isn't configured for this assistant yet — ask an administrator to set SEARCH_PROVIDER_URL.",
+  'dashboard.search.error': 'Something went wrong. Try again.',
+  'dashboard.search.noResults': 'No results for "{{query}}".',
 
   'common.save': 'Save',
   'common.saved': 'Saved.',
@@ -174,6 +182,14 @@ export const es = {
   'dashboard.shopping.title': 'Lista de compras',
   'dashboard.shopping.description': 'Una lista de compras compartida.',
   'dashboard.comingSoon': 'Próximamente',
+  'dashboard.search.title': 'Buscar',
+  'dashboard.search.placeholder': 'Buscar en la web…',
+  'dashboard.search.submit': 'Buscar',
+  'dashboard.search.loadingSrOnly': 'Buscando…',
+  'dashboard.search.unavailable':
+    'La búsqueda web aún no está configurada para este asistente — pide a un administrador que configure SEARCH_PROVIDER_URL.',
+  'dashboard.search.error': 'Algo salió mal. Inténtalo de nuevo.',
+  'dashboard.search.noResults': 'Sin resultados para "{{query}}".',
 
   'common.save': 'Guardar',
   'common.saved': 'Guardado.',

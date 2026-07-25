@@ -9,6 +9,7 @@ from app.api.v1.endpoints import (
     health,
     intent,
     plugins,
+    search,
     settings,
     stt,
     tts,
@@ -26,3 +27,4 @@ api_router.include_router(tts.router, tags=["tts"])
 api_router.include_router(conversation.router, tags=["conversation"])
 api_router.include_router(intent.router, tags=["intent"])
 api_router.include_router(context.router, tags=["context"])
+api_router.include_router(search.router, tags=["search"])
