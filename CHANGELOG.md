@@ -9,6 +9,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Session Memory (`backend/app/services/session_memory_service.py`,
+  `backend/app/domain/session_memory.py`, `016_Session_Memory`) — gives
+  `015_Intent_Router`'s router short-term conversational context: recent
+  turns and the most recently matched intent, per session, bounded by a
+  max-turns cap (default 10, `SESSION_MEMORY_MAX_TURNS`) and an
+  inactivity TTL (default 300s, `SESSION_MEMORY_TTL_SECONDS`) evicted
+  lazily on next access — no background sweep task. Both are env-only
+  deployment knobs, not DB-overridable.
+- **Explicitly in-memory, per-process — not the second real DB
+  model/migration.** `016`'s own feature doc's "Persistence decision"
+  section states why: durable, cross-session memory is a genuinely
+  different feature (`033_Context_Memory`, not started), not a reason to
+  pull Phase 4's first-new-model-on-top-of-Alembic milestone forward. A
+  backend restart clearing conversational context is expected, documented
+  behavior.
+- `IntentRouterService` optionally takes a `SessionMemoryService` and now
+  accepts `route(text, *, session_id=DEFAULT_SESSION_ID)`; every call —
+  matched, unmatched, or a raising handler's fallback response — is
+  recorded after routing, when a session memory store is wired in.
+  Behavior is byte-for-byte unchanged from `015` when none is supplied.
+- `POST /api/v1/intent/route` gained an optional `session_id` field
+  (default `"default"`, validated non-blank/≤128 chars) so a caller can
+  thread multiple independent conversations through the same endpoint.
+  The event-bus (voice) input path is unchanged — it always lands in the
+  same default session, since there's exactly one ambient conversation
+  stream from the device's own microphone.
+- Backend tests: `test_session_memory_service.py` (unit — recording/
+  reading turns, max-turns eviction, active-intent tracking, TTL eviction
+  via an injectable fake clock, `clear_session`), extended
+  `test_intent_router_service.py` and `test_intent_api.py` (session
+  threading through both input paths) — 100% coverage on every new
+  module.
 - Intent Router (`backend/app/core/intent/`, `backend/app/services/
   intent_router_service.py`, `015_Intent_Router`) — starts Phase 3 (AI &
   Context). Accepts utterances from two independent input paths, stated

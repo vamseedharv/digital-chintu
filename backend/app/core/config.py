@@ -161,6 +161,14 @@ class Settings(BaseSettings):
     # — the default matches running `uvicorn` from `backend/` (native dev),
     # landing on the repo-root `plugins/`. Docker overrides both to absolute
     # container paths, same pattern as DATABASE_URL.
+    # Short-term conversational memory (docs/features/016_Session_Memory.md).
+    # In-memory only, per-process — see that doc's "Persistence decision"
+    # for why this isn't DB-backed like app_name/default_theme. Deployment
+    # -level knobs, env-only, same tier as stt_utterance_seconds/
+    # wake_word_preroll_seconds above (not a per-user preference).
+    session_memory_max_turns: int = Field(default=10, ge=1, le=100)
+    session_memory_ttl_seconds: float = Field(default=300.0, ge=1.0)
+
     plugins_dir: str = "../plugins"
     # Comma-separated allow-list of plugin slugs. Empty/unset means "every
     # discovered plugin is enabled" — deliberately not deny-by-default like

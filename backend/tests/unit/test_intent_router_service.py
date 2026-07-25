@@ -1,7 +1,9 @@
 import pytest
 
 from app.domain.intent import IntentHandler
+from app.domain.session_memory import DEFAULT_SESSION_ID
 from app.services.intent_router_service import IntentRouterService
+from app.services.session_memory_service import SessionMemoryService
 
 
 def _handler(name: str, *, matches: bool, response: str = "ok") -> IntentHandler:
@@ -129,3 +131,85 @@ def test_route_handles_blank_input_without_raising(text: str) -> None:
     result = service.route(text)
 
     assert result.recognized is False
+
+
+class TestSessionMemoryIntegration:
+    """016_Session_Memory: `route()` records into an injected
+    `SessionMemoryService` after every call. Without one, behavior is
+    unchanged from 015 — proven by every test above, none of which pass
+    `session_memory`."""
+
+    def test_without_session_memory_route_behaves_exactly_as_before(self) -> None:
+        service = IntentRouterService()
+        service.register(_handler("greeting", matches=True, response="Hello!"))
+
+        result = service.route("hi")
+
+        assert result.recognized is True
+        assert result.response_text == "Hello!"
+
+    def test_a_matched_route_is_recorded_in_session_memory(self) -> None:
+        session_memory = SessionMemoryService()
+        service = IntentRouterService(session_memory=session_memory)
+        service.register(_handler("greeting", matches=True, response="Hello!"))
+
+        service.route("hi")
+
+        turns = session_memory.get_recent_turns(DEFAULT_SESSION_ID)
+        assert len(turns) == 1
+        assert turns[0].utterance == "hi"
+        assert turns[0].recognized is True
+        assert turns[0].intent_name == "greeting"
+        assert turns[0].response_text == "Hello!"
+        assert session_memory.get_active_intent(DEFAULT_SESSION_ID) == "greeting"
+
+    def test_an_unmatched_route_is_also_recorded(self) -> None:
+        session_memory = SessionMemoryService()
+        service = IntentRouterService(session_memory=session_memory)
+        service.register(_handler("greeting", matches=False))
+
+        service.route("turn on the lights")
+
+        turns = session_memory.get_recent_turns(DEFAULT_SESSION_ID)
+        assert len(turns) == 1
+        assert turns[0].recognized is False
+        assert turns[0].intent_name is None
+        assert session_memory.get_active_intent(DEFAULT_SESSION_ID) is None
+
+    def test_a_raising_handler_is_recorded_with_its_fallback_response(self) -> None:
+        def _raising_handle(_text: str) -> str:
+            raise RuntimeError("boom")
+
+        session_memory = SessionMemoryService()
+        service = IntentRouterService(session_memory=session_memory)
+        service.register(
+            IntentHandler(name="broken", matcher=lambda _t: True, handle=_raising_handle)
+        )
+
+        service.route("anything")
+
+        turns = session_memory.get_recent_turns(DEFAULT_SESSION_ID)
+        assert turns[0].recognized is True
+        assert turns[0].intent_name == "broken"
+        assert turns[0].response_text == "Something went wrong handling that request."
+
+    def test_route_defaults_to_the_default_session(self) -> None:
+        session_memory = SessionMemoryService()
+        service = IntentRouterService(session_memory=session_memory)
+        service.register(_handler("greeting", matches=True))
+
+        service.route("hi")
+
+        assert len(session_memory.get_recent_turns(DEFAULT_SESSION_ID)) == 1
+
+    def test_different_session_ids_are_tracked_independently(self) -> None:
+        session_memory = SessionMemoryService()
+        service = IntentRouterService(session_memory=session_memory)
+        service.register(_handler("greeting", matches=True))
+
+        service.route("hi", session_id="alice")
+        service.route("hi", session_id="bob")
+
+        assert len(session_memory.get_recent_turns("alice")) == 1
+        assert len(session_memory.get_recent_turns("bob")) == 1
+        assert session_memory.get_recent_turns(DEFAULT_SESSION_ID) == []

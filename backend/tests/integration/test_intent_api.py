@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from app.core.intent.events import IntentRoutedEvent, intent_events
 from app.core.voice.events import WakeWordEvent
 from app.core.voice.stt_events import TranscriptionEvent, transcription_events
+from app.domain.session_memory import DEFAULT_SESSION_ID
 from app.main import create_app
 from tests.conftest import make_test_client
 
@@ -68,6 +69,41 @@ def test_route_rejects_overly_long_text(client: TestClient) -> None:
     assert response.status_code == 422
 
 
+def test_route_records_the_turn_in_the_default_session(client: TestClient) -> None:
+    # 016_Session_Memory: the app's real, process-wide SessionMemoryService
+    # (constructed in create_app(), same object the client fixture's app
+    # already holds — no lifespan needed for this, see main.py).
+    response = client.post("/api/v1/intent/route", json={"text": "hello"})
+    assert response.status_code == 200
+
+    session_memory = client.app.state.session_memory_service  # type: ignore[attr-defined]
+    turns = session_memory.get_recent_turns(DEFAULT_SESSION_ID)
+    assert len(turns) == 1
+    assert turns[0].utterance == "hello"
+    assert turns[0].intent_name == "greeting"
+    assert session_memory.get_active_intent(DEFAULT_SESSION_ID) == "greeting"
+
+
+def test_route_threads_an_explicit_session_id(client: TestClient) -> None:
+    client.post("/api/v1/intent/route", json={"text": "hello", "session_id": "alice"})
+    client.post("/api/v1/intent/route", json={"text": "what time is it", "session_id": "bob"})
+
+    session_memory = client.app.state.session_memory_service  # type: ignore[attr-defined]
+    assert len(session_memory.get_recent_turns("alice")) == 1
+    assert session_memory.get_active_intent("alice") == "greeting"
+    assert len(session_memory.get_recent_turns("bob")) == 1
+    assert session_memory.get_active_intent("bob") == "what_time_is_it"
+    assert session_memory.get_recent_turns(DEFAULT_SESSION_ID) == []
+
+
+def test_route_rejects_a_blank_session_id(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/intent/route", json={"text": "hello", "session_id": "   "}
+    )
+
+    assert response.status_code == 422
+
+
 def test_openapi_schema_documents_the_intent_endpoints(client: TestClient) -> None:
     response = client.get("/openapi.json")
 
@@ -116,3 +152,13 @@ async def test_a_transcription_event_is_routed_through_the_real_app() -> None:
     assert received[0].recognized is True
     assert received[0].intent_name == "greeting"
     assert received[0].transcription_event is event
+
+    # 016_Session_Memory: the event-bus path never passes a session_id, so
+    # it lands in the same DEFAULT_SESSION_ID the voice pipeline's one
+    # ambient conversation always uses (see IntentRouterService's own
+    # docstring for why).
+    session_memory = app.state.session_memory_service
+    turns = session_memory.get_recent_turns(DEFAULT_SESSION_ID)
+    assert len(turns) == 1
+    assert turns[0].utterance == "hello"
+    assert turns[0].intent_name == "greeting"

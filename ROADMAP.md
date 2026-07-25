@@ -102,8 +102,20 @@ with a small rule/keyword-based built-in intent set (`greeting`,
 a documented, deliberate choice over an on-device LLM (resource footprint
 on Pi was the deciding factor; see `015`'s own "Routing approach" section
 for the full trade-off and recommendation to revisit once Phase 4/5
-register enough real intents to need it). `016_Session_Memory`,
-`033_Context_Memory`, `034_Search` haven't started.
+register enough real intents to need it).
+
+`016_Session_Memory` is ✅ Done (see
+[docs/features/016_Session_Memory.md](docs/features/016_Session_Memory.md)) —
+a `SessionMemoryService` giving `015`'s router short-term conversational
+context (recent turns + the last-matched intent, per session), so a
+future Phase 4/5 handler can consult "what did we just talk about"
+without every caller re-establishing it. Explicitly **in-memory,
+per-process, TTL-evicted** — not the second real DB model/migration;
+`016`'s own "Persistence decision" section reasons through why durable,
+cross-session memory is a genuinely different feature — `033_Context_Memory`,
+still not started, the correct future home for that — not a reason to
+pull Phase 4's first-new-model-on-top-of-Alembic milestone forward.
+`034_Search` also hasn't started.
 
 ## Phase 4 — Productivity
 

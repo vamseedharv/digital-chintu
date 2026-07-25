@@ -30,7 +30,13 @@ section; not dated commitments.
 
 - [ ] Register the first APScheduler job and confirm the scheduler survives
   process restarts / app reloads as expected (`backend/app/core/scheduler.py`
-  is wired but has never run a real job).
+  is wired but has never run a real job). Note: `016_Session_Memory`'s
+  `SessionMemoryService` deliberately does *not* use the scheduler for
+  eviction (expired sessions are purged lazily, on next access) — see that
+  feature's doc. If abandoned-session churn ever grows large enough
+  between calls to matter, a scheduled sweep is the obvious candidate for
+  the scheduler's first real job, but that's a separate decision, not one
+  this backlog item should force prematurely.
 
 ## Before Phase 2 (Voice Pipeline) or another theme-affecting feature starts
 

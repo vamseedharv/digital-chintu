@@ -22,6 +22,7 @@ from app.db.session import get_db
 from app.repositories.settings_repository import SettingsRepository
 from app.services.builtin_intents import register_builtin_intents
 from app.services.intent_router_service import IntentRouterService
+from app.services.session_memory_service import SessionMemoryService
 from app.services.settings_service import SettingsService
 
 logger = logging.getLogger(__name__)
@@ -193,10 +194,21 @@ def create_app() -> FastAPI:
     app.state.tts_runtime = TtsRuntime(models_dir=settings.tts_models_dir)
     app.state.conversation_runtime = ConversationRuntime()
 
+    # Short-term conversational memory (016_Session_Memory). No lifecycle to
+    # start/stop — no background task, no event-bus subscription of its
+    # own — it's a passive collaborator IntentRouterService.route() calls
+    # into synchronously, so there's nothing to wire into lifespan() the
+    # way the voice/intent runtimes above are.
+    session_memory_service = SessionMemoryService(
+        max_turns=settings.session_memory_max_turns,
+        ttl_seconds=settings.session_memory_ttl_seconds,
+    )
+    app.state.session_memory_service = session_memory_service
+
     # Registration only stores callables — no DB access happens here either,
     # just like the runtimes above. `get_app_name` is resolved fresh on each
     # "who are you" utterance instead (see _make_app_name_resolver).
-    intent_router_service = IntentRouterService()
+    intent_router_service = IntentRouterService(session_memory=session_memory_service)
     register_builtin_intents(intent_router_service, get_app_name=_make_app_name_resolver(app))
     app.state.intent_router_service = intent_router_service
     app.state.intent_router_runtime = IntentRouterRuntime(service=intent_router_service)
