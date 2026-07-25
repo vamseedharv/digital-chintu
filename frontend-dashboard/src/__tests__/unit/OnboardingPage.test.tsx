@@ -59,7 +59,7 @@ describe('OnboardingPage', () => {
     })
   })
 
-  it('saves the entered name/theme, marks onboarding complete, and lands on the dashboard', async () => {
+  it('moves to the wake-word demo step, then saves and lands on the dashboard', async () => {
     const user = userEvent.setup()
     const fetchMock = vi
       .fn()
@@ -91,6 +91,14 @@ describe('OnboardingPage', () => {
     await user.clear(input)
     await user.type(input, 'Jarvis')
     await user.selectOptions(screen.getByLabelText('Theme'), 'dark')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    // The second, decorative wake-word step — not saved yet.
+    expect(
+      screen.getByText('Say "Hey Jarvis" three times so I learn your voice'),
+    ).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
     await user.click(screen.getByRole('button', { name: 'Get started' }))
 
     await waitFor(() => {
@@ -168,6 +176,7 @@ describe('OnboardingPage', () => {
       expect(screen.getByLabelText('What should we call your assistant?')).toHaveValue('Chintu')
     })
 
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
     await user.click(screen.getByRole('button', { name: 'Get started' }))
 
     await waitFor(() => {

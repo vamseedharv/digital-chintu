@@ -101,10 +101,24 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Search' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Weather' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Calendar' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Reminders' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Alarms' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Notifications' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Now Playing' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Quick Actions' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'To-do' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Shopping list' })).toBeInTheDocument()
+    expect(screen.getByText('Photo Frame — rotating memories')).toBeInTheDocument()
+  })
+
+  it('marks demo-only tiles as a preview, not live data', () => {
+    renderDashboard()
+
+    // Weather/Calendar/Notifications/Now Playing/Quick Actions/Photo Frame
+    // have no backend yet — each carries this label so it's never mistaken
+    // for real data (see e.g. WeatherWidget.tsx's own comment).
+    expect(screen.getAllByText('Demo preview')).toHaveLength(6)
   })
 
   it('still shows the real backend health status alongside the widgets', () => {
