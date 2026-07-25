@@ -9,6 +9,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Intent Router (`backend/app/core/intent/`, `backend/app/services/
+  intent_router_service.py`, `015_Intent_Router`) — starts Phase 3 (AI &
+  Context). Accepts utterances from two independent input paths, stated
+  explicitly per this feature's own precondition: the existing
+  `transcription_events` bus (`012_Speech_To_Text`'s automatic output,
+  itself fed by real wake detection or `011`'s push-to-talk fallback) and
+  a new `POST /api/v1/intent/route` (typed text — no microphone or `voice`
+  extras needed, used by every one of this feature's own tests). Both
+  converge on the same `IntentRouterService.route()` call.
+- `IntentRouterService.register(IntentHandler(name, matcher, handle))` is
+  the entire extension contract Phase 4/5 features will use to add real
+  intents later without touching this router's core. Ships with three
+  built-in handlers purely to prove the router end-to-end — `greeting`,
+  `what_time_is_it`, `who_are_you` (resolves the assistant's current,
+  possibly-renamed `app_name` fresh on every call, not once at startup).
+- Routing is rule/keyword-based (substring match against a normalized
+  utterance), not an on-device LLM — a deliberate, documented trade-off
+  (see `015`'s own "Routing approach" section): zero resource cost and no
+  new dependency vs. no paraphrase generalization, recommended to revisit
+  once Phase 4/5 intents reveal real NLU needs, not speculatively now.
+- `app/core/intent/events.py`'s `IntentRoutedEvent`/`intent_events` bus is
+  the next-stage handoff contract (mirrors `stt_events.py`'s own shape) —
+  nothing subscribes to it yet; `014_Conversation_UI`'s transcript-echo
+  behavior is deliberately unchanged by this feature (a future feature can
+  wire a real reply in, not done here — see `015`'s Non-goals).
+- `GET /api/v1/intent/status` for introspection (currently registered
+  handler names).
+- Backend tests: `test_intent_domain.py`, `test_intent_router_service.py`,
+  `test_builtin_intents.py`, `test_intent_runtime.py` (unit — 100%
+  coverage on every new module), `test_intent_api.py` (integration — both
+  input paths, including publishing directly to the real, process-wide
+  `transcription_events` bus through a full `create_app()`/`lifespan()`
+  app, the same approach `test_wake_word_api.py`/`test_conversation_api.py`
+  already use).
 - Multilingual support (`frontend-dashboard/src/i18n/`, `032_Multilingual`)
   — closes Phase 2 (Voice Pipeline). Two parts:
   - **Backend**: no new mechanism — `031_Voice_Settings` already made

@@ -89,11 +89,21 @@ applying the same "surface licensing surprises before coding" discipline
 to any future dependency in this pipeline (e.g. if a different/larger
 Piper voice or an alternative TTS engine is considered later).
 
-## Phase 3 — AI & Context
+## Phase 3 — AI & Context — 🔄 In progress
 
-`015_Intent_Router`, `016_Session_Memory`, `033_Context_Memory`,
-`034_Search`. Depends on Phase 2 for voice-driven input, but intent routing
-over text input alone could start independently.
+`015_Intent_Router` is ✅ Done (see
+[docs/features/015_Intent_Router.md](docs/features/015_Intent_Router.md)) —
+confirmed independent of Phase 2's voice-driven input, as anticipated
+below: it accepts both `012`'s `TranscriptionEvent` bus (automatic) and a
+direct `POST /api/v1/intent/route` text call (typed/manual), so it never
+needed real audio hardware or the `voice` extras to build or test. Ships
+with a small rule/keyword-based built-in intent set (`greeting`,
+`what_time_is_it`, `who_are_you`) purely to prove the router end-to-end —
+a documented, deliberate choice over an on-device LLM (resource footprint
+on Pi was the deciding factor; see `015`'s own "Routing approach" section
+for the full trade-off and recommendation to revisit once Phase 4/5
+register enough real intents to need it). `016_Session_Memory`,
+`033_Context_Memory`, `034_Search` haven't started.
 
 ## Phase 4 — Productivity
 

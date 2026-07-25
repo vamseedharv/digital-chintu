@@ -1,7 +1,7 @@
 """FastAPI application factory and entrypoint (`uvicorn app.main:app`)."""
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 
@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
+from app.core.intent.runtime import IntentRouterRuntime
 from app.core.logging import configure_logging
 from app.core.plugins import DiscoveredPlugin, discover_plugins, register_plugins
 from app.core.scheduler import scheduler
@@ -19,9 +20,29 @@ from app.core.voice.stt_runtime import SttRuntime
 from app.core.voice.tts_runtime import TtsRuntime
 from app.db.session import get_db
 from app.repositories.settings_repository import SettingsRepository
+from app.services.builtin_intents import register_builtin_intents
+from app.services.intent_router_service import IntentRouterService
 from app.services.settings_service import SettingsService
 
 logger = logging.getLogger(__name__)
+
+
+def _make_app_name_resolver(app: FastAPI) -> Callable[[], str]:
+    """Builds the callable `register_builtin_intents` uses for its
+    "who are you" handler. Resolves `app_name` fresh on every call (not
+    once at registration) via whatever `get_db` dependency is currently
+    installed — same reasoning as `lifespan()`'s own settings resolution
+    below: reads `app.dependency_overrides` at call time, not
+    construction time, so it still respects test overrides installed
+    after `create_app()` returns (see tests/conftest.py's
+    make_test_client)."""
+
+    def resolve() -> str:
+        db_dependency = app.dependency_overrides.get(get_db, get_db)
+        with contextmanager(db_dependency)() as db:
+            return SettingsService(SettingsRepository(db)).get_effective_settings().app_name
+
+    return resolve
 
 
 @asynccontextmanager
@@ -40,6 +61,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     stt_runtime: SttRuntime = app.state.stt_runtime
     tts_runtime: TtsRuntime = app.state.tts_runtime
     conversation_runtime: ConversationRuntime = app.state.conversation_runtime
+    intent_router_runtime: IntentRouterRuntime = app.state.intent_router_runtime
     try:
         # Resolve via whatever get_db dependency is currently installed
         # (respects test overrides — see tests/conftest.py's make_test_client
@@ -94,6 +116,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.exception("Conversation runtime failed to start")
 
     try:
+        await intent_router_runtime.start()
+    except Exception:
+        logger.exception("Intent router runtime failed to start")
+
+    try:
         yield
     finally:
         for item in plugins:
@@ -104,9 +131,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             except Exception:
                 logger.exception("Plugin '%s' failed to shut down", item.plugin.metadata.slug)
         try:
-            # Stopped first: it's a pure consumer of the wake-word/STT event
-            # buses (same reasoning 013 documented for stopping TTS before
-            # STT/wake-word — nothing depends on this runtime either).
+            # Stopped first, alongside conversation_runtime: both are pure
+            # consumers of the wake-word/STT event buses (same reasoning
+            # 013 documented for stopping TTS before STT/wake-word —
+            # nothing depends on either of these runtimes).
+            await intent_router_runtime.stop()
+        except Exception:
+            logger.exception("Intent router runtime failed to stop")
+        try:
             await conversation_runtime.stop()
         except Exception:
             logger.exception("Conversation runtime failed to stop")
@@ -160,6 +192,14 @@ def create_app() -> FastAPI:
     )
     app.state.tts_runtime = TtsRuntime(models_dir=settings.tts_models_dir)
     app.state.conversation_runtime = ConversationRuntime()
+
+    # Registration only stores callables — no DB access happens here either,
+    # just like the runtimes above. `get_app_name` is resolved fresh on each
+    # "who are you" utterance instead (see _make_app_name_resolver).
+    intent_router_service = IntentRouterService()
+    register_builtin_intents(intent_router_service, get_app_name=_make_app_name_resolver(app))
+    app.state.intent_router_service = intent_router_service
+    app.state.intent_router_runtime = IntentRouterRuntime(service=intent_router_service)
 
     return app
 

@@ -118,3 +118,11 @@ priority, not a prerequisite for Phase 2+.
 - [ ] `docs/MASTER_EXECUTION_PLAN.md` has been referenced by name in prior
   requests but does not exist in this repo — confirm whether it was meant
   to be committed, or stop referencing it.
+- [ ] `docs/architecture/01_SYSTEM_ARCHITECTURE.md` only got targeted fixes
+  when `014_Conversation_UI`/`031_Voice_Settings`/`032_Multilingual`/
+  `015_Intent_Router` landed (the overview diagram, the layering table, and
+  the "Known gaps" bullets each feature directly contradicted) — it hasn't
+  had a full pass confirming every section (e.g. data-flow diagrams, any
+  narrative prose beyond the layering table) still matches current behavior.
+  Worth a dedicated audit once Phase 3 wraps up rather than continuing to
+  patch it feature-by-feature.
