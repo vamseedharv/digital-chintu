@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
     config,
+    context,
     conversation,
     health,
     intent,
@@ -24,3 +25,4 @@ api_router.include_router(stt.router, tags=["stt"])
 api_router.include_router(tts.router, tags=["tts"])
 api_router.include_router(conversation.router, tags=["conversation"])
 api_router.include_router(intent.router, tags=["intent"])
+api_router.include_router(context.router, tags=["context"])

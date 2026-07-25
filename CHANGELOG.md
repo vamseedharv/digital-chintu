@@ -9,6 +9,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Context Memory (`backend/app/services/context_memory_service.py`,
+  `backend/app/repositories/context_memory_repository.py`,
+  `033_Context_Memory`) — durable, cross-session storage for user
+  preferences learned over time and recurring patterns, retrievable by
+  the intent router and other features needing personalization via a new
+  REST API (`GET`/`PUT`/`DELETE /api/v1/context[/{key}]`,
+  `DELETE /api/v1/context` to forget everything). `ContextMemoryService`
+  exposes a small verb-based API — `remember`/`recall`/`recall_all`/
+  `forget`/`forget_all`.
+- **The second real database table** (`context_facts`, migration
+  `0002_create_context_facts_table.py`, on top of `008_Settings`'
+  `0001_create_settings_table`) — and, correcting an earlier roadmap
+  assumption, it landed in Phase 3, not Phase 4. Durable "preferences
+  learned over time" is, by definition, data that must survive a restart
+  — unlike `016_Session_Memory`'s deliberately in-memory store. Flagged
+  and decided explicitly (see `033`'s own "Precondition check" section),
+  mirroring `008_Settings`' original ahead-of-schedule call for the first
+  table.
+- Applies the data-minimization guidance in
+  `docs/architecture/06_SECURITY.md`: `value`/`source` are bounded
+  (≤1000/≤64 chars), there is no automatic bulk-copying from `016`'s
+  conversation history into durable facts, and `GET /api/v1/context`
+  (list everything stored) plus the two `DELETE` endpoints mean nothing
+  is retained that can't be inspected or erased through the same API that
+  wrote it.
+- No `main.py`/`app.state` changes — `ContextMemoryService` is constructed
+  fresh per request via a new `get_context_memory_service` FastAPI
+  dependency, the same shape as `get_settings_service`; unlike
+  `016_Session_Memory`, there's no in-process singleton to wire into the
+  app's lifecycle.
+- Backend tests: `test_context_memory_repository.py`,
+  `test_context_memory_service.py` (unit — 100% coverage on every new
+  module), two new `test_migrations.py` cases (the `0002` revision
+  upgrades/downgrades independently of `0001`), and
+  `test_context_api.py` (integration — full REST surface, validation,
+  OpenAPI coverage, and a test-only intent handler proving retrievability
+  by the router without shipping a new built-in intent).
 - Session Memory (`backend/app/services/session_memory_service.py`,
   `backend/app/domain/session_memory.py`, `016_Session_Memory`) — gives
   `015_Intent_Router`'s router short-term conversational context: recent

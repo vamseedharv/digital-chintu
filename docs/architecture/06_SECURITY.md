@@ -32,6 +32,22 @@ feature exists yet (nothing today requires a user account or API key).
   device (Raspberry Pi). Memory limits confirmed enforced via `docker inspect`;
   CPU limits are valid config but weren't enforced on the Docker Engine
   version tested (see [BACKLOG.md](../../BACKLOG.md)).
+- **Context Memory (`033_Context_Memory`) applies data minimization to the
+  first feature that durably persists learned information about the
+  household.** Stored values are bounded (`value` ≤1000 chars, `source`
+  ≤64 chars) — this store is for small, explicit, named facts a caller
+  deliberately decides are worth keeping long-term, never a bulk copy of
+  `016_Session_Memory`'s raw conversation turns; nothing gets persisted
+  just because it was said, only what a feature explicitly `remember()`s.
+  `GET /api/v1/context` (list everything stored) and
+  `DELETE /api/v1/context`/`DELETE /api/v1/context/{key}` (forget
+  everything / forget one fact) exist specifically so nothing is retained
+  that can't be inspected or erased through the same API that wrote it.
+  This does **not** add authentication or per-user scoping — same
+  household-wide, no-per-user-scoping limitation already accepted for
+  Settings (see "Not implemented yet" below) — so anyone with API access
+  can currently read or erase it, an accepted limitation until real auth/
+  `037_User_Profiles` exists, not one this feature could fix on its own.
 
 ## Not implemented yet
 

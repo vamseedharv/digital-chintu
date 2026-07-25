@@ -113,9 +113,24 @@ without every caller re-establishing it. Explicitly **in-memory,
 per-process, TTL-evicted** — not the second real DB model/migration;
 `016`'s own "Persistence decision" section reasons through why durable,
 cross-session memory is a genuinely different feature — `033_Context_Memory`,
-still not started, the correct future home for that — not a reason to
-pull Phase 4's first-new-model-on-top-of-Alembic milestone forward.
-`034_Search` also hasn't started.
+the correct future home for that.
+
+`033_Context_Memory` is ✅ Done (see
+[docs/features/033_Context_Memory.md](docs/features/033_Context_Memory.md)) —
+the durable counterpart `016` deferred: a `context_facts` table
+(`ContextMemoryRepository`/`ContextMemoryService`) storing user
+preferences learned over time and recurring patterns, retrievable by the
+intent router and other features needing personalization via a REST API
+(`GET`/`PUT`/`DELETE /api/v1/context[/{key}]`). **This is the second real
+DB model/migration, and it landed here, in Phase 3 — not in Phase 4**,
+correcting that phase's own entry below (see `033`'s own "Precondition
+check" section and [BACKLOG.md](BACKLOG.md)'s "Resolved ahead of
+schedule" for the full reasoning, mirroring `008_Settings`' original
+ahead-of-schedule call). Applies the data-minimization guidance in
+[docs/architecture/06_SECURITY.md](docs/architecture/06_SECURITY.md):
+bounded value sizes, no automatic bulk-copying from `016`'s conversation
+history, and a "forget everything" capability. `034_Search` hasn't
+started — the only open item left in Phase 3.
 
 ## Phase 4 — Productivity
 
@@ -123,9 +138,11 @@ pull Phase 4's first-new-model-on-top-of-Alembic milestone forward.
 `022_Google_Calendar`. **Reminders/Alarms are the first features that need
 the scheduler** (`backend/app/core/scheduler.py`, wired but idle). Database
 models and Alembic already exist (`008_Settings` introduced them ahead of
-schedule — see [BACKLOG.md](BACKLOG.md)'s "Resolved ahead of schedule");
-this phase adds the first *new* models on top of that same setup, not a
-fresh introduction of migration tooling.
+schedule, and `033_Context_Memory` — Phase 3 — added the second table,
+also ahead of this phase; see [BACKLOG.md](BACKLOG.md)'s "Resolved ahead
+of schedule"); this phase adds its own new models on top of that same
+setup, not a fresh introduction of migration tooling, and not the first
+new table either — that milestone is already behind it.
 
 ## Phase 5 — Media & Info
 

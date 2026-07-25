@@ -25,6 +25,18 @@ section; not dated commitments.
   one; see `docs/features/008_Settings.md` and
   `docs/architecture/03_DATABASE_DESIGN.md` for the full reasoning. Phase 4
   now reuses this same Alembic setup rather than introducing it fresh.
+- [x] ~~The second new model lands in Phase 4, on top of `008`'s Alembic
+  setup~~. **Superseded again, same direction**: `033_Context_Memory`
+  (Phase 3) needed the second real table (`context_facts`) — durable,
+  cross-session "user preferences learned over time and recurring
+  patterns" is, by definition, data that must survive a restart, unlike
+  `016_Session_Memory`'s deliberately in-memory short-term store (see
+  `016`'s own "Persistence decision"). Flagged and decided explicitly in
+  `docs/features/033_Context_Memory.md`'s "Precondition check", not
+  assumed; see `docs/architecture/03_DATABASE_DESIGN.md` for the schema.
+  Phase 4 (`017_Reminders` etc.) now reuses both the Alembic setup *and*
+  the "second table" pattern already proven out, rather than either being
+  novel when that phase starts.
 
 ## Before Phase 4 (Productivity) starts
 

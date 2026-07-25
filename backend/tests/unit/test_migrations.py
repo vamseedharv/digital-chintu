@@ -62,3 +62,31 @@ def test_alembic_upgrade_is_idempotent(tmp_path: Path) -> None:
     inspector = inspect(engine)
     assert "settings" in inspector.get_table_names()
     engine.dispose()
+
+
+def test_alembic_upgrade_creates_the_context_facts_table(tmp_path: Path) -> None:
+    database_url = f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
+
+    _run_alembic(["upgrade", "head"], database_url)
+
+    engine = create_engine(database_url)
+    inspector = inspect(engine)
+    assert "context_facts" in inspector.get_table_names()
+    columns = {col["name"] for col in inspector.get_columns("context_facts")}
+    assert columns == {"key", "value", "source", "created_at", "updated_at"}
+    engine.dispose()
+
+
+def test_alembic_downgrade_from_head_removes_only_the_context_facts_table(
+    tmp_path: Path,
+) -> None:
+    database_url = f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
+
+    _run_alembic(["upgrade", "head"], database_url)
+    _run_alembic(["downgrade", "0001"], database_url)
+
+    engine = create_engine(database_url)
+    inspector = inspect(engine)
+    assert "context_facts" not in inspector.get_table_names()
+    assert "settings" in inspector.get_table_names()
+    engine.dispose()

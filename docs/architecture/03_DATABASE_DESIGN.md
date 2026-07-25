@@ -3,7 +3,8 @@
 Status: **Implemented** — SQLite via SQLAlchemy, migrated with Alembic. The
 `settings` table (`008_Settings`) is the first real schema; see
 [docs/features/008_Settings.md](../features/008_Settings.md) for the
-feature this backs.
+feature this backs. `context_facts` (`033_Context_Memory`) is the second —
+see [docs/features/033_Context_Memory.md](../features/033_Context_Memory.md).
 
 ## Why the first model is `settings`, not a Phase 4 feature
 
@@ -22,6 +23,22 @@ This was flagged and decided explicitly, not assumed: Settings became the
 first real DB model and introduced Alembic ahead of Phase 4. Phase 4 now
 reuses this same Alembic setup rather than introducing it fresh — see
 [BACKLOG.md](../../BACKLOG.md)'s "Resolved ahead of schedule".
+
+## Why the second table is `context_facts`, also not a Phase 4 feature
+
+The same reasoning repeated once more, in the same direction: Phase 4 was
+also expected to add "the first *new* model on top of that same Alembic
+setup" (see [ROADMAP.md](../../ROADMAP.md)'s Phase 4 entry, as it read
+before `033_Context_Memory`). `033_Context_Memory` (Phase 3) needed that
+second table instead — durable, cross-session "user preferences learned
+over time and recurring patterns" is, by definition, data that must
+survive a restart, unlike `016_Session_Memory`'s deliberately in-memory
+short-term store (see that feature's own "Persistence decision"). This was
+flagged and decided explicitly in
+[033_Context_Memory.md](../features/033_Context_Memory.md)'s own
+"Precondition check" section, and [BACKLOG.md](../../BACKLOG.md)'s
+"Resolved ahead of schedule" gained a second entry for it, mirroring
+`008`'s own precedent.
 
 ## Engine and connection
 
@@ -58,6 +75,25 @@ No indexes beyond the primary key — the table is small (one row per
 managed setting) and every read is either a point lookup by `key` or a
 full scan (`get_all()`), both fine unindexed at this scale.
 
+### `context_facts`
+
+Also a generic key/value table (`033_Context_Memory`) — but unlike
+`settings`, `key` is an arbitrary, caller-chosen string, not a fixed enum
+(`SettingKey`). Any feature can record a new *kind* of fact under a new
+key without a code change here, only a new key it decides to use:
+
+| Column | Type | Notes |
+|---|---|---|
+| `key` | `VARCHAR(128)`, primary key | Arbitrary, caller-chosen — e.g. `favorite_team`, `preferred_wake_time`. Not validated against any fixed set. |
+| `value` | `TEXT`, not null | Plain text, bounded to 1000 characters by `app/services/context_memory_service.py` — a data-minimization bound, not a schema constraint (see [06_SECURITY.md](06_SECURITY.md)). |
+| `source` | `VARCHAR(64)`, nullable | Optional free-text provenance tag (e.g. `"intent:favorite_team"`) — which subsystem recorded this fact, for auditing; never interpreted by the app itself. |
+| `created_at` | `DATETIME`, not null | Set on insert; preserved across later updates to the same key. |
+| `updated_at` | `DATETIME`, not null | Set on insert and on every update. |
+
+No foreign key to `settings` — the two tables are unrelated; nothing has
+needed to join them. No indexes beyond the primary key, same reasoning as
+`settings` — small table, point lookups or a full scan.
+
 ## Migrations
 
 [Alembic](https://alembic.sqlalchemy.org/), `backend/alembic/` +
@@ -78,11 +114,15 @@ Running `alembic upgrade head` as its own step sidesteps that entirely:
 tests never invoke Alembic at all (see "Testing" below), and production
 startup order is simple and explicit.
 
-`0001_create_settings_table.py` is the only revision today. Both directions
-are tested (`backend/tests/unit/test_migrations.py`, via the real `alembic`
-CLI against a throwaway SQLite file) — `upgrade head` creates the table
-with the expected columns, `downgrade base` removes it, and `upgrade head`
-twice in a row is a safe no-op.
+`0001_create_settings_table.py` and `0002_create_context_facts_table.py`
+are the two revisions today, a straight-line chain (`0002` revises `0001`).
+Both directions are tested (`backend/tests/unit/test_migrations.py`, via
+the real `alembic` CLI against a throwaway SQLite file) — `upgrade head`
+creates both tables with the expected columns, `downgrade base` removes
+them, `downgrade 0001` removes only `context_facts` while leaving
+`settings` intact (proving the two migrations are independently
+reversible, not just collectively), and `upgrade head` twice in a row is a
+safe no-op.
 
 ## Testing
 
@@ -101,10 +141,14 @@ convention today (see the comment on `make_test_client`), not tooling.
 
 - No per-user rows or any notion of "user" — see
   [docs/features/008_Settings.md](../features/008_Settings.md)'s
-  "Deliberately out of scope".
+  "Deliberately out of scope". `context_facts` (`033_Context_Memory`)
+  keeps the same limitation: one household-wide fact store, not
+  per-user (`037_User_Profiles` is unstarted).
 - No secrets/encrypted columns — see
   [06_SECURITY.md](06_SECURITY.md) and [BACKLOG.md](../../BACKLOG.md)'s
   Phase 5 secrets-management item.
-- No composite indexes or foreign keys yet — nothing to relate the
-  `settings` table to until a second real table exists (Phase 4's
-  Reminders/Alarms).
+- No composite indexes or foreign keys — `settings` and `context_facts`
+  remain two independent tables; nothing has needed to relate them to
+  each other, and Phase 4's own new models (Reminders/Alarms) are
+  expected to be independent of both too, not FK-linked, until an actual
+  need for a join arises.
