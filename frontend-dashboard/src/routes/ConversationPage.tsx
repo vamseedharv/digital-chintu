@@ -27,7 +27,7 @@ export function ConversationPage() {
       <Heading level={1}>{t('conversation.title')}</Heading>
 
       <Card className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col items-center gap-4 py-2">
           <VoiceStateIndicator
             voiceState={voiceState}
             connectionState={connectionState}

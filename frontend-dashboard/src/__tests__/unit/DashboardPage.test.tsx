@@ -4,6 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardPage } from '../../routes/DashboardPage'
 import type { AppShellContext } from '../../app/AppShell'
 
+// AssistantStatusPill (ui/redo) mounts useConversation(), which opens a
+// real WebSocket — stub it so this suite never attempts an actual network
+// connection, same reasoning App.test.tsx's own FakeWebSocket documents.
+class FakeWebSocket {
+  onopen: (() => void) | null = null
+  onclose: (() => void) | null = null
+  onerror: (() => void) | null = null
+  onmessage: ((event: { data: string }) => void) | null = null
+  send(): void {}
+  close(): void {
+    this.onclose?.()
+  }
+}
+
 function ParentWithContext({ appName = 'Chintu' }: { appName?: string }) {
   const health: AppShellContext['health'] = {
     kind: 'success',
@@ -28,9 +42,11 @@ describe('DashboardPage', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2024, 0, 1, 9, 0, 0))
-    // SearchWidget (034_Search), RemindersWidget (017_Reminders), and
-    // AlarmsWidget (018_Alarms) each fetch on mount — stubbed, URL-aware,
-    // so this suite never makes a real network call.
+    vi.stubGlobal('WebSocket', FakeWebSocket)
+    // SearchWidget (034_Search), RemindersWidget (017_Reminders),
+    // AlarmsWidget (018_Alarms), and AssistantStatusPill (ui/redo, via
+    // useSettings) each fetch on mount — stubbed, URL-aware, so this suite
+    // never makes a real network call.
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation((url: string) => {
@@ -39,6 +55,25 @@ describe('DashboardPage', () => {
         }
         if (url.includes('/api/v1/alarms')) {
           return Promise.resolve({ ok: true, json: async () => ({ alarms: [] }) })
+        }
+        if (url.includes('/api/v1/settings')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              app_name: 'Chintu',
+              default_theme: 'system',
+              onboarding_complete: true,
+              wake_word: 'Hey Chintu',
+              wake_word_enabled: true,
+              stt_enabled: true,
+              tts_enabled: true,
+              tts_voice: 'en_US-lessac-low',
+              wake_word_model: 'hey_jarvis',
+              wake_word_sensitivity: 0.5,
+              stt_model: 'tiny.en',
+              default_language: 'en-US',
+            }),
+          })
         }
         return Promise.resolve({ ok: true, json: async () => ({ available: false }) })
       }),

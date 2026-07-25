@@ -19,11 +19,19 @@
 
 /* Glassmorphism surface, shared by Card and anything else that needs the
    same translucent/blurred panel look — formalizes what HealthStatus used
-   to hand-type inline. */
+   to hand-type inline. Dark mode leans on a brand-tinted border (rather
+   than plain slate) for a subtle glow, matching this app's "ui/redo"
+   visual pass (see docs/architecture/09_UI_DESIGN_SYSTEM.md) — light mode
+   is untouched. */
 @utility glass {
-  @apply border border-slate-200 bg-white/70 backdrop-blur-md dark:border-slate-700 dark:bg-slate-800/50;
+  @apply border border-slate-200 bg-white/70 backdrop-blur-md dark:border-brand-400/20 dark:bg-slate-900/60;
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100;
+  @apply bg-slate-50 text-slate-900 dark:text-slate-100;
+  /* A subtle top-down glow in dark mode only, using Tailwind's built-in
+     indigo/slate scales (no new color tokens needed) — evokes the
+     reference design's deep indigo backdrop without a heavy full-bleed
+     gradient or any new dependency. */
+  @apply dark:bg-[radial-gradient(ellipse_120%_60%_at_50%_-10%,var(--color-indigo-950),var(--color-slate-950)_70%)];
 }

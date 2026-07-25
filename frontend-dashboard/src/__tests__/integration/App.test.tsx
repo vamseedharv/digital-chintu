@@ -81,7 +81,13 @@ describe('App', () => {
   it('shows the backend health status once loaded', async () => {
     renderApp()
 
-    expect(screen.getByRole('status')).toHaveTextContent(/checking backend health/i)
+    // Two role="status" regions coexist on the Dashboard now (HealthStatus's
+    // own loading indicator, and the header's AssistantStatusPill, ui/redo)
+    // — assert on the specific one rather than assuming there's only one.
+    const statusRegions = screen.getAllByRole('status')
+    expect(statusRegions.some((el) => /checking backend health/i.test(el.textContent ?? ''))).toBe(
+      true,
+    )
 
     await waitFor(() => {
       expect(screen.getByText(/Chintu backend is ok/)).toBeInTheDocument()

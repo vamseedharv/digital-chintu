@@ -2,6 +2,7 @@ import { useOutletContext } from 'react-router'
 import { CheckSquare, CloudSun, ShoppingCart } from 'lucide-react'
 import type { AppShellContext } from '../app/AppShell'
 import { AlarmsWidget } from '../components/dashboard/AlarmsWidget'
+import { AssistantStatusPill } from '../components/dashboard/AssistantStatusPill'
 import { ClockWidget } from '../components/dashboard/ClockWidget'
 import { GreetingWidget } from '../components/dashboard/GreetingWidget'
 import { PlaceholderWidget } from '../components/dashboard/PlaceholderWidget'
@@ -16,7 +17,10 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <GreetingWidget appName={appName} />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <GreetingWidget appName={appName} />
+        <AssistantStatusPill />
+      </div>
 
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         <ClockWidget />

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Mic } from 'lucide-react'
 import { useSettings } from '../api/useSettings'
 import type { SttModel, ThemePreference, WakeWordModel } from '../api/settings'
 import { Button } from '../components/ui/Button'
@@ -149,7 +150,12 @@ export function SettingsPage() {
           </Card>
 
           <Card className="space-y-4">
-            <Heading level={2}>{t('settings.voiceHeading')}</Heading>
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/10 dark:border-brand-400/40 dark:bg-brand-400/15">
+                <Mic aria-hidden="true" className="h-4 w-4 text-brand-600 dark:text-brand-300" />
+              </span>
+              <Heading level={2}>{t('settings.voiceHeading')}</Heading>
+            </div>
 
             <SelectField
               label={t('settings.wakeWord.label')}
