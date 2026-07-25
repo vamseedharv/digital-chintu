@@ -9,6 +9,7 @@ from app.api.v1.endpoints import (
     health,
     intent,
     plugins,
+    reminders,
     search,
     settings,
     stt,
@@ -28,3 +29,4 @@ api_router.include_router(conversation.router, tags=["conversation"])
 api_router.include_router(intent.router, tags=["intent"])
 api_router.include_router(context.router, tags=["context"])
 api_router.include_router(search.router, tags=["search"])
+api_router.include_router(reminders.router, tags=["reminders"])

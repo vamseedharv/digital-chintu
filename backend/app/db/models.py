@@ -4,7 +4,7 @@ concepts live in app/domain instead (see docs/architecture/03_DATABASE_DESIGN.md
 
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, String, Text
+from sqlalchemy import Boolean, DateTime, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -21,6 +21,41 @@ class SettingModel(Base):
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+
+class ReminderModel(Base):
+    """A single reminder (017_Reminders) — the third real table, and the
+    first with a surrogate integer primary key rather than a natural
+    string one (`settings`/`context_facts` are both keyed by an arbitrary
+    caller-chosen string; a reminder has no natural unique key of its
+    own). `completed` (user marked done) and `fired_at` (system already
+    notified) are independent — see app/domain/reminders.py's own
+    docstring. No index beyond the primary key, same "small table, a
+    full scan is fine at this scale" reasoning `settings`/`context_facts`
+    already established (see docs/architecture/03_DATABASE_DESIGN.md) —
+    a household's reminder count is expected to stay small.
+    """
+
+    __tablename__ = "reminders"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    remind_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Set by the scheduler's due-check sweep once a notification has been
+    # sent for this reminder — None means "not fired yet". Independent of
+    # `completed` (see class docstring).
+    fired_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=lambda: datetime.now(UTC)
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime,
         nullable=False,

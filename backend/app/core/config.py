@@ -171,6 +171,16 @@ class Settings(BaseSettings):
     search_max_results: int = Field(default=5, ge=1, le=20)
     search_timeout_seconds: float = Field(default=5.0, ge=1.0, le=30.0)
 
+    # Reminders (docs/features/017_Reminders.md). How often the scheduler
+    # sweeps for due reminders — a poll interval, not per-reminder
+    # precision (see app/core/reminders/runtime.py's own docstring for why
+    # polling beats one APScheduler job per reminder). Env-only deployment
+    # knob, same tier as the voice pipeline's audio-buffer settings — not
+    # a per-user preference. Kept low enough (30s default) that a
+    # reminder is never late by more than that, without polling so often
+    # it matters for a household-scale reminder count.
+    reminder_check_interval_seconds: float = Field(default=30.0, ge=1.0, le=3600.0)
+
     # Plugin extension point (docs/architecture/05_PLUGIN_SDK.md). Relative
     # paths resolve against the process's working directory, same as log_dir
     # — the default matches running `uvicorn` from `backend/` (native dev),

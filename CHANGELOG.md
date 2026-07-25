@@ -9,6 +9,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Reminders (`backend/app/services/reminder_service.py`,
+  `backend/app/core/reminders/runtime.py`, `017_Reminders`) — create/
+  list/update/delete/complete reminders, each firing at a scheduled time
+  via the scheduler's **first real job**. Starts Phase 4 (Productivity).
+- `backend/app/core/scheduler.py` (wired since `001_Project_Setup`, idle
+  ever since) now runs `ReminderRuntime`'s recurring due-check sweep
+  (`REMINDER_CHECK_INTERVAL_SECONDS`, default 30s) — a poll-based sweep
+  against the durable `reminders` table, not one APScheduler job per
+  reminder, so restart-survival comes from the table itself rather than
+  needing APScheduler's own persistent jobstore. Closes
+  `BACKLOG.md`'s "Before Phase 4" tracked item.
+- `reminders` is the **third** real database table (migration
+  `0003_create_reminders_table.py`, on top of `033_Context_Memory`'s
+  `0002`) — `008_Settings` and `033_Context_Memory` already claimed
+  first/second ahead of schedule, so this genuinely is Phase 4's own
+  first new table, and the first with a surrogate integer primary key
+  (a reminder has no natural unique key of its own).
+- Each due reminder is delivered via a new `NotificationSink` interface
+  (`backend/app/domain/notifications.py`) that `029_Notifications`
+  (unstarted) will later implement for real — `017` ships
+  `LoggingNotificationSink` (`backend/app/core/notifications/logging_sink.py`,
+  logs at INFO level) as an honest stand-in, not a finished feature.
+- `GET`/`POST`/`PATCH`/`DELETE /api/v1/reminders[/{id}]` — "complete" is
+  `PATCH {"completed": true}`, the same partial-update shape
+  `008`/`033` already established, not a separate endpoint.
+- A real Dashboard `RemindersWidget` (list, create, inline edit,
+  complete, delete, a "Notified" badge once a reminder's `fired_at` is
+  set) replaces that widget's placeholder — polls every 5s so a fired
+  reminder shows up without a manual reload.
+- `remind_at` must be timezone-aware (rejected with `422` otherwise,
+  normalized to UTC on acceptance) — the Dashboard's
+  `<input type="datetime-local">` is converted to a real UTC ISO string
+  client-side via the browser's own local-timezone knowledge, so the
+  backend never has to guess or maintain a per-user timezone setting.
+- Backend tests: `test_reminder_repository.py`, `test_reminder_service.py`,
+  `test_reminder_runtime.py` (including a real-scheduler-tick test, not
+  just the sweep function called directly), `test_logging_notification_sink.py`
+  (unit — 100% coverage on every new module), extended `test_migrations.py`,
+  new `test_reminders_api.py` (integration, including a real-app
+  due-check-sweep proof). Frontend: `RemindersWidget.test.tsx`, extended
+  `DashboardPage.test.tsx`/`App.test.tsx`. E2E:
+  `tests/e2e/reminders.spec.ts` — the create-and-fire happy path against
+  a real (sped-up for this test run only) scheduler.
+- Verified against a real backend process restart — not just a test —
+  that a fired reminder's state and the scheduler's re-registered job
+  both survive.
 - Search (`backend/app/services/search_service.py`,
   `backend/app/core/search/searxng_provider.py`, `034_Search`) — a web
   search capability wired into `015_Intent_Router` (a new `search`

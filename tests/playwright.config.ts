@@ -63,6 +63,12 @@ export default defineConfig({
       url: `${BACKEND_URL}/api/v1/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 30_000,
+      // 017_Reminders' e2e spec needs the scheduler's due-check sweep to
+      // run within the test's own timeout — the production default
+      // (30s) would make that test needlessly slow. Only affects this
+      // e2e-only backend process, not `make backend-dev`/Docker's own
+      // (unset, production-default) value.
+      env: { REMINDER_CHECK_INTERVAL_SECONDS: '2' },
     },
     {
       command: 'npm run dev',

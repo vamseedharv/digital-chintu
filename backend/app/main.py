@@ -2,17 +2,20 @@
 
 import logging
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import AbstractContextManager, asynccontextmanager, contextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.intent.runtime import IntentRouterRuntime
 from app.core.logging import configure_logging
+from app.core.notifications.logging_sink import LoggingNotificationSink
 from app.core.plugins import DiscoveredPlugin, discover_plugins, register_plugins
+from app.core.reminders.runtime import ReminderRuntime
 from app.core.scheduler import scheduler
 from app.core.search.searxng_provider import SearxngSearchProvider
 from app.core.voice.conversation import ConversationRuntime
@@ -67,6 +70,22 @@ def _make_search_service_resolver(app: FastAPI) -> Callable[[], SearchService]:
     return resolve
 
 
+def _make_db_session_factory(app: FastAPI) -> Callable[[], AbstractContextManager[Session]]:
+    """Builds the callable `ReminderRuntime` uses to get a DB session for
+    each scheduled sweep. Resolves the *currently installed* `get_db`
+    dependency fresh on every call (not once at construction) — same
+    reasoning as `_make_app_name_resolver` above: respects test overrides
+    installed after `create_app()` returns, so a test can swap in an
+    isolated in-memory database and have the reminders scheduler job use
+    it too, not just HTTP requests."""
+
+    def factory() -> AbstractContextManager[Session]:
+        db_dependency = app.dependency_overrides.get(get_db, get_db)
+        return contextmanager(db_dependency)()
+
+    return factory
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     scheduler.start()
@@ -84,6 +103,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     tts_runtime: TtsRuntime = app.state.tts_runtime
     conversation_runtime: ConversationRuntime = app.state.conversation_runtime
     intent_router_runtime: IntentRouterRuntime = app.state.intent_router_runtime
+    reminder_runtime: ReminderRuntime = app.state.reminder_runtime
     try:
         # Resolve via whatever get_db dependency is currently installed
         # (respects test overrides — see tests/conftest.py's make_test_client
@@ -143,6 +163,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.exception("Intent router runtime failed to start")
 
     try:
+        # The scheduler's first real job (017_Reminders) — registered
+        # last, after everything else has had a chance to start, since it
+        # depends only on the scheduler (started at the very top of this
+        # function) and the DB, not on any of the voice/intent runtimes.
+        await reminder_runtime.start()
+    except Exception:
+        logger.exception("Reminder runtime failed to start")
+
+    try:
         yield
     finally:
         for item in plugins:
@@ -152,6 +181,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 await item.plugin.on_shutdown()
             except Exception:
                 logger.exception("Plugin '%s' failed to shut down", item.plugin.metadata.slug)
+        try:
+            # Stopped before the scheduler itself shuts down (see below),
+            # same "nothing depends on this, stop it first" reasoning as
+            # intent_router_runtime's own comment just below.
+            await reminder_runtime.stop()
+        except Exception:
+            logger.exception("Reminder runtime failed to stop")
         try:
             # Stopped first, alongside conversation_runtime: both are pure
             # consumers of the wake-word/STT event buses (same reasoning
@@ -256,6 +292,17 @@ def create_app() -> FastAPI:
     )
     app.state.intent_router_service = intent_router_service
     app.state.intent_router_runtime = IntentRouterRuntime(service=intent_router_service)
+
+    # Reminders (017_Reminders) — the scheduler's first real job. No DB
+    # access here, same as every other runtime above; the due-check sweep
+    # resolves a fresh session per tick via _make_db_session_factory, not
+    # at construction time.
+    app.state.reminder_runtime = ReminderRuntime(
+        scheduler=scheduler,
+        get_db_session=_make_db_session_factory(app),
+        notification_sink=LoggingNotificationSink(),
+        check_interval_seconds=settings.reminder_check_interval_seconds,
+    )
 
     return app
 

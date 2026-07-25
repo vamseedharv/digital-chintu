@@ -19,6 +19,27 @@ class FakeWebSocket {
   }
 }
 
+// Shared URL-aware fetch mock: /settings gets the caller's settingsBody,
+// /reminders gets an empty list (RemindersWidget, 017_Reminders, fetches
+// on mount — a malformed body would crash its render, not just show
+// stale data, since it reads `.reminders` off whatever comes back),
+// everything else (health, search status) falls back to a health-shaped
+// body, same as before this feature existed.
+function mockBackendFetch(settingsBody: Record<string, unknown>) {
+  return vi.fn().mockImplementation((url: string) => {
+    if (url.includes('/api/v1/settings')) {
+      return Promise.resolve({ ok: true, json: async () => settingsBody })
+    }
+    if (url.includes('/api/v1/reminders')) {
+      return Promise.resolve({ ok: true, json: async () => ({ reminders: [] }) })
+    }
+    return Promise.resolve({
+      ok: true,
+      json: async () => ({ status: 'ok', app_name: 'Chintu', environment: 'test' }),
+    })
+  })
+}
+
 function renderApp(initialEntries: string[] = ['/']) {
   const router = createMemoryRouter(routes, { initialEntries })
   return render(
@@ -40,22 +61,7 @@ describe('App', () => {
     // redirect to /onboarding — a dedicated test below covers that gate.
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockImplementation((url: string) => {
-        if (url.includes('/api/v1/settings')) {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({
-              app_name: 'Chintu',
-              default_theme: 'system',
-              onboarding_complete: true,
-            }),
-          })
-        }
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({ status: 'ok', app_name: 'Chintu', environment: 'test' }),
-        })
-      }),
+      mockBackendFetch({ app_name: 'Chintu', default_theme: 'system', onboarding_complete: true }),
     )
   })
 
@@ -116,22 +122,7 @@ describe('App', () => {
   it('redirects to onboarding when it has not been completed yet', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockImplementation((url: string) => {
-        if (url.includes('/api/v1/settings')) {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({
-              app_name: 'Chintu',
-              default_theme: 'system',
-              onboarding_complete: false,
-            }),
-          })
-        }
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({ status: 'ok', app_name: 'Chintu', environment: 'test' }),
-        })
-      }),
+      mockBackendFetch({ app_name: 'Chintu', default_theme: 'system', onboarding_complete: false }),
     )
 
     renderApp()
@@ -212,30 +203,19 @@ describe('App', () => {
   it('renders the whole app in Spanish when default_language is es-ES', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockImplementation((url: string) => {
-        if (url.includes('/api/v1/settings')) {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({
-              app_name: 'Chintu',
-              default_theme: 'system',
-              onboarding_complete: true,
-              wake_word: 'Hey Chintu',
-              wake_word_enabled: true,
-              stt_enabled: true,
-              tts_enabled: true,
-              tts_voice: 'es_ES-davefx-medium',
-              wake_word_model: 'hey_jarvis',
-              wake_word_sensitivity: 0.5,
-              stt_model: 'small',
-              default_language: 'es-ES',
-            }),
-          })
-        }
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({ status: 'ok', app_name: 'Chintu', environment: 'test' }),
-        })
+      mockBackendFetch({
+        app_name: 'Chintu',
+        default_theme: 'system',
+        onboarding_complete: true,
+        wake_word: 'Hey Chintu',
+        wake_word_enabled: true,
+        stt_enabled: true,
+        tts_enabled: true,
+        tts_voice: 'es_ES-davefx-medium',
+        wake_word_model: 'hey_jarvis',
+        wake_word_sensitivity: 0.5,
+        stt_model: 'small',
+        default_language: 'es-ES',
       }),
     )
 

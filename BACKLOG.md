@@ -40,15 +40,18 @@ section; not dated commitments.
 
 ## Before Phase 4 (Productivity) starts
 
-- [ ] Register the first APScheduler job and confirm the scheduler survives
-  process restarts / app reloads as expected (`backend/app/core/scheduler.py`
-  is wired but has never run a real job). Note: `016_Session_Memory`'s
-  `SessionMemoryService` deliberately does *not* use the scheduler for
-  eviction (expired sessions are purged lazily, on next access) — see that
-  feature's doc. If abandoned-session churn ever grows large enough
-  between calls to matter, a scheduled sweep is the obvious candidate for
-  the scheduler's first real job, but that's a separate decision, not one
-  this backlog item should force prematurely.
+- [x] ~~Register the first APScheduler job and confirm the scheduler
+  survives process restarts / app reloads as expected~~. **Done**:
+  `017_Reminders` (Phase 4's own first feature) registers
+  `ReminderRuntime`'s recurring due-check sweep as the scheduler's first
+  real job, and verifies against a real process restart — not just a
+  test — that both the re-registered job and each reminder's fired/unfired
+  state survive; see `docs/features/017_Reminders.md`'s own Manual QA and
+  "Why a recurring sweep, not per-reminder jobs" sections. Note:
+  `016_Session_Memory`'s `SessionMemoryService` deliberately does *not*
+  use the scheduler for its own eviction (expired sessions are purged
+  lazily, on next access) — that remains a separate, still-open
+  possibility for a future scheduler job, not something this item forced.
 
 ## Optional follow-up to 034 (Search)
 

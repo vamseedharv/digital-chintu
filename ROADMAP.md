@@ -149,17 +149,35 @@ runtime dependency (no native library, no GPL/CC-NC licensing concern),
 so there's no `pip install '.[voice]'`-style package opt-in, only a
 configuration one.
 
-## Phase 4 — Productivity
+## Phase 4 — Productivity — 🔄 In progress
 
-`017_Reminders`, `018_Alarms`, `019_Todo`, `020_Shopping_List`, `021_Notes`,
-`022_Google_Calendar`. **Reminders/Alarms are the first features that need
-the scheduler** (`backend/app/core/scheduler.py`, wired but idle). Database
-models and Alembic already exist (`008_Settings` introduced them ahead of
-schedule, and `033_Context_Memory` — Phase 3 — added the second table,
-also ahead of this phase; see [BACKLOG.md](BACKLOG.md)'s "Resolved ahead
-of schedule"); this phase adds its own new models on top of that same
-setup, not a fresh introduction of migration tooling, and not the first
-new table either — that milestone is already behind it.
+`017_Reminders` is ✅ Done (see
+[docs/features/017_Reminders.md](docs/features/017_Reminders.md)) — the
+first Phase 4 feature, and confirmed the genuine "first" on two counts
+this phase was always expected to claim (see `017`'s own "Precondition
+check"): **the scheduler's first real job** (`backend/app/core/scheduler.py`,
+wired since `001_Project_Setup`, idle until now — closing
+[BACKLOG.md](BACKLOG.md)'s "Before Phase 4" tracked item) and the third
+real database table, `reminders` (not the first — `008_Settings` and
+`033_Context_Memory` already claimed that ahead of schedule, in Phase 0
+and Phase 3 respectively; `017` reuses the same Alembic setup rather than
+introducing anything new there). `reminders` is also this app's first
+table with a surrogate integer primary key, since a reminder has no
+natural unique key of its own.
+
+A due-check sweep (not one APScheduler job per reminder) fires each due
+reminder via a `NotificationSink` interface `029_Notifications`
+(unstarted) will later implement for real — `017` ships a logging
+stand-in in the meantime, the same "define the interface a later feature
+implements, ship an honest stub now" discipline `034_Search` used for its
+own provider abstraction. A real Dashboard `RemindersWidget` (list,
+create, inline edit, complete, delete) replaces that widget's
+placeholder. Verified against a real process restart that a scheduled
+job and its due state both survive, not just against a test — see `017`'s
+own Manual QA.
+
+`018_Alarms`, `019_Todo`, `020_Shopping_List`, `021_Notes`,
+`022_Google_Calendar` haven't started.
 
 ## Phase 5 — Media & Info
 

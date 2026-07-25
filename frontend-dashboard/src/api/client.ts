@@ -52,6 +52,16 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   return (await response.json()) as T
 }
 
+// For endpoints that return 204 No Content (e.g. a hard delete) — no
+// body to parse.
+export async function apiDelete(path: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}${path}`, { method: 'DELETE' })
+
+  if (!response.ok) {
+    throw new ApiError(`Request to ${path} failed`, response.status)
+  }
+}
+
 // For endpoints that return raw bytes (e.g. audio/wav) instead of JSON.
 export async function apiPostForBlob(path: string, body: unknown): Promise<Blob> {
   const response = await fetch(`${API_BASE_URL}${path}`, {

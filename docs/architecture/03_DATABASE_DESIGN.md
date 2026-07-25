@@ -5,6 +5,8 @@ Status: **Implemented** — SQLite via SQLAlchemy, migrated with Alembic. The
 [docs/features/008_Settings.md](../features/008_Settings.md) for the
 feature this backs. `context_facts` (`033_Context_Memory`) is the second —
 see [docs/features/033_Context_Memory.md](../features/033_Context_Memory.md).
+`reminders` (`017_Reminders`) is the third — see
+[docs/features/017_Reminders.md](../features/017_Reminders.md).
 
 ## Why the first model is `settings`, not a Phase 4 feature
 
@@ -39,6 +41,18 @@ flagged and decided explicitly in
 "Precondition check" section, and [BACKLOG.md](../../BACKLOG.md)'s
 "Resolved ahead of schedule" gained a second entry for it, mirroring
 `008`'s own precedent.
+
+## `reminders` is genuinely the first Phase 4 table
+
+Unlike the two entries above, this one holds: `017_Reminders` (Phase 4)
+introduces the third table on top of the same Alembic setup `008`/`033`
+already proved out — no new migration tooling, no new "should this be
+ahead of schedule" question to answer, since Phase 4 was always where
+the *scheduler's* first real job was expected to land regardless of
+which table arrived when (see
+[BACKLOG.md](../../BACKLOG.md)'s "Before Phase 4" item). `reminders` is
+also the first table with a surrogate integer primary key rather than a
+natural string one — see its own schema entry below.
 
 ## Engine and connection
 
@@ -94,6 +108,30 @@ No foreign key to `settings` — the two tables are unrelated; nothing has
 needed to join them. No indexes beyond the primary key, same reasoning as
 `settings` — small table, point lookups or a full scan.
 
+### `reminders`
+
+The first table with a surrogate integer primary key (`017_Reminders`) —
+`settings`/`context_facts` are both keyed by a natural string; a
+reminder has no natural unique key of its own:
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `INTEGER`, primary key, autoincrement | Surrogate key. |
+| `title` | `VARCHAR(200)`, not null | Non-blank, ≤200 chars (service-validated). |
+| `description` | `TEXT`, nullable | Optional; an empty string is a real "no description" value, distinct from `NULL` (not provided in a partial update). |
+| `remind_at` | `DATETIME`, not null | Always stored as UTC — see `docs/features/017_Reminders.md`'s "Timezone handling" for why every accepted value must be timezone-aware, and for the SQLite naive-round-trip wrinkle this column has in common with every other `DATETIME` column in this app. |
+| `completed` | `BOOLEAN`, not null, default `false` | A user action, independent of `fired_at`. |
+| `fired_at` | `DATETIME`, nullable | A system action — set by the scheduler's due-check sweep (`app/core/reminders/runtime.py`); `NULL` means not yet fired. |
+| `created_at` / `updated_at` | `DATETIME`, not null | Standard bookkeeping, same pattern as `settings`/`context_facts`. |
+
+No foreign key to `settings`/`context_facts` — all three tables remain
+independent; nothing has needed to join them. No indexes beyond the
+primary key: `get_due()`'s `WHERE remind_at <= now AND fired_at IS NULL
+AND completed = false` query is a full scan today, the same "small
+table at this household scale" reasoning as the other two tables — worth
+revisiting only if a real deployment's reminder count ever makes that
+scan measurably slow, not speculatively now.
+
 ## Migrations
 
 [Alembic](https://alembic.sqlalchemy.org/), `backend/alembic/` +
@@ -114,15 +152,16 @@ Running `alembic upgrade head` as its own step sidesteps that entirely:
 tests never invoke Alembic at all (see "Testing" below), and production
 startup order is simple and explicit.
 
-`0001_create_settings_table.py` and `0002_create_context_facts_table.py`
-are the two revisions today, a straight-line chain (`0002` revises `0001`).
-Both directions are tested (`backend/tests/unit/test_migrations.py`, via
-the real `alembic` CLI against a throwaway SQLite file) — `upgrade head`
-creates both tables with the expected columns, `downgrade base` removes
-them, `downgrade 0001` removes only `context_facts` while leaving
-`settings` intact (proving the two migrations are independently
-reversible, not just collectively), and `upgrade head` twice in a row is a
-safe no-op.
+`0001_create_settings_table.py`, `0002_create_context_facts_table.py`,
+and `0003_create_reminders_table.py` are the three revisions today, a
+straight-line chain (`0002` revises `0001`, `0003` revises `0002`). All
+directions are tested (`backend/tests/unit/test_migrations.py`, via the
+real `alembic` CLI against a throwaway SQLite file) — `upgrade head`
+creates all three tables with the expected columns, `downgrade base`
+removes them, `downgrade 0001`/`downgrade 0002` each remove only the
+table(s) above that revision while leaving the rest intact (proving each
+migration is independently reversible, not just collectively), and
+`upgrade head` twice in a row is a safe no-op.
 
 ## Testing
 
@@ -141,14 +180,15 @@ convention today (see the comment on `make_test_client`), not tooling.
 
 - No per-user rows or any notion of "user" — see
   [docs/features/008_Settings.md](../features/008_Settings.md)'s
-  "Deliberately out of scope". `context_facts` (`033_Context_Memory`)
-  keeps the same limitation: one household-wide fact store, not
-  per-user (`037_User_Profiles` is unstarted).
+  "Deliberately out of scope". `context_facts` (`033_Context_Memory`) and
+  `reminders` (`017_Reminders`) keep the same limitation: one
+  household-wide list/store, not per-user (`037_User_Profiles` is
+  unstarted).
 - No secrets/encrypted columns — see
   [06_SECURITY.md](06_SECURITY.md) and [BACKLOG.md](../../BACKLOG.md)'s
   Phase 5 secrets-management item.
-- No composite indexes or foreign keys — `settings` and `context_facts`
-  remain two independent tables; nothing has needed to relate them to
-  each other, and Phase 4's own new models (Reminders/Alarms) are
-  expected to be independent of both too, not FK-linked, until an actual
-  need for a join arises.
+- No composite indexes or foreign keys — `settings`, `context_facts`,
+  and `reminders` remain three independent tables; nothing has needed to
+  relate them to each other, and Phase 4's remaining new models
+  (`018_Alarms` etc.) are expected to be independent of all three too,
+  not FK-linked, until an actual need for a join arises.
