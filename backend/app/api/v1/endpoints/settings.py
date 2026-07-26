@@ -2,15 +2,17 @@
 env-driven defaults in app.core.config.Settings. `app_name`, `default_theme`,
 `onboarding_complete`, `wake_word_enabled`, `stt_enabled`, `tts_enabled`,
 `tts_voice`, `wake_word_model`, `wake_word_sensitivity`, `stt_model`,
-`default_language`, `google_calendar_ics_url`, `photo_frame_enabled`, and
-`weather_location` are managed here (`wake_word` itself is read-only/
-derived, not independently overridable — see
+`default_language`, `google_calendar_ics_url`, `photo_frame_enabled`,
+`weather_location`, and `news_feed_url` are managed here (`wake_word`
+itself is read-only/derived, not independently overridable — see
 docs/features/011_Wake_Word.md); see docs/features/008_Settings.md,
 docs/features/031_Voice_Settings.md, docs/features/022_Google_Calendar.md,
-and docs/features/023_Weather.md for what's deliberately out of scope.
-`023_Weather`'s API key is deliberately *not* here — it's a Secret, set
-via `PUT`/`DELETE /api/v1/weather/api-key` (app/api/v1/endpoints/weather.py),
-never round-tripped through this plain-text settings endpoint.
+docs/features/023_Weather.md, and docs/features/024_News.md for what's
+deliberately out of scope. `023_Weather`'s API key is deliberately *not*
+here — it's a Secret, set via `PUT`/`DELETE /api/v1/weather/api-key`
+(app/api/v1/endpoints/weather.py), never round-tripped through this
+plain-text settings endpoint. `024_News` has no paired Secret at all — a
+feed URL alone is not a credential.
 
 `google_calendar_ics_url` was the first setting that's genuinely
 *clearable* — every other field's `None` in `SettingsUpdate` means "don't
@@ -21,8 +23,8 @@ same technique `019_Todo`'s `due_at`/`020_Shopping_List`'s `quantity`/
 `021_Notes`' `title` already use for their own clearable fields — applied
 here to `SettingsUpdate` for the first time, without changing any
 existing field's "omitted = unchanged" behavior. `weather_location`
-(`023_Weather`) reuses the exact same `_from_body` technique via
-`_weather_location_from_body`.
+(`023_Weather`) and `news_feed_url` (`024_News`) both reuse the exact
+same `_from_body` technique.
 """
 
 from fastapi import APIRouter, Depends
@@ -58,13 +60,14 @@ class SettingsResponse(BaseModel):
     # wake_word_enabled/stt_enabled/tts_enabled above.
     photo_frame_enabled: bool
     weather_location: str | None
+    news_feed_url: str | None
 
 
 class SettingsUpdate(BaseModel):
     """Partial update — omitted fields are left unchanged. `None` means
     "don't change this field", not "clear it", for every field *except*
-    `google_calendar_ics_url`/`weather_location` — see this module's own
-    docstring."""
+    `google_calendar_ics_url`/`weather_location`/`news_feed_url` — see
+    this module's own docstring."""
 
     app_name: str | None = None
     default_theme: Theme | None = None
@@ -80,6 +83,7 @@ class SettingsUpdate(BaseModel):
     google_calendar_ics_url: str | None = None
     photo_frame_enabled: bool | None = None
     weather_location: str | None = None
+    news_feed_url: str | None = None
 
     @field_validator("app_name")
     @classmethod
@@ -114,6 +118,15 @@ class SettingsUpdate(BaseModel):
             else None
         )
 
+    @field_validator("news_feed_url")
+    @classmethod
+    def _valid_news_feed_url(cls, value: str | None) -> str | None:
+        return (
+            validate_short_text(value, "news_feed_url", max_length=500)
+            if value is not None
+            else None
+        )
+
 
 def _google_calendar_ics_url_from_body(body: SettingsUpdate) -> tuple[str | None, bool]:
     provided = "google_calendar_ics_url" in body.model_fields_set
@@ -123,6 +136,11 @@ def _google_calendar_ics_url_from_body(body: SettingsUpdate) -> tuple[str | None
 def _weather_location_from_body(body: SettingsUpdate) -> tuple[str | None, bool]:
     provided = "weather_location" in body.model_fields_set
     return body.weather_location, provided
+
+
+def _news_feed_url_from_body(body: SettingsUpdate) -> tuple[str | None, bool]:
+    provided = "news_feed_url" in body.model_fields_set
+    return body.news_feed_url, provided
 
 
 def _to_response(effective: EffectiveSettings) -> SettingsResponse:
@@ -142,6 +160,7 @@ def _to_response(effective: EffectiveSettings) -> SettingsResponse:
         google_calendar_ics_url=effective.google_calendar_ics_url,
         photo_frame_enabled=effective.photo_frame_enabled,
         weather_location=effective.weather_location,
+        news_feed_url=effective.news_feed_url,
     )
 
 
@@ -187,5 +206,8 @@ def update_settings_endpoint(
     weather_location, weather_location_provided = _weather_location_from_body(update)
     if weather_location_provided:
         service.update_weather_location(weather_location)
+    news_feed_url, news_feed_url_provided = _news_feed_url_from_body(update)
+    if news_feed_url_provided:
+        service.update_news_feed_url(news_feed_url)
 
     return _to_response(service.get_effective_settings())

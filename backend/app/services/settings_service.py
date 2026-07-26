@@ -57,6 +57,7 @@ class SettingsService:
             overrides, SettingKey.PHOTO_FRAME_ENABLED, default=True
         )
         weather_location = overrides.get(SettingKey.WEATHER_LOCATION, defaults.weather_location)
+        news_feed_url = overrides.get(SettingKey.NEWS_FEED_URL, defaults.news_feed_url)
 
         return EffectiveSettings(
             app_name=app_name,
@@ -74,6 +75,7 @@ class SettingsService:
             google_calendar_ics_url=google_calendar_ics_url,
             photo_frame_enabled=photo_frame_enabled,
             weather_location=weather_location,
+            news_feed_url=news_feed_url,
         )
 
     @staticmethod
@@ -146,3 +148,12 @@ class SettingsService:
             return
         validated = validate_short_text(value, "weather_location", max_length=200)
         self._repository.set(SettingKey.WEATHER_LOCATION, validated)
+
+    def update_news_feed_url(self, value: str | None) -> None:
+        """Same clearable-to-`None` shape as `update_google_calendar_ics_url`
+        above — see that method's own docstring."""
+        if value is None:
+            self._repository.delete(SettingKey.NEWS_FEED_URL)
+            return
+        validated = validate_short_text(value, "news_feed_url", max_length=500)
+        self._repository.set(SettingKey.NEWS_FEED_URL, validated)

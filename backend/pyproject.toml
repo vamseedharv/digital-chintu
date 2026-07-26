@@ -41,6 +41,12 @@ dependencies = [
     # ARM (Raspberry Pi) — same "always a base dependency" tier as httpx.
     # Only app/core/secrets/fernet_encryptor.py imports it directly.
     "cryptography>=44.0,<50.0",
+    # 024_News: parses a user-configured RSS/Atom feed into headline
+    # entries. BSD-2-Clause (kurtmckee/feedparser), pure Python, no
+    # native deps, the de facto standard for RSS/Atom parsing in
+    # Python — same "always a base dependency" tier as httpx/icalendar.
+    # Only app/core/news/rss_provider.py imports it directly.
+    "feedparser>=6.0,<7.0",
 ]
 
 [project.optional-dependencies]

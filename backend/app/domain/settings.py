@@ -45,6 +45,11 @@ class SettingKey(StrEnum):
     # which is a Secret via SecretsService, never a Setting — see
     # app/api/v1/endpoints/weather.py).
     WEATHER_LOCATION = "weather_location"
+    # 024_News: a user-supplied RSS/Atom feed URL, the same clearable-
+    # back-to-unset tier `google_calendar_ics_url`/`weather_location`
+    # established — needs no API key/Secret, unlike weather's, since a
+    # feed URL alone is not a credential.
+    NEWS_FEED_URL = "news_feed_url"
 
 
 @dataclass(frozen=True)
@@ -90,7 +95,14 @@ class EffectiveSettings:
     OpenWeatherMap API key that pairs with it is deliberately not a field
     here — it's a Secret (see app/services/secrets_service.py), resolved
     separately by app/api/v1/endpoints/weather.py, never plain settings
-    text."""
+    text.
+
+    `news_feed_url` (`024_News`) follows the exact same pattern as
+    `google_calendar_ics_url`/`weather_location` — a DB override if one
+    exists, else the env default (always `None`). `None` means the news
+    feature is disabled. Unlike `weather_location`, there is no paired
+    Secret at all: an RSS/Atom feed URL is not a credential, so this is
+    the entire configuration surface for the feature."""
 
     app_name: str
     default_theme: Theme
@@ -107,3 +119,4 @@ class EffectiveSettings:
     google_calendar_ics_url: str | None
     photo_frame_enabled: bool
     weather_location: str | None
+    news_feed_url: str | None

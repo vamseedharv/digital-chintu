@@ -265,6 +265,21 @@ class Settings(BaseSettings):
     weather_forecast_periods: int = Field(default=8, ge=1, le=40)
     weather_timeout_seconds: float = Field(default=10.0, ge=1.0, le=30.0)
 
+    # News (docs/features/024_News.md) — a dashboard headline feed from a
+    # user-supplied RSS/Atom feed URL. No API key/Secret is needed at
+    # all: unlike weather_location's paired weather_api_key, a feed URL
+    # alone is not a credential — see that doc's "Provider decision" for
+    # why a bring-your-own RSS/Atom feed was chosen over any specific
+    # paid/keyed news API. `news_feed_url` is DB-overridable (see
+    # domain/settings.py), the same personal-choice tier as
+    # google_calendar_ics_url/weather_location above. `None` (the only
+    # sensible default) means the feature is disabled.
+    # `news_max_headlines`/`news_timeout_seconds` are env-only deployment
+    # knobs, the same tier as calendar_max_events/calendar_timeout_seconds.
+    news_feed_url: str | None = None
+    news_max_headlines: int = Field(default=10, ge=1, le=50)
+    news_timeout_seconds: float = Field(default=10.0, ge=1.0, le=30.0)
+
     plugins_dir: str = "../plugins"
     # Comma-separated allow-list of plugin slugs. Empty/unset means "every
     # discovered plugin is enabled" — deliberately not deny-by-default like
@@ -305,6 +320,15 @@ class Settings(BaseSettings):
     def _weather_location_not_blank_when_set(cls, value: str | None) -> str | None:
         return (
             validate_short_text(value, "weather_location", max_length=200)
+            if value is not None
+            else None
+        )
+
+    @field_validator("news_feed_url")
+    @classmethod
+    def _news_feed_url_not_blank_when_set(cls, value: str | None) -> str | None:
+        return (
+            validate_short_text(value, "news_feed_url", max_length=500)
             if value is not None
             else None
         )

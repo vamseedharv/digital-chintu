@@ -237,3 +237,40 @@ def test_update_weather_location_rejects_an_overly_long_value(db_session: Sessio
 
     with pytest.raises(ValueError, match="200 characters or fewer"):
         service.update_weather_location("x" * 201)
+
+
+def test_effective_settings_default_news_feed_url_to_none(db_session: Session) -> None:
+    service = _service(db_session)
+
+    assert service.get_effective_settings().news_feed_url is None
+
+
+def test_update_news_feed_url_is_reflected_in_effective_settings(db_session: Session) -> None:
+    service = _service(db_session)
+
+    service.update_news_feed_url("https://example.com/feed.xml")
+
+    assert service.get_effective_settings().news_feed_url == "https://example.com/feed.xml"
+
+
+def test_update_news_feed_url_can_be_cleared_back_to_none(db_session: Session) -> None:
+    service = _service(db_session)
+    service.update_news_feed_url("https://example.com/feed.xml")
+
+    service.update_news_feed_url(None)
+
+    assert service.get_effective_settings().news_feed_url is None
+
+
+def test_update_news_feed_url_rejects_a_blank_value(db_session: Session) -> None:
+    service = _service(db_session)
+
+    with pytest.raises(ValueError, match="must not be blank"):
+        service.update_news_feed_url("   ")
+
+
+def test_update_news_feed_url_rejects_an_overly_long_value(db_session: Session) -> None:
+    service = _service(db_session)
+
+    with pytest.raises(ValueError, match="500 characters or fewer"):
+        service.update_news_feed_url("https://example.com/" + "x" * 500)

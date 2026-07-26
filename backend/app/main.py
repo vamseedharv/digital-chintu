@@ -15,6 +15,7 @@ from app.core.calendar.ics_provider import IcsCalendarProvider
 from app.core.config import get_settings
 from app.core.intent.runtime import IntentRouterRuntime
 from app.core.logging import configure_logging
+from app.core.news.rss_provider import RssNewsProvider
 from app.core.notifications.alarm_sink import AlarmNotificationSink
 from app.core.notifications.logging_sink import LoggingNotificationSink
 from app.core.plugins import DiscoveredPlugin, discover_plugins, register_plugins
@@ -35,6 +36,7 @@ from app.repositories.shopping_item_repository import ShoppingItemRepository
 from app.services.builtin_intents import register_builtin_intents
 from app.services.calendar_service import CalendarService
 from app.services.intent_router_service import IntentRouterService
+from app.services.news_service import NewsService
 from app.services.search_service import SearchService
 from app.services.session_memory_service import SessionMemoryService
 from app.services.settings_service import SettingsService
@@ -370,6 +372,18 @@ def create_app() -> FastAPI:
     app.state.weather_service = WeatherService(
         OpenWeatherMapProvider(timeout_seconds=settings.weather_timeout_seconds),
         forecast_periods=settings.weather_forecast_periods,
+    )
+
+    # News (024_News). Same "no lifecycle to start/stop" reasoning as
+    # calendar_service/weather_service above. news_feed_url is a
+    # per-household, DB-overridable Setting (no paired Secret — a feed
+    # URL alone isn't a credential), resolved fresh per request by
+    # app/api/v1/endpoints/news.py and passed into
+    # NewsService.get_headlines() at call time, mirroring
+    # CalendarService's own ics_url split exactly.
+    app.state.news_service = NewsService(
+        RssNewsProvider(timeout_seconds=settings.news_timeout_seconds),
+        max_headlines=settings.news_max_headlines,
     )
 
     # Registration only stores callables — no DB access happens here either,
