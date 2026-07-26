@@ -231,7 +231,27 @@ mirroring `who_are_you`'s own `get_app_name` resolver, since (unlike
 replaces that widget's placeholder — unchecked items stay grouped above
 checked ones rather than either group disappearing.
 
-`021_Notes`, `022_Google_Calendar` haven't started.
+`021_Notes` is also ✅ Done (see
+[docs/features/021_Notes.md](docs/features/021_Notes.md)) — the seventh
+real database table (`notes`, straight-line Alembic continuation, no new
+migration tooling), reusing `019_Todo`'s/`020_Shopping_List`'s
+repository/service/API pattern exactly, with a genuinely simpler backend
+footprint than any prior Phase 4 feature: no scheduler job, no
+notification sink, no settings, no `app/main.py` changes at all. Its own
+real design decision was how to handle in-app search now that
+`034_Search` exists: rather than merging note results into `034`'s
+already-shipped, web-only `SearchService`/`SearchWidget` — which `034`'s
+own Non-goals had explicitly anticipated and left open either way — this
+feature gave notes their own independent search, a plain `?q=` filter on
+`GET /api/v1/notes` against the existing `title`/`body` columns, no
+dedicated search index or schema change needed. The same discipline
+`015_Intent_Router` established (not touching a previously-shipped
+feature's behavior beyond what was actually asked) applied here to
+`034_Search`'s widget. A real Dashboard `NotesWidget` (add form, live
+search-as-you-type, inline edit, delete) is a brand-new tile — no prior
+placeholder existed for notes.
+
+`022_Google_Calendar` hasn't started.
 
 ## Phase 5 — Media & Info
 

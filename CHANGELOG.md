@@ -9,6 +9,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Notes (`backend/app/services/note_service.py`,
+  `backend/app/repositories/note_repository.py`, `021_Notes`) —
+  create/edit/delete free-text notes with an optional, clearable title
+  and a required body, searchable in-app. Reuses `019_Todo`'s/
+  `020_Shopping_List`'s repository/service/API pattern exactly, with the
+  simplest backend footprint of any Phase 4 feature so far: no
+  scheduler, no notification sink, no settings, no `app/main.py`
+  changes.
+- `notes` is the **seventh** real database table (migration
+  `0007_create_notes_table.py`, straight-line continuation of `020`'s
+  `0006`), reusing `reminders`'/`alarms`'/`todos`'/`shopping_items`'
+  surrogate integer primary key convention. `get_all()` orders by
+  `updated_at` descending (most-recently-edited first) — a
+  notes-specific ordering, distinct from every other table so far.
+- In-app note search (`GET /api/v1/notes?q=...`) is a real, working
+  capability now that `034_Search` exists — but deliberately its **own**
+  mechanism, not a merge into `034`'s already-shipped, web-only
+  `SearchService`/`SearchWidget`. `034`'s own Non-goals had explicitly
+  anticipated this exact moment, framing in-app search as "a separate
+  `SearchProvider` implementation or a second, differently-shaped
+  intent" once Phase 4 content existed; this feature chose the fully
+  separate path rather than touching a previously-shipped feature's
+  behavior beyond what was asked — the same discipline
+  `015_Intent_Router`'s own Non-goals already established for
+  `014_Conversation_UI`. Search needed no dedicated index or schema
+  change: `note_repository.py`'s `get_all(query=...)` filters directly
+  against the existing `title`/`body` columns via a case-insensitive SQL
+  `LIKE`.
+- `GET`/`POST`/`GET/{id}`/`PATCH`/`DELETE /api/v1/notes[/{id}]` — same
+  partial-update shape every prior feature here established; `title` is
+  clearable the same way `019`'s `due_at`/`020`'s `quantity` are.
+- A real Dashboard `NotesWidget` (add form, live search-as-you-type with
+  no debounce — a local `LIKE` query is cheap enough to re-run on every
+  keystroke, unlike `034_Search`'s real network round-trip — inline
+  edit, delete) is a brand-new grid tile — no prior placeholder existed
+  for notes.
+- Backend tests: `test_note_repository.py`, `test_note_service.py` (unit
+  — 100% coverage on every new module, including a dedicated
+  search-filter test class), extended `test_migrations.py`,
+  `test_notes_api.py` (integration, including its own search-filter test
+  class). Frontend: `NotesWidget.test.tsx`, extended
+  `DashboardPage.test.tsx`/`App.test.tsx`.
 - Shopping list (`backend/app/services/shopping_list_service.py`,
   `backend/app/repositories/shopping_item_repository.py`,
   `020_Shopping_List`) — add/check-off/remove shopping items with an

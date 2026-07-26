@@ -9,6 +9,7 @@ from app.api.v1.endpoints import (
     conversation,
     health,
     intent,
+    notes,
     plugins,
     reminders,
     search,
@@ -36,3 +37,4 @@ api_router.include_router(reminders.router, tags=["reminders"])
 api_router.include_router(alarms.router, tags=["alarms"])
 api_router.include_router(todos.router, tags=["todos"])
 api_router.include_router(shopping.router, tags=["shopping"])
+api_router.include_router(notes.router, tags=["notes"])

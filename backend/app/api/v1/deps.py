@@ -6,12 +6,14 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.repositories.alarm_repository import AlarmRepository
 from app.repositories.context_memory_repository import ContextMemoryRepository
+from app.repositories.note_repository import NoteRepository
 from app.repositories.reminder_repository import ReminderRepository
 from app.repositories.settings_repository import SettingsRepository
 from app.repositories.shopping_item_repository import ShoppingItemRepository
 from app.repositories.todo_repository import TodoRepository
 from app.services.alarm_service import AlarmService
 from app.services.context_memory_service import ContextMemoryService
+from app.services.note_service import NoteService
 from app.services.reminder_service import ReminderService
 from app.services.settings_service import SettingsService
 from app.services.shopping_list_service import ShoppingListService
@@ -40,3 +42,7 @@ def get_todo_service(db: Session = Depends(get_db)) -> TodoService:
 
 def get_shopping_list_service(db: Session = Depends(get_db)) -> ShoppingListService:
     return ShoppingListService(ShoppingItemRepository(db))
+
+
+def get_note_service(db: Session = Depends(get_db)) -> NoteService:
+    return NoteService(NoteRepository(db))

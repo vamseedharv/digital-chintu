@@ -29,9 +29,10 @@ describe('DashboardPage', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2024, 0, 1, 9, 0, 0))
     // SearchWidget (034_Search), RemindersWidget (017_Reminders),
-    // AlarmsWidget (018_Alarms), TodoWidget (019_Todo), and
-    // ShoppingListWidget (020_Shopping_List) each fetch on mount —
-    // stubbed, URL-aware, so this suite never makes a real network call.
+    // AlarmsWidget (018_Alarms), TodoWidget (019_Todo),
+    // ShoppingListWidget (020_Shopping_List), and NotesWidget
+    // (021_Notes) each fetch on mount — stubbed, URL-aware, so this
+    // suite never makes a real network call.
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation((url: string) => {
@@ -46,6 +47,9 @@ describe('DashboardPage', () => {
         }
         if (url.includes('/api/v1/shopping-list')) {
           return Promise.resolve({ ok: true, json: async () => ({ items: [] }) })
+        }
+        if (url.includes('/api/v1/notes')) {
+          return Promise.resolve({ ok: true, json: async () => ({ notes: [] }) })
         }
         return Promise.resolve({ ok: true, json: async () => ({ available: false }) })
       }),
@@ -87,6 +91,14 @@ describe('DashboardPage', () => {
     // real widget, not the placeholder it replaced.
     expect(screen.getByLabelText('Item name')).toBeInTheDocument()
     expect(screen.getByLabelText('Quantity')).toBeInTheDocument()
+  })
+
+  it('renders the Notes widget', async () => {
+    renderDashboard()
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Notes' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Note body')).toBeInTheDocument()
+    expect(screen.getByLabelText('Search notes')).toBeInTheDocument()
   })
 
   it('still shows the real backend health status alongside the widgets', () => {

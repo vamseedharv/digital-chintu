@@ -13,6 +13,8 @@ see [docs/features/033_Context_Memory.md](../features/033_Context_Memory.md).
 [docs/features/019_Todo.md](../features/019_Todo.md). `shopping_items`
 (`020_Shopping_List`) is the sixth — see
 [docs/features/020_Shopping_List.md](../features/020_Shopping_List.md).
+`notes` (`021_Notes`) is the seventh — see
+[docs/features/021_Notes.md](../features/021_Notes.md).
 
 ## Why the first model is `settings`, not a Phase 4 feature
 
@@ -213,6 +215,29 @@ items first, each group in insertion order — a shopping-specific
 ordering choice distinct from `todos`' `due_at` ordering, since a
 shopping item has no due date.
 
+### `notes`
+
+The seventh table (`021_Notes`), reusing `reminders`'/`alarms`'/`todos`'/
+`shopping_items`' surrogate integer primary key convention:
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `INTEGER`, primary key, autoincrement | Surrogate key, same convention as `reminders`/`alarms`/`todos`/`shopping_items`. |
+| `title` | `VARCHAR(200)`, nullable | Optional; `NULL` means "untitled", a real, distinct, clearable state — `note_repository.py`'s `update()` takes a `title_provided` flag, the same clearable-optional-field pattern `todos.due_at_provided`/`shopping_items.quantity_provided` established. |
+| `body` | `TEXT`, not null | The one required field, ≤10,000 chars (service-validated) — a note with no content isn't a note. |
+| `created_at` / `updated_at` | `DATETIME`, not null | Standard bookkeeping, UTC — same pattern as every other table. |
+
+No foreign key to any other table. No dedicated search-index column —
+in-app search (`GET /api/v1/notes?q=...`, see
+`docs/features/021_Notes.md`'s "Precondition check") filters directly
+against `title`/`body` via SQL `LIKE`, a full scan at this table's
+expected size, the same "no premature indexing" reasoning every other
+table here already establishes. No indexes beyond the primary key.
+`get_all()` orders by `updated_at` descending (most-recently-edited
+first) — a notes-specific ordering, distinct from every other table
+here, since a note has neither a due date nor a checked state to sort
+by.
+
 ## Migrations
 
 [Alembic](https://alembic.sqlalchemy.org/), `backend/alembic/` +
@@ -235,18 +260,19 @@ startup order is simple and explicit.
 
 `0001_create_settings_table.py`, `0002_create_context_facts_table.py`,
 `0003_create_reminders_table.py`, `0004_create_alarms_table.py`,
-`0005_create_todos_table.py`, and `0006_create_shopping_items_table.py`
-are the six revisions today, a straight-line chain (`0002` revises
-`0001`, `0003` revises `0002`, `0004` revises `0003`, `0005` revises
-`0004`, `0006` revises `0005`). All directions are tested
+`0005_create_todos_table.py`, `0006_create_shopping_items_table.py`, and
+`0007_create_notes_table.py` are the seven revisions today, a
+straight-line chain (`0002` revises `0001`, `0003` revises `0002`, `0004`
+revises `0003`, `0005` revises `0004`, `0006` revises `0005`, `0007`
+revises `0006`). All directions are tested
 (`backend/tests/unit/test_migrations.py`, via the real `alembic` CLI
-against a throwaway SQLite file) — `upgrade head` creates all six
+against a throwaway SQLite file) — `upgrade head` creates all seven
 tables with the expected columns, `downgrade base` removes them,
 `downgrade 0001`/`downgrade 0002`/`downgrade 0003`/`downgrade 0004`/
-`downgrade 0005` each remove only the table(s) above that revision while
-leaving the rest intact (proving each migration is independently
-reversible, not just collectively), and `upgrade head` twice in a row is
-a safe no-op.
+`downgrade 0005`/`downgrade 0006` each remove only the table(s) above
+that revision while leaving the rest intact (proving each migration is
+independently reversible, not just collectively), and `upgrade head`
+twice in a row is a safe no-op.
 
 ## Testing
 
@@ -267,18 +293,22 @@ convention today (see the comment on `make_test_client`), not tooling.
   [docs/features/008_Settings.md](../features/008_Settings.md)'s
   "Deliberately out of scope". `context_facts` (`033_Context_Memory`),
   `reminders` (`017_Reminders`), `alarms` (`018_Alarms`), `todos`
-  (`019_Todo`), and `shopping_items` (`020_Shopping_List`) all keep the
-  same limitation: one household-wide list/store, not per-user
-  (`037_User_Profiles` is unstarted).
+  (`019_Todo`), `shopping_items` (`020_Shopping_List`), and `notes`
+  (`021_Notes`) all keep the same limitation: one household-wide
+  list/store, not per-user (`037_User_Profiles` is unstarted).
 - No secrets/encrypted columns — see
   [06_SECURITY.md](06_SECURITY.md) and [BACKLOG.md](../../BACKLOG.md)'s
   Phase 5 secrets-management item.
 - No composite indexes or foreign keys — `settings`, `context_facts`,
-  `reminders`, `alarms`, `todos`, and `shopping_items` remain six
-  independent tables; nothing has needed to relate them to each other
-  (in particular, a to-do item is not linked to a reminder, and a
-  shopping item is deliberately not a shared model with a to-do item —
-  see `docs/features/019_Todo.md`'s "Non-goals" and `020_Shopping_List.md`'s
-  "Precondition check"), and Phase 4's remaining new models are expected
-  to be independent of all six too, not FK-linked,
-  until an actual need for a join arises.
+  `reminders`, `alarms`, `todos`, `shopping_items`, and `notes` remain
+  seven independent tables; nothing has needed to relate them to each
+  other (in particular, a to-do item is not linked to a reminder, a
+  shopping item is deliberately not a shared model with a to-do item,
+  and a note is not linked to either — see
+  `docs/features/019_Todo.md`'s "Non-goals", `020_Shopping_List.md`'s
+  "Precondition check", and `021_Notes.md`'s "Non-goals"), and Phase 4's
+  remaining new models are expected to be independent of all seven too,
+  not FK-linked, until an actual need for a join arises.
+- No dedicated full-text-search index (`FTS5` or similar) for `notes` —
+  a plain `LIKE` filter is sufficient at this table's expected scale;
+  see `docs/features/021_Notes.md`'s "Non-goals".

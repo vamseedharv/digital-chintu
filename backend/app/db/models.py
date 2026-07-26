@@ -160,6 +160,35 @@ class ShoppingItemModel(Base):
     )
 
 
+class NoteModel(Base):
+    """A single free-text note (021_Notes) — the seventh real table,
+    reusing `reminders`'/`alarms`'/`todos`'/`shopping_items`' surrogate
+    integer primary key convention. `title` is nullable (a quick note
+    doesn't need one); `body` is the one required field. No dedicated
+    search-index column — `note_repository.py`'s `get_all(query=...)`
+    filters directly against `title`/`body` via SQL `LIKE`, so in-app
+    search needed no schema change (see
+    docs/features/021_Notes.md's "Precondition check"). No index beyond
+    the primary key, same "small table, full scan is fine at this scale"
+    reasoning every other table here already established.
+    """
+
+    __tablename__ = "notes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+
 class ContextFactModel(Base):
     """A single durable, named fact (033_Context_Memory) — user preferences
     learned over time or recurring patterns, meant to survive a restart

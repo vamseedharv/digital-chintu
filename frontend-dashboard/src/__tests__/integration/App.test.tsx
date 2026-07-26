@@ -20,13 +20,13 @@ class FakeWebSocket {
 }
 
 // Shared URL-aware fetch mock: /settings gets the caller's settingsBody,
-// /reminders, /alarms, /todos, and /shopping-list each get an empty list
-// (RemindersWidget/AlarmsWidget/TodoWidget/ShoppingListWidget,
-// 017_Reminders/018_Alarms/019_Todo/020_Shopping_List, fetch on mount — a
-// malformed body would crash their render, not just show stale data,
-// since each reads its own list key off whatever comes back), everything
-// else (health, search status) falls back to a health-shaped body, same
-// as before this feature existed.
+// /reminders, /alarms, /todos, /shopping-list, and /notes each get an
+// empty list (RemindersWidget/AlarmsWidget/TodoWidget/ShoppingListWidget/
+// NotesWidget, 017_Reminders/018_Alarms/019_Todo/020_Shopping_List/
+// 021_Notes, fetch on mount — a malformed body would crash their render,
+// not just show stale data, since each reads its own list key off
+// whatever comes back), everything else (health, search status) falls
+// back to a health-shaped body, same as before this feature existed.
 function mockBackendFetch(settingsBody: Record<string, unknown>) {
   return vi.fn().mockImplementation((url: string) => {
     if (url.includes('/api/v1/settings')) {
@@ -43,6 +43,9 @@ function mockBackendFetch(settingsBody: Record<string, unknown>) {
     }
     if (url.includes('/api/v1/shopping-list')) {
       return Promise.resolve({ ok: true, json: async () => ({ items: [] }) })
+    }
+    if (url.includes('/api/v1/notes')) {
+      return Promise.resolve({ ok: true, json: async () => ({ notes: [] }) })
     }
     return Promise.resolve({
       ok: true,
@@ -128,6 +131,17 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Shopping list' })).toBeInTheDocument()
     expect(screen.getByLabelText('Item name')).toBeInTheDocument()
     expect(screen.getByLabelText('Quantity')).toBeInTheDocument()
+  })
+
+  it('renders the Notes widget on the dashboard', async () => {
+    renderApp()
+
+    await waitFor(() => {
+      expect(screen.getByText('Chintu is ready to help.')).toBeInTheDocument()
+    })
+    expect(screen.getByRole('heading', { level: 2, name: 'Notes' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Note body')).toBeInTheDocument()
+    expect(screen.getByLabelText('Search notes')).toBeInTheDocument()
   })
 
   it('shows an error state when the backend is unreachable', async () => {

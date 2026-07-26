@@ -5,6 +5,7 @@ import { AlarmsWidget } from '../components/dashboard/AlarmsWidget'
 import { ClockWidget } from '../components/dashboard/ClockWidget'
 import { GreetingWidget } from '../components/dashboard/GreetingWidget'
 import { PlaceholderWidget } from '../components/dashboard/PlaceholderWidget'
+import { NotesWidget } from '../components/dashboard/NotesWidget'
 import { RemindersWidget } from '../components/dashboard/RemindersWidget'
 import { SearchWidget } from '../components/dashboard/SearchWidget'
 import { ShoppingListWidget } from '../components/dashboard/ShoppingListWidget'
@@ -33,6 +34,7 @@ export function DashboardPage() {
         <AlarmsWidget />
         <TodoWidget />
         <ShoppingListWidget />
+        <NotesWidget />
       </div>
     </div>
   )
