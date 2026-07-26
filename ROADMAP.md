@@ -283,8 +283,46 @@ see its own annotation there. **This closes Phase 4.**
 
 `023_Weather`, `024_News`, `025_Spotify`, `026_YouTube`, `027_Photo_Frame`,
 `028_Media_Controller`. Each is a third-party integration — API keys/OAuth
-handling will need a secrets story beyond today's plain `.env` (see
+handling needs a secrets story beyond plain `.env` (see
 [docs/architecture/06_SECURITY.md](docs/architecture/06_SECURITY.md)).
+
+`023_Weather` is ✅ Done (see
+[docs/features/023_Weather.md](docs/features/023_Weather.md)) — the first
+Phase 5 feature, and the one that resolves
+[BACKLOG.md](BACKLOG.md)'s "decide a secrets-management story before
+Phase 5" item, designed once as shared groundwork rather than solved ad
+hoc for Weather alone. `022_Google_Calendar` had deliberately scoped
+itself to avoid needing this a phase early; `023_Weather` genuinely needed
+a real OpenWeatherMap API key, so this is where it landed. The mechanism:
+an encrypted `secrets` table (`backend/app/db/models.py`'s `SecretModel`,
+the **eighth** real database table, migration
+`0008_create_secrets_table.py`) + Fernet symmetric encryption
+(`backend/app/core/secrets/fernet_encryptor.py`, the only module
+importing `cryptography`) + a single env-only master key
+(`SECRET_ENCRYPTION_KEY`, never DB-overridable). `backend/app/services/
+secrets_service.py`'s `SecretsService` is the contract every later Phase
+5 feature should call directly for its own credential
+(`set_secret`/`get_secret`/`delete_secret`/`list_secret_names`) — **no
+REST endpoint ever returns a decrypted value**: a generic introspection
+router (`GET /api/v1/secrets`, `DELETE /api/v1/secrets/{name}`) covers
+names-and-revocation only, and Weather's own
+`PUT`/`DELETE /api/v1/weather/api-key` is the actual write path. OS
+keyring integration and a full external vault (HashiCorp Vault, etc.)
+were both considered and explicitly rejected — see
+[docs/architecture/06_SECURITY.md](docs/architecture/06_SECURITY.md)'s
+"Secrets management" section for the full reasoning. OpenWeatherMap was
+chosen over Open-Meteo (also free, but keyless — rejected specifically
+because this feature needed a real credential to exercise the mechanism
+above) and WeatherAPI.com (a smaller, less battle-tested free tier) after
+checking current terms, not assuming from memory — see `023`'s own
+"Provider decision." `weather_location` is a plain, clearable
+DB-overridable Setting (reusing `022`'s exact pattern); the API key
+itself is deliberately **not** a Setting, underscoring the Settings-vs-
+Secrets split every later Phase 5 feature pairing a non-sensitive config
+value with a real credential should also follow. A real Dashboard
+`WeatherWidget` (current conditions, a short forecast strip) replaces the
+last remaining `PlaceholderWidget` tile, which — with no more callers —
+was deleted as dead code.
 
 ## Phase 6 — UI Depth
 

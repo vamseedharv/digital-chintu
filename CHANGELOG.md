@@ -9,6 +9,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Secrets management (`backend/app/services/secrets_service.py`,
+  `backend/app/core/secrets/fernet_encryptor.py`, groundwork for Phase 5)
+  — resolves `BACKLOG.md`'s "decide a secrets-management story before
+  Phase 5" item, designed once as shared infrastructure rather than
+  solved ad hoc for `023_Weather` alone. An encrypted `secrets` table
+  (the **eighth** real database table, migration
+  `0008_create_secrets_table.py`) holds Fernet-encrypted ciphertext only,
+  decryptable only with a single env-only master key
+  (`SECRET_ENCRYPTION_KEY`, never DB-overridable — the database is
+  exactly what it protects). `SecretsService.set_secret`/`get_secret`/
+  `delete_secret`/`list_secret_names` is the contract every later Phase 5
+  integration (`024_News`, `025_Spotify`, `026_YouTube`,
+  `027_Photo_Frame`, `028_Media_Controller`) should call directly. **No
+  REST endpoint ever returns a decrypted value** — a generic
+  introspection router (`GET /api/v1/secrets`, names only;
+  `DELETE /api/v1/secrets/{name}`, idempotent) covers admin/debugging
+  visibility, while each feature exposes its own friendly, validated
+  write endpoint. An OS keyring (unreliable on headless Linux/Docker,
+  this app's primary deployment targets) and a full external vault
+  (disproportionate operational overhead for a single-tenant, self-hosted
+  app) were both considered and explicitly rejected — see
+  `docs/architecture/06_SECURITY.md`'s new "Secrets management" section
+  for the full design rationale.
+- Weather (`backend/app/services/weather_service.py`,
+  `backend/app/core/weather/openweathermap_provider.py`, `023_Weather`)
+  — current conditions plus a short forecast for a configured location,
+  surfaced on the Dashboard, opening Phase 5 (Media & Info). Uses
+  OpenWeatherMap's free tier (1,000,000 calls/month, no credit card —
+  verified against its current pricing page before committing), chosen
+  over the keyless Open-Meteo specifically because this feature needed a
+  real API key to exercise the secrets-management mechanism above, and
+  over WeatherAPI.com's smaller, less battle-tested free tier — see
+  `023`'s own "Provider decision" for the full comparison.
+  `weather_location` is a new, clearable DB-overridable Setting (reusing
+  `022_Google_Calendar`'s exact pattern); the OpenWeatherMap API key is
+  deliberately **not** a Setting — it's a Secret, set via
+  `PUT`/`DELETE /api/v1/weather/api-key` and never echoed back by any
+  endpoint. A real Dashboard `WeatherWidget` (current temperature/
+  condition, a feels-like/humidity/wind detail line, a short forecast
+  strip) replaces the dashboard's last remaining `PlaceholderWidget` tile
+  — with no callers left, `PlaceholderWidget.tsx` and its test were
+  deleted as dead code.
+- Backend tests: `test_fernet_encryptor.py`, `test_secrets_service.py`,
+  `test_openweathermap_provider.py`, `test_weather_service.py` (unit —
+  100% coverage on every new module), `test_secrets_api.py`,
+  `test_weather_api.py` (integration), extended `test_settings_service.py`/
+  `test_settings_api.py`/`test_migrations.py`. Frontend:
+  `WeatherWidget.test.tsx`, extended `DashboardPage.test.tsx`/
+  `App.test.tsx`/`SettingsPage.test.tsx`.
 - Google Calendar integration (`backend/app/services/calendar_service.py`,
   `backend/app/core/calendar/ics_provider.py`, `022_Google_Calendar`) —
   read-only upcoming events from a user's Google Calendar, surfaced on
