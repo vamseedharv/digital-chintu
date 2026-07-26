@@ -324,6 +324,31 @@ value with a real credential should also follow. A real Dashboard
 last remaining `PlaceholderWidget` tile, which — with no more callers —
 was deleted as dead code.
 
+`024_News` is also ✅ Done (see
+[docs/features/024_News.md](docs/features/024_News.md)) — the second
+Phase 5 feature, and the interesting counterpoint to `023`'s own
+precondition check: the brief asked whether this feature needs to reuse
+`023_Weather`'s secrets storage, and the answer, stated explicitly rather
+than assumed, is **no** — an RSS/Atom feed URL carries no credential of
+any kind, so there is nothing for `SecretsService` to store here. RSS was
+chosen deliberately over a paid/keyed news API (NewsAPI.org and similar)
+specifically to avoid reintroducing the very secrets-management need
+`023` had just resolved, for no real benefit over RSS on this feature's
+own "headline feed" scope — see `024`'s own "Provider decision."
+`news_feed_url` is a plain, clearable DB-overridable Setting (reusing
+`022`'s/`023`'s exact pattern), the entire configuration surface for this
+feature. `app/core/news/rss_provider.py`'s `RssNewsProvider` fetches the
+configured feed (`httpx`) and parses it with `feedparser` (BSD-2-Clause,
+the de facto standard RSS/Atom parser in Python — verified license and
+maintenance status before committing, same discipline `022`'s
+`icalendar`/`python-dateutil` check and `023`'s `cryptography` check
+already established). No new database table, no new Alembic migration —
+headlines have no persistence, the same "read-only integration" shape
+`034_Search`/`022_Google_Calendar` already established for themselves. A
+real Dashboard `NewsWidget` (headline list, each linking out to its
+source article in a new tab via `rel="noopener noreferrer"`) is a
+brand-new tile.
+
 ## Phase 6 — UI Depth
 
 `029_Notifications`, `030_Dynamic_UI`, `035_File_Manager`,

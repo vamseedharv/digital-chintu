@@ -9,6 +9,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- News (`backend/app/services/news_service.py`,
+  `backend/app/core/news/rss_provider.py`, `024_News`) — a headline feed
+  on the Dashboard from a user-supplied RSS/Atom feed URL, the second
+  Phase 5 (Media & Info) feature. Deliberately reintroduces **no** new
+  secrets-management surface — an RSS/Atom feed URL carries no
+  credential, so `023_Weather`'s `SecretsService` is not reused here (a
+  finding stated explicitly, not just assumed — see `024`'s own
+  "Precondition check"). RSS was chosen over a paid/keyed news API
+  (NewsAPI.org and similar) specifically to avoid reintroducing the
+  secrets-management need `023` had just resolved, for no functional
+  benefit over RSS on this feature's "headline feed" scope.
+  `app/core/news/rss_provider.py`'s `RssNewsProvider` fetches the
+  configured feed (`httpx`) and parses it with `feedparser`
+  (BSD-2-Clause, verified license/maintenance status before committing).
+  `news_feed_url` is a new, clearable DB-overridable Setting (reusing
+  `022_Google_Calendar`'s/`023_Weather`'s exact pattern) — no paired
+  Secret. No new database table or migration — headlines have no
+  persistence.
+- A real Dashboard `NewsWidget` (headline list, each linking out to its
+  source article in a new tab with `rel="noopener noreferrer"`, an
+  unconfigured/failed hint, an empty state) is a brand-new grid tile.
+  New Settings-page "News feed URL" field, clearable back to unset.
+- Backend tests: `test_rss_provider.py`, `test_news_service.py` (unit —
+  100% coverage on every new module), `test_news_api.py` (integration),
+  extended `test_settings_service.py`/`test_settings_api.py`. Frontend:
+  `NewsWidget.test.tsx`, extended `DashboardPage.test.tsx`/
+  `App.test.tsx`/`SettingsPage.test.tsx`.
 - Secrets management (`backend/app/services/secrets_service.py`,
   `backend/app/core/secrets/fernet_encryptor.py`, groundwork for Phase 5)
   — resolves `BACKLOG.md`'s "decide a secrets-management story before
