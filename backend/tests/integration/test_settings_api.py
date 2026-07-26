@@ -20,6 +20,7 @@ def test_get_settings_returns_env_defaults_when_nothing_is_overridden(client: Te
         "wake_word_sensitivity": 0.5,
         "stt_model": "tiny.en",
         "default_language": "en-US",
+        "google_calendar_ics_url": None,
     }
 
 
@@ -41,6 +42,7 @@ def test_patch_updates_app_name_and_returns_the_new_value(client: TestClient) ->
         "wake_word_sensitivity": 0.5,
         "stt_model": "tiny.en",
         "default_language": "en-US",
+        "google_calendar_ics_url": None,
     }
 
 
@@ -61,6 +63,7 @@ def test_patch_updates_default_theme_and_returns_the_new_value(client: TestClien
         "wake_word_sensitivity": 0.5,
         "stt_model": "tiny.en",
         "default_language": "en-US",
+        "google_calendar_ics_url": None,
     }
 
 
@@ -90,6 +93,7 @@ def test_a_partial_update_leaves_the_other_field_unchanged(client: TestClient) -
         "wake_word_sensitivity": 0.5,
         "stt_model": "tiny.en",
         "default_language": "en-US",
+        "google_calendar_ics_url": None,
     }
 
 
@@ -110,6 +114,7 @@ def test_an_empty_update_is_a_no_op(client: TestClient) -> None:
         "wake_word_sensitivity": 0.5,
         "stt_model": "tiny.en",
         "default_language": "en-US",
+        "google_calendar_ics_url": None,
     }
 
 
@@ -188,6 +193,7 @@ def test_skipping_onboarding_does_not_touch_app_name_or_theme(client: TestClient
         "wake_word_sensitivity": 0.5,
         "stt_model": "tiny.en",
         "default_language": "en-US",
+        "google_calendar_ics_url": None,
     }
 
 
@@ -446,6 +452,62 @@ def test_default_language_persists_across_requests(client: TestClient) -> None:
 
 def test_patch_rejects_a_malformed_default_language(client: TestClient) -> None:
     response = client.patch("/api/v1/settings", json={"default_language": "english"})
+
+    assert response.status_code == 422
+
+
+def test_google_calendar_ics_url_defaults_to_none(client: TestClient) -> None:
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["google_calendar_ics_url"] is None
+
+
+def test_patch_can_set_google_calendar_ics_url(client: TestClient) -> None:
+    response = client.patch(
+        "/api/v1/settings",
+        json={"google_calendar_ics_url": "https://calendar.google.com/calendar/ical/secret.ics"},
+    )
+
+    assert response.status_code == 200
+    assert (
+        response.json()["google_calendar_ics_url"]
+        == "https://calendar.google.com/calendar/ical/secret.ics"
+    )
+
+
+def test_google_calendar_ics_url_persists_across_requests(client: TestClient) -> None:
+    client.patch(
+        "/api/v1/settings", json={"google_calendar_ics_url": "https://example.com/cal.ics"}
+    )
+
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["google_calendar_ics_url"] == "https://example.com/cal.ics"
+
+
+def test_patch_can_clear_google_calendar_ics_url_by_sending_null(client: TestClient) -> None:
+    client.patch(
+        "/api/v1/settings", json={"google_calendar_ics_url": "https://example.com/cal.ics"}
+    )
+
+    response = client.patch("/api/v1/settings", json={"google_calendar_ics_url": None})
+
+    assert response.status_code == 200
+    assert response.json()["google_calendar_ics_url"] is None
+
+
+def test_omitting_google_calendar_ics_url_leaves_it_unchanged(client: TestClient) -> None:
+    client.patch(
+        "/api/v1/settings", json={"google_calendar_ics_url": "https://example.com/cal.ics"}
+    )
+
+    response = client.patch("/api/v1/settings", json={"app_name": "Jarvis"})
+
+    assert response.json()["google_calendar_ics_url"] == "https://example.com/cal.ics"
+
+
+def test_patch_rejects_a_blank_google_calendar_ics_url(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"google_calendar_ics_url": "   "})
 
     assert response.status_code == 422
 

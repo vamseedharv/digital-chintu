@@ -9,6 +9,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Google Calendar integration (`backend/app/services/calendar_service.py`,
+  `backend/app/core/calendar/ics_provider.py`, `022_Google_Calendar`) —
+  read-only upcoming events from a user's Google Calendar, surfaced on
+  the Dashboard, closing Phase 4 (Productivity). **The first feature
+  needing OAuth against a third-party provider** — rather than solving
+  secrets management ad hoc or pulling that decision forward a phase
+  early, this feature scoped itself to Google Calendar's own read-only
+  "secret address in iCal format" feed: no OAuth client, no access/
+  refresh token, no sign-in flow inside this app at all. See the feature
+  doc's "Precondition check" and `BACKLOG.md`'s updated secrets-management
+  item for the full reasoning.
+- `google_calendar_ics_url` is a new DB-overridable Setting (reusing
+  `008_Settings`'s mechanism exactly like `031_Voice_Settings` did) —
+  **the first Setting genuinely needing "clear it back to unset"**
+  semantics, extending the `X_provided` clearable-optional-field pattern
+  `019_Todo`/`020_Shopping_List`/`021_Notes` established for table
+  columns to `SettingsUpdate` itself for the first time, plus a new
+  `SettingsRepository.delete()` method.
+- `app/core/calendar/ics_provider.py`'s `IcsCalendarProvider` fetches and
+  parses the feed (`icalendar`, BSD-licensed) and expands `RRULE`
+  recurrence into concrete upcoming occurrences (`python-dateutil`,
+  Apache-2.0/BSD-3-Clause — deliberately not the more turnkey but
+  LGPL-3.0 `recurring-ical-events`), honoring `EXDATE` exclusions and
+  preserving each occurrence's original duration.
+- `GET /api/v1/calendar/status`, `GET /api/v1/calendar/events` —
+  `CalendarService` raises a single `CalendarUnavailable` for every
+  failure mode (not configured, or the feed fetch/parse failed),
+  mirroring `034_Search`'s `SearchUnavailable` fail-soft shape.
+- A real Dashboard `CalendarWidget` (upcoming events list, an
+  unconfigured/failed hint, a per-event "Remind me" button) is a
+  brand-new grid tile. "Remind me" reuses `017_Reminders`'s existing
+  `POST /api/v1/reminders` directly — zero backend changes needed for
+  that integration. A new Settings-page "Calendar" section holds the ICS
+  URL field.
+- Backend tests: `test_ics_provider.py`, `test_calendar_service.py`
+  (unit — 100% coverage on every new module), extended
+  `test_settings_service.py`, `test_calendar_api.py` (integration),
+  extended `test_settings_api.py`. Frontend: `CalendarWidget.test.tsx`,
+  extended `DashboardPage.test.tsx`/`App.test.tsx`/`SettingsPage.test.tsx`.
 - Notes (`backend/app/services/note_service.py`,
   `backend/app/repositories/note_repository.py`, `021_Notes`) —
   create/edit/delete free-text notes with an optional, clearable title

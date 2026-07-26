@@ -30,9 +30,9 @@ describe('DashboardPage', () => {
     vi.setSystemTime(new Date(2024, 0, 1, 9, 0, 0))
     // SearchWidget (034_Search), RemindersWidget (017_Reminders),
     // AlarmsWidget (018_Alarms), TodoWidget (019_Todo),
-    // ShoppingListWidget (020_Shopping_List), and NotesWidget
-    // (021_Notes) each fetch on mount — stubbed, URL-aware, so this
-    // suite never makes a real network call.
+    // ShoppingListWidget (020_Shopping_List), NotesWidget (021_Notes),
+    // and CalendarWidget (022_Google_Calendar) each fetch on mount —
+    // stubbed, URL-aware, so this suite never makes a real network call.
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation((url: string) => {
@@ -50,6 +50,9 @@ describe('DashboardPage', () => {
         }
         if (url.includes('/api/v1/notes')) {
           return Promise.resolve({ ok: true, json: async () => ({ notes: [] }) })
+        }
+        if (url.includes('/api/v1/calendar/events')) {
+          return Promise.resolve({ ok: true, json: async () => ({ events: [] }) })
         }
         return Promise.resolve({ ok: true, json: async () => ({ available: false }) })
       }),
@@ -81,6 +84,7 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Alarms' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'To-do' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Shopping list' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Calendar' })).toBeInTheDocument()
   })
 
   it('renders the real Shopping List widget, not a placeholder', async () => {

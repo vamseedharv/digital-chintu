@@ -124,6 +124,14 @@ export const en = {
     "Web search isn't configured for this assistant yet — ask an administrator to set SEARCH_PROVIDER_URL.",
   'dashboard.search.error': 'Something went wrong. Try again.',
   'dashboard.search.noResults': 'No results for "{{query}}".',
+  'dashboard.calendar.title': 'Calendar',
+  'dashboard.calendar.unavailable':
+    "Google Calendar isn't connected yet — add your calendar's secret iCal address in Settings.",
+  'dashboard.calendar.loadError': 'Could not load calendar events.',
+  'dashboard.calendar.empty': 'No upcoming events.',
+  'dashboard.calendar.remindMe': "Remind me about '{{title}}'",
+  'dashboard.calendar.reminderSet': 'Reminder set',
+  'dashboard.calendar.remindError': "Couldn't set a reminder.",
 
   'common.save': 'Save',
   'common.saved': 'Saved.',
@@ -181,6 +189,11 @@ export const en = {
   'settings.ttsVoice.description':
     "A Piper voice name, e.g. 'en_US-lessac-low' — browse voices at huggingface.co/rhasspy/piper-voices.",
   'settings.ttsVoice.recommended': 'Recommended for this language: {{voices}}.',
+  'settings.calendarHeading': 'Calendar',
+  'settings.googleCalendarIcsUrl.label': 'Google Calendar iCal address',
+  'settings.googleCalendarIcsUrl.description':
+    "Your calendar's secret iCal address (Google Calendar settings → Settings for my calendars → Secret address in iCal format). Read-only and revocable — leave blank to disable.",
+  'settings.googleCalendarIcsUrl.placeholder': 'https://calendar.google.com/calendar/ical/…',
 
   'onboarding.welcome': 'Welcome',
   'onboarding.intro':
@@ -350,6 +363,14 @@ export const es = {
     'La búsqueda web aún no está configurada para este asistente — pide a un administrador que configure SEARCH_PROVIDER_URL.',
   'dashboard.search.error': 'Algo salió mal. Inténtalo de nuevo.',
   'dashboard.search.noResults': 'Sin resultados para "{{query}}".',
+  'dashboard.calendar.title': 'Calendario',
+  'dashboard.calendar.unavailable':
+    'Google Calendar aún no está conectado — añade la dirección secreta iCal de tu calendario en Ajustes.',
+  'dashboard.calendar.loadError': 'No se pudieron cargar los eventos del calendario.',
+  'dashboard.calendar.empty': 'No hay próximos eventos.',
+  'dashboard.calendar.remindMe': "Recuérdame '{{title}}'",
+  'dashboard.calendar.reminderSet': 'Recordatorio creado',
+  'dashboard.calendar.remindError': 'No se pudo crear el recordatorio.',
 
   'common.save': 'Guardar',
   'common.saved': 'Guardado.',
@@ -407,6 +428,11 @@ export const es = {
   'settings.ttsVoice.description':
     "Un nombre de voz de Piper, p. ej. 'en_US-lessac-low' — explora voces en huggingface.co/rhasspy/piper-voices.",
   'settings.ttsVoice.recommended': 'Recomendadas para este idioma: {{voices}}.',
+  'settings.calendarHeading': 'Calendario',
+  'settings.googleCalendarIcsUrl.label': 'Dirección iCal de Google Calendar',
+  'settings.googleCalendarIcsUrl.description':
+    "La dirección secreta iCal de tu calendario (Ajustes de Google Calendar → Configuración de mis calendarios → Dirección secreta en formato iCal). Solo lectura y revocable — déjalo en blanco para desactivarlo.",
+  'settings.googleCalendarIcsUrl.placeholder': 'https://calendar.google.com/calendar/ical/…',
 
   'onboarding.welcome': 'Bienvenido',
   'onboarding.intro':

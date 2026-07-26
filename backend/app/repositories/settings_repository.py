@@ -27,3 +27,15 @@ class SettingsRepository:
         else:
             model.value = value
         self._db.commit()
+
+    def delete(self, key: str) -> None:
+        """Removes a key's override row entirely, so `get_effective_settings()`
+        falls back to the env-driven default again — a row's *absence* is
+        the table's own "no override" convention (see `SettingModel`'s own
+        docstring). Used by `022_Google_Calendar`'s clearable
+        `google_calendar_ics_url`, the first setting genuinely un-settable
+        back to "no override", not just re-settable to a different value."""
+        model = self._db.get(SettingModel, key)
+        if model is not None:
+            self._db.delete(model)
+            self._db.commit()

@@ -49,6 +49,23 @@ feature exists yet (nothing today requires a user account or API key).
   can currently read or erase it, an accepted limitation until real auth/
   `037_User_Profiles` exists, not one this feature could fix on its own.
 
+- **Google Calendar integration (`022_Google_Calendar`) deliberately
+  avoids OAuth, so it does not trigger the "secrets-management story
+  before Phase 5" item below.** This was flagged as the first feature
+  needing OAuth against a third-party provider; rather than solving
+  secrets management ad hoc or pulling that decision forward, the feature
+  scoped itself to Google Calendar's own read-only "secret address in
+  iCal format" feed — a plain HTTPS URL with no OAuth client, no access/
+  refresh token, and no sign-in flow inside this app. It's stored as a
+  regular DB-overridable Setting (`google_calendar_ics_url`, reusing
+  `008_Settings`'s mechanism), which is a reasonable fit for this
+  specific credential shape — read-only, user-revocable by regenerating
+  the URL in Google's own UI, scoped to exactly one calendar — but is
+  **not** a general secrets-management solution. The "before Phase 5"
+  item in `BACKLOG.md` remains open: whichever Phase 5 integration first
+  needs a real OAuth access/refresh token pair (`025_Spotify` is the
+  likely candidate) still needs this decided from scratch.
+
 ## Not implemented yet
 
 - No authentication/authorization on any endpoint — everything under

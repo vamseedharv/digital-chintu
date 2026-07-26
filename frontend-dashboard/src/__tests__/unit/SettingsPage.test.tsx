@@ -29,6 +29,7 @@ const baseSettings: SettingsResponse = {
   wake_word_sensitivity: 0.5,
   stt_model: 'tiny.en',
   default_language: 'en-US',
+  google_calendar_ics_url: null,
 }
 
 function okResponse(data: SettingsResponse) {
@@ -128,6 +129,7 @@ describe('SettingsPage', () => {
       default_language: 'en-US',
       tts_enabled: true,
       tts_voice: 'en_US-lessac-low',
+      google_calendar_ics_url: null,
     })
   })
 
@@ -292,6 +294,92 @@ describe('SettingsPage', () => {
 
     const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
     expect(JSON.parse(requestInit.body as string)).toMatchObject({ tts_voice: 'en_US-amy-medium' })
+  })
+
+  it('populates the calendar section with the fetched settings', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        okResponse({
+          ...baseSettings,
+          google_calendar_ics_url: 'https://calendar.google.com/calendar/ical/secret.ics',
+        }),
+      ),
+    )
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Google Calendar iCal address')).toHaveValue(
+        'https://calendar.google.com/calendar/ical/secret.ics',
+      )
+    })
+  })
+
+  it('saves a newly-entered calendar feed URL', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse(baseSettings))
+      .mockResolvedValueOnce(
+        okResponse({
+          ...baseSettings,
+          google_calendar_ics_url: 'https://calendar.google.com/calendar/ical/secret.ics',
+        }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.type(
+      screen.getByLabelText('Google Calendar iCal address'),
+      'https://calendar.google.com/calendar/ical/secret.ics',
+    )
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({
+      google_calendar_ics_url: 'https://calendar.google.com/calendar/ical/secret.ics',
+    })
+  })
+
+  it('clears the calendar feed URL by saving a blank field as null', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        okResponse({ ...baseSettings, google_calendar_ics_url: 'https://example.com/cal.ics' }),
+      )
+      .mockResolvedValueOnce(okResponse({ ...baseSettings, google_calendar_ics_url: null }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Google Calendar iCal address')).toHaveValue(
+        'https://example.com/cal.ics',
+      )
+    })
+
+    await user.clear(screen.getByLabelText('Google Calendar iCal address'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({
+      google_calendar_ics_url: null,
+    })
   })
 
   it('links to /onboarding so setup can be re-run', async () => {

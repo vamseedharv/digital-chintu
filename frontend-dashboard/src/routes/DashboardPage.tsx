@@ -2,6 +2,7 @@ import { useOutletContext } from 'react-router'
 import { CloudSun } from 'lucide-react'
 import type { AppShellContext } from '../app/AppShell'
 import { AlarmsWidget } from '../components/dashboard/AlarmsWidget'
+import { CalendarWidget } from '../components/dashboard/CalendarWidget'
 import { ClockWidget } from '../components/dashboard/ClockWidget'
 import { GreetingWidget } from '../components/dashboard/GreetingWidget'
 import { PlaceholderWidget } from '../components/dashboard/PlaceholderWidget'
@@ -35,6 +36,7 @@ export function DashboardPage() {
         <TodoWidget />
         <ShoppingListWidget />
         <NotesWidget />
+        <CalendarWidget />
       </div>
     </div>
   )

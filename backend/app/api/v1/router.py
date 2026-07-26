@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
     alarms,
+    calendar,
     config,
     context,
     conversation,
@@ -38,3 +39,4 @@ api_router.include_router(alarms.router, tags=["alarms"])
 api_router.include_router(todos.router, tags=["todos"])
 api_router.include_router(shopping.router, tags=["shopping"])
 api_router.include_router(notes.router, tags=["notes"])
+api_router.include_router(calendar.router, tags=["calendar"])

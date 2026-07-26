@@ -26,6 +26,7 @@ export interface SettingsResponse {
   wake_word_sensitivity: number
   stt_model: SttModel
   default_language: string
+  google_calendar_ics_url: string | null
 }
 
 export interface SettingsUpdate {
@@ -40,6 +41,12 @@ export interface SettingsUpdate {
   wake_word_sensitivity?: number
   stt_model?: SttModel
   default_language?: string
+  // Unlike every other field here, `null` is a real, intentional value —
+  // "clear the configured feed" — not "leave unchanged" (that's simply
+  // omitting the key). Mirrors the backend's own
+  // `_google_calendar_ics_url_from_body`'s model_fields_set check; see
+  // backend/app/api/v1/endpoints/settings.py.
+  google_calendar_ics_url?: string | null
 }
 
 export function fetchSettings(): Promise<SettingsResponse> {

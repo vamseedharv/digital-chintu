@@ -1,11 +1,23 @@
 """Read/write runtime settings — a DB-backed override layer on top of the
 env-driven defaults in app.core.config.Settings. `app_name`, `default_theme`,
 `onboarding_complete`, `wake_word_enabled`, `stt_enabled`, `tts_enabled`,
-`tts_voice`, `wake_word_model`, `wake_word_sensitivity`, `stt_model`, and
-`default_language` are managed here (`wake_word` itself is read-only/derived,
-not independently overridable — see docs/features/011_Wake_Word.md); see
-docs/features/008_Settings.md and docs/features/031_Voice_Settings.md for
-what's deliberately out of scope."""
+`tts_voice`, `wake_word_model`, `wake_word_sensitivity`, `stt_model`,
+`default_language`, and `google_calendar_ics_url` are managed here
+(`wake_word` itself is read-only/derived, not independently overridable —
+see docs/features/011_Wake_Word.md); see docs/features/008_Settings.md,
+docs/features/031_Voice_Settings.md, and docs/features/022_Google_Calendar.md
+for what's deliberately out of scope.
+
+`google_calendar_ics_url` is the first setting that's genuinely
+*clearable* — every other field's `None` in `SettingsUpdate` means "don't
+change this", but disconnecting a calendar is a real, intentional action.
+`_google_calendar_ics_url_from_body` uses Pydantic's `model_fields_set` to
+distinguish "the field was omitted" from "explicitly sent as null", the
+same technique `019_Todo`'s `due_at`/`020_Shopping_List`'s `quantity`/
+`021_Notes`' `title` already use for their own clearable fields — applied
+here to `SettingsUpdate` for the first time, without changing any
+existing field's "omitted = unchanged" behavior.
+"""
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
@@ -34,12 +46,13 @@ class SettingsResponse(BaseModel):
     wake_word_sensitivity: float
     stt_model: SttModel
     default_language: str
+    google_calendar_ics_url: str | None
 
 
 class SettingsUpdate(BaseModel):
     """Partial update — omitted fields are left unchanged. `None` means
-    "don't change this field", not "clear it"; there's no concept of an
-    unset assistant name or theme to clear it to."""
+    "don't change this field", not "clear it", for every field *except*
+    `google_calendar_ics_url` — see this module's own docstring."""
 
     app_name: str | None = None
     default_theme: Theme | None = None
@@ -52,6 +65,7 @@ class SettingsUpdate(BaseModel):
     wake_word_sensitivity: float | None = Field(default=None, ge=0.0, le=1.0)
     stt_model: SttModel | None = None
     default_language: str | None = None
+    google_calendar_ics_url: str | None = None
 
     @field_validator("app_name")
     @classmethod
@@ -68,6 +82,20 @@ class SettingsUpdate(BaseModel):
     def _valid_default_language(cls, value: str | None) -> str | None:
         return validate_language_tag(value, "default_language") if value is not None else None
 
+    @field_validator("google_calendar_ics_url")
+    @classmethod
+    def _valid_google_calendar_ics_url(cls, value: str | None) -> str | None:
+        return (
+            validate_short_text(value, "google_calendar_ics_url", max_length=500)
+            if value is not None
+            else None
+        )
+
+
+def _google_calendar_ics_url_from_body(body: SettingsUpdate) -> tuple[str | None, bool]:
+    provided = "google_calendar_ics_url" in body.model_fields_set
+    return body.google_calendar_ics_url, provided
+
 
 def _to_response(effective: EffectiveSettings) -> SettingsResponse:
     return SettingsResponse(
@@ -83,6 +111,7 @@ def _to_response(effective: EffectiveSettings) -> SettingsResponse:
         wake_word_sensitivity=effective.wake_word_sensitivity,
         stt_model=effective.stt_model,
         default_language=effective.default_language,
+        google_calendar_ics_url=effective.google_calendar_ics_url,
     )
 
 
@@ -120,5 +149,8 @@ def update_settings_endpoint(
         service.update_stt_model(update.stt_model)
     if update.default_language is not None:
         service.update_default_language(update.default_language)
+    ics_url, ics_url_provided = _google_calendar_ics_url_from_body(update)
+    if ics_url_provided:
+        service.update_google_calendar_ics_url(ics_url)
 
     return _to_response(service.get_effective_settings())

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.router import api_router
 from app.core.alarms.runtime import AlarmRuntime
+from app.core.calendar.ics_provider import IcsCalendarProvider
 from app.core.config import get_settings
 from app.core.intent.runtime import IntentRouterRuntime
 from app.core.logging import configure_logging
@@ -29,6 +30,7 @@ from app.domain.shopping import ShoppingItem
 from app.repositories.settings_repository import SettingsRepository
 from app.repositories.shopping_item_repository import ShoppingItemRepository
 from app.services.builtin_intents import register_builtin_intents
+from app.services.calendar_service import CalendarService
 from app.services.intent_router_service import IntentRouterService
 from app.services.search_service import SearchService
 from app.services.session_memory_service import SessionMemoryService
@@ -315,6 +317,21 @@ def create_app() -> FastAPI:
     )
     app.state.search_service = SearchService(
         search_provider, max_results=settings.search_max_results
+    )
+
+    # Read-only Google Calendar integration (022_Google_Calendar). Same
+    # "no lifecycle to start/stop" reasoning as search_service above — a
+    # plain request/response HTTP fetch, no background task or event-bus
+    # subscription. The provider itself carries no URL (unlike
+    # SearxngSearchProvider's fixed base_url): a calendar feed URL is a
+    # per-household, DB-overridable Setting that can change at runtime,
+    # resolved fresh per request by app/api/v1/endpoints/calendar.py and
+    # passed into CalendarService.get_upcoming_events() at call time —
+    # see app/services/calendar_service.py's own docstring.
+    app.state.calendar_service = CalendarService(
+        IcsCalendarProvider(timeout_seconds=settings.calendar_timeout_seconds),
+        lookahead_days=settings.calendar_lookahead_days,
+        max_events=settings.calendar_max_events,
     )
 
     # Registration only stores callables — no DB access happens here either,

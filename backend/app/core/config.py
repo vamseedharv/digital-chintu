@@ -208,6 +208,28 @@ class Settings(BaseSettings):
     session_memory_max_turns: int = Field(default=10, ge=1, le=100)
     session_memory_ttl_seconds: float = Field(default=300.0, ge=1.0)
 
+    # Read-only Google Calendar integration (docs/features/022_Google_
+    # Calendar.md) via a calendar's "secret address in iCal format" feed
+    # URL — deliberately not OAuth (see that doc's "Precondition check":
+    # this repo has no real secrets-management story yet, and BACKLOG.md
+    # scopes that decision to "before Phase 5" — bringing OAuth token
+    # storage forward one phase early would mean solving it ad hoc).
+    # `google_calendar_ics_url` is DB-overridable (see domain/settings.py)
+    # unlike `search_provider_url` above: a calendar feed is a personal
+    # choice ("whose calendar"), not a deployment one, the same
+    # "genuine per-deployment preference" reasoning `tts_voice` already
+    # established for itself. `None` (the only sensible default — there's
+    # no non-empty calendar URL to default to) means the feature is
+    # disabled: GET /api/v1/calendar/status reports why, GET
+    # /api/v1/calendar/events returns 503. `calendar_lookahead_days`/
+    # `calendar_max_events`/`calendar_timeout_seconds` are env-only
+    # deployment knobs, the same tier as `search_max_results`/
+    # `search_timeout_seconds`.
+    google_calendar_ics_url: str | None = None
+    calendar_lookahead_days: int = Field(default=14, ge=1, le=90)
+    calendar_max_events: int = Field(default=10, ge=1, le=50)
+    calendar_timeout_seconds: float = Field(default=10.0, ge=1.0, le=30.0)
+
     plugins_dir: str = "../plugins"
     # Comma-separated allow-list of plugin slugs. Empty/unset means "every
     # discovered plugin is enabled" — deliberately not deny-by-default like
@@ -230,6 +252,15 @@ class Settings(BaseSettings):
     def _search_provider_url_not_blank_when_set(cls, value: str | None) -> str | None:
         return (
             validate_short_text(value, "search_provider_url", max_length=500)
+            if value is not None
+            else None
+        )
+
+    @field_validator("google_calendar_ics_url")
+    @classmethod
+    def _google_calendar_ics_url_not_blank_when_set(cls, value: str | None) -> str | None:
+        return (
+            validate_short_text(value, "google_calendar_ics_url", max_length=500)
             if value is not None
             else None
         )

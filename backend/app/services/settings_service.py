@@ -50,6 +50,9 @@ class SettingsService:
             SttModel(stt_model_override) if stt_model_override is not None else defaults.stt_model
         )
         default_language = overrides.get(SettingKey.DEFAULT_LANGUAGE, defaults.default_language)
+        google_calendar_ics_url = overrides.get(
+            SettingKey.GOOGLE_CALENDAR_ICS_URL, defaults.google_calendar_ics_url
+        )
 
         return EffectiveSettings(
             app_name=app_name,
@@ -64,6 +67,7 @@ class SettingsService:
             wake_word_sensitivity=wake_word_sensitivity,
             stt_model=stt_model,
             default_language=default_language,
+            google_calendar_ics_url=google_calendar_ics_url,
         )
 
     @staticmethod
@@ -111,3 +115,16 @@ class SettingsService:
     def update_default_language(self, value: str) -> None:
         validated = validate_language_tag(value, "default_language")
         self._repository.set(SettingKey.DEFAULT_LANGUAGE, validated)
+
+    def update_google_calendar_ics_url(self, value: str | None) -> None:
+        """Unlike every other `update_*` here, `value=None` is a real,
+        intentional action — "disconnect the calendar, fall back to
+        disabled" — not "leave it unchanged" (the endpoint layer is
+        responsible for only calling this when the field was genuinely
+        provided in the request; see
+        app/api/v1/endpoints/settings.py's `_google_calendar_ics_url_from_body`)."""
+        if value is None:
+            self._repository.delete(SettingKey.GOOGLE_CALENDAR_ICS_URL)
+            return
+        validated = validate_short_text(value, "google_calendar_ics_url", max_length=500)
+        self._repository.set(SettingKey.GOOGLE_CALENDAR_ICS_URL, validated)

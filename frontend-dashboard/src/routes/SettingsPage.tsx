@@ -27,6 +27,7 @@ export function SettingsPage() {
   const [languageDraft, setLanguageDraft] = useState('')
   const [ttsEnabledDraft, setTtsEnabledDraft] = useState(true)
   const [ttsVoiceDraft, setTtsVoiceDraft] = useState('')
+  const [icsUrlDraft, setIcsUrlDraft] = useState('')
 
   useEffect(() => {
     if (state.kind === 'success') {
@@ -40,11 +41,13 @@ export function SettingsPage() {
       setLanguageDraft(state.data.default_language)
       setTtsEnabledDraft(state.data.tts_enabled)
       setTtsVoiceDraft(state.data.tts_voice)
+      setIcsUrlDraft(state.data.google_calendar_ics_url ?? '')
     }
   }, [state])
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    const trimmedIcsUrl = icsUrlDraft.trim()
     void save({
       app_name: appNameDraft,
       default_theme: themeDraft,
@@ -56,6 +59,9 @@ export function SettingsPage() {
       default_language: languageDraft,
       tts_enabled: ttsEnabledDraft,
       tts_voice: ttsVoiceDraft,
+      // An empty field means "clear it" (a real null), not "leave
+      // unchanged" — see SettingsUpdate's own field comment.
+      google_calendar_ics_url: trimmedIcsUrl ? trimmedIcsUrl : null,
     })
   }
 
@@ -224,6 +230,20 @@ export function SettingsPage() {
                 {t('settings.ttsVoice.recommended', { voices: recommendedVoices.join(', ') })}
               </Text>
             )}
+          </Card>
+
+          <Card className="space-y-4">
+            <Heading level={2}>{t('settings.calendarHeading')}</Heading>
+
+            <TextField
+              label={t('settings.googleCalendarIcsUrl.label')}
+              description={t('settings.googleCalendarIcsUrl.description')}
+              value={icsUrlDraft}
+              onChange={(event) => setIcsUrlDraft(event.target.value)}
+              placeholder={t('settings.googleCalendarIcsUrl.placeholder')}
+              maxLength={500}
+              type="url"
+            />
           </Card>
 
           <div className="flex items-center gap-3">

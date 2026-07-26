@@ -142,3 +142,45 @@ def test_update_default_language_rejects_a_malformed_tag(db_session: Session) ->
 
     with pytest.raises(ValueError, match="BCP-47-style tag"):
         service.update_default_language("english")
+
+
+def test_effective_settings_default_google_calendar_ics_url_to_none(db_session: Session) -> None:
+    service = _service(db_session)
+
+    assert service.get_effective_settings().google_calendar_ics_url is None
+
+
+def test_update_google_calendar_ics_url_is_reflected_in_effective_settings(
+    db_session: Session,
+) -> None:
+    service = _service(db_session)
+
+    service.update_google_calendar_ics_url("https://calendar.google.com/calendar/ical/secret.ics")
+
+    assert (
+        service.get_effective_settings().google_calendar_ics_url
+        == "https://calendar.google.com/calendar/ical/secret.ics"
+    )
+
+
+def test_update_google_calendar_ics_url_can_be_cleared_back_to_none(db_session: Session) -> None:
+    service = _service(db_session)
+    service.update_google_calendar_ics_url("https://example.com/cal.ics")
+
+    service.update_google_calendar_ics_url(None)
+
+    assert service.get_effective_settings().google_calendar_ics_url is None
+
+
+def test_update_google_calendar_ics_url_rejects_a_blank_value(db_session: Session) -> None:
+    service = _service(db_session)
+
+    with pytest.raises(ValueError, match="must not be blank"):
+        service.update_google_calendar_ics_url("   ")
+
+
+def test_update_google_calendar_ics_url_rejects_an_overly_long_value(db_session: Session) -> None:
+    service = _service(db_session)
+
+    with pytest.raises(ValueError, match="500 characters or fewer"):
+        service.update_google_calendar_ics_url("https://example.com/" + "x" * 500)

@@ -107,7 +107,18 @@ section; not dated commitments.
   `pip`/`npm` dependencies for known CVEs).
 - [ ] Decide a secrets-management story before Phase 5 (Media & Info)
   integrations need API keys/OAuth tokens — plain `.env` won't be
-  appropriate for multi-user or shared deployments.
+  appropriate for multi-user or shared deployments. **Still open**:
+  `022_Google_Calendar` was flagged as the first feature needing OAuth
+  against a third-party provider, and deliberately scoped itself to
+  Google Calendar's read-only "secret address in iCal format" feed
+  instead — no OAuth client, no access/refresh token — precisely to avoid
+  needing to resolve this item early. That feed URL is stored as a plain
+  DB-overridable Setting (reusing `008_Settings`'s existing mechanism),
+  which is reasonable for a read-only, user-revocable, single-calendar-
+  scoped credential but is **not** a general answer for a real OAuth
+  token pair — see `022`'s own "Precondition check" for the full
+  reasoning. Whatever Phase 5 integration needs real OAuth first
+  (`025_Spotify` is the most likely candidate) still needs this decided.
 
 ## 004 Backend Core — remaining gaps (newly tracked, not blocking)
 

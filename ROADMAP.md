@@ -149,7 +149,7 @@ runtime dependency (no native library, no GPL/CC-NC licensing concern),
 so there's no `pip install '.[voice]'`-style package opt-in, only a
 configuration one.
 
-## Phase 4 — Productivity — 🔄 In progress
+## Phase 4 — Productivity — ✅ Done
 
 `017_Reminders` is ✅ Done (see
 [docs/features/017_Reminders.md](docs/features/017_Reminders.md)) — the
@@ -251,7 +251,33 @@ feature's behavior beyond what was actually asked) applied here to
 search-as-you-type, inline edit, delete) is a brand-new tile — no prior
 placeholder existed for notes.
 
-`022_Google_Calendar` hasn't started.
+`022_Google_Calendar` is also ✅ Done (see
+[docs/features/022_Google_Calendar.md](docs/features/022_Google_Calendar.md))
+— **the first feature needing OAuth against a third-party provider**, and
+the brief was explicit that this arrives one phase early
+([BACKLOG.md](BACKLOG.md) tracks "decide a secrets-management story
+before Phase 5"). Rather than solving that story ad hoc or pulling it
+forward, this feature scoped itself to Google Calendar's own read-only
+"secret address in iCal format" feed — no OAuth client, no access/refresh
+token, no user sign-in flow inside this app at all — reasoning through
+why that's a meaningfully lower-sensitivity credential than an OAuth
+token in the feature doc's own "Precondition check." The feed URL is
+stored as a plain, DB-overridable Setting (`google_calendar_ics_url`,
+reusing `008_Settings`'s mechanism exactly like `031_Voice_Settings`
+did), **the first Setting genuinely needing "clear it back to unset"
+semantics** — extending the `X_provided` clearable-optional-field pattern
+`019_Todo`/`020_Shopping_List`/`021_Notes` established for table columns
+to `SettingsUpdate` itself for the first time, plus a new
+`SettingsRepository.delete()` method. `app/core/calendar/ics_provider.py`
+parses the feed (`icalendar`, BSD) and expands `RRULE` recurrence
+(`python-dateutil`, Apache-2.0/BSD-3-Clause — deliberately not the more
+turnkey but LGPL-3.0 `recurring-ical-events`) into concrete upcoming
+occurrences. A real Dashboard `CalendarWidget` (upcoming events list, a
+per-event "Remind me" button) is a brand-new tile; "Remind me" reuses
+`017_Reminders`'s existing `POST /api/v1/reminders` directly — zero
+backend changes needed for that integration. `BACKLOG.md`'s
+secrets-management item remains open and unresolved by this feature —
+see its own annotation there. **This closes Phase 4.**
 
 ## Phase 5 — Media & Info
 

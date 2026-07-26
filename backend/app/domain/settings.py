@@ -29,6 +29,11 @@ class SettingKey(StrEnum):
     WAKE_WORD_SENSITIVITY = "wake_word_sensitivity"
     STT_MODEL = "stt_model"
     DEFAULT_LANGUAGE = "default_language"
+    # 022_Google_Calendar: a per-household calendar feed URL, the same
+    # DB-override-with-env-fallback tier as tts_voice above (a genuine
+    # personal preference, not a deployment-wide choice like
+    # SEARCH_PROVIDER_URL, which has no DB override of its own).
+    GOOGLE_CALENDAR_ICS_URL = "google_calendar_ics_url"
 
 
 @dataclass(frozen=True)
@@ -55,7 +60,13 @@ class EffectiveSettings:
     if one exists, else the env default — extending it to the remaining
     voice-pipeline knobs that were previously env-only. `wake_word` itself
     (the cosmetic derived phrase) is unchanged: still not independently
-    overridable, see docs/features/011_Wake_Word.md."""
+    overridable, see docs/features/011_Wake_Word.md.
+
+    `google_calendar_ics_url` (`022_Google_Calendar`) also follows
+    `tts_voice`'s pattern — a DB override if one exists, else the env
+    default (which is always `None`, since there's no sensible non-empty
+    calendar URL to default to). `None` means the calendar integration is
+    disabled."""
 
     app_name: str
     default_theme: Theme
@@ -69,3 +80,4 @@ class EffectiveSettings:
     wake_word_sensitivity: float
     stt_model: SttModel
     default_language: str
+    google_calendar_ics_url: str | None
