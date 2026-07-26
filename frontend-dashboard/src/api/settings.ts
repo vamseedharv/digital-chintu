@@ -11,6 +11,22 @@ export type WakeWordModel = 'alexa' | 'hey_mycroft' | 'hey_jarvis' | 'hey_rhassp
 // backend/app/core/config.py's SttModel.
 export type SttModel = 'tiny' | 'tiny.en' | 'base' | 'base.en' | 'small' | 'small.en'
 
+// The dashboard's named accent-hue palette — see backend/app/core/config.py's
+// ColorTheme and src/theme/AppearanceProvider.tsx.
+export type ColorTheme =
+  | 'aurora_violet'
+  | 'sunset_amber'
+  | 'emerald_ocean'
+  | 'rose_nebula'
+  | 'cyber_lime'
+  | 'midnight_sapphire'
+
+// See backend/app/core/config.py's GlowIntensity.
+export type GlowIntensity = 'subtle' | 'balanced' | 'neon'
+
+// See backend/app/core/config.py's MotionEnergy.
+export type MotionEnergy = 'calm' | 'dynamic'
+
 export interface SettingsResponse {
   app_name: string
   default_theme: ThemePreference
@@ -26,6 +42,10 @@ export interface SettingsResponse {
   wake_word_sensitivity: number
   stt_model: SttModel
   default_language: string
+  color_theme: ColorTheme
+  glow_intensity: GlowIntensity
+  motion_energy: MotionEnergy
+  photo_frame_enabled: boolean
 }
 
 export interface SettingsUpdate {
@@ -40,6 +60,10 @@ export interface SettingsUpdate {
   wake_word_sensitivity?: number
   stt_model?: SttModel
   default_language?: string
+  color_theme?: ColorTheme
+  glow_intensity?: GlowIntensity
+  motion_energy?: MotionEnergy
+  photo_frame_enabled?: boolean
 }
 
 export function fetchSettings(): Promise<SettingsResponse> {

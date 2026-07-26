@@ -6,6 +6,7 @@ import { useReminders } from '../../api/useReminders'
 import { INTL_TAG } from '../../i18n/translations'
 import { useTranslation } from '../../i18n/useTranslation'
 import { Button } from '../ui/Button'
+import type { IconBadgeAccent } from '../ui/IconBadge'
 import { Text } from '../ui/Text'
 import { WidgetCard } from './WidgetCard'
 
@@ -140,7 +141,7 @@ function ReminderRow({ reminder, onToggleComplete, onDelete, onSave }: ReminderR
 // 017_Reminders' dashboard entry point — a real, functioning widget (not
 // a PlaceholderWidget) since reminders are actually implemented in this
 // pass, unlike To-do/Shopping list still above it on the grid.
-export function RemindersWidget() {
+export function RemindersWidget({ accent }: { accent?: IconBadgeAccent }) {
   const { t } = useTranslation()
   const { state, create, update, remove } = useReminders()
   const [title, setTitle] = useState('')
@@ -156,7 +157,7 @@ export function RemindersWidget() {
   }
 
   return (
-    <WidgetCard icon={Bell} title={t('dashboard.reminders.title')}>
+    <WidgetCard icon={Bell} title={t('dashboard.reminders.title')} accent={accent}>
       <form onSubmit={handleSubmit} className="flex flex-wrap gap-2">
         <input
           value={title}

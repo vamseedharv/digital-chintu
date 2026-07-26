@@ -4,9 +4,14 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'bg-brand-600 text-white hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400',
+  // A solid (not translucent) fill, unlike the glow-only theme-accent-1-*
+  // utilities in index.css — a button needs real background contrast for
+  // its white text, so this computes its own opaque oklch color from the
+  // same --theme-h1 hue var rather than reusing those utilities directly.
+  primary:
+    'bg-[oklch(0.55_0.18_var(--theme-h1))] text-white shadow-[0_0_20px_-6px_oklch(0.55_0.18_var(--theme-h1)/0.6)] hover:bg-[oklch(0.48_0.19_var(--theme-h1))] hover:shadow-[0_0_24px_-4px_oklch(0.55_0.18_var(--theme-h1)/0.7)] dark:bg-[oklch(0.62_0.16_var(--theme-h1))] dark:hover:bg-[oklch(0.68_0.15_var(--theme-h1))]',
   secondary:
-    'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700',
+    'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-brand-400/30 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700',
   ghost: 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800',
 }
 

@@ -3,7 +3,15 @@ of each managed setting (a DB override if one exists, otherwise the
 env-driven default) and validates new values before they're persisted.
 """
 
-from app.core.config import SttModel, Theme, WakeWordModel, get_settings
+from app.core.config import (
+    ColorTheme,
+    GlowIntensity,
+    MotionEnergy,
+    SttModel,
+    Theme,
+    WakeWordModel,
+    get_settings,
+)
 from app.core.validation import validate_language_tag, validate_short_text
 from app.domain.settings import EffectiveSettings, SettingKey
 from app.repositories.settings_repository import SettingsRepository
@@ -51,6 +59,28 @@ class SettingsService:
         )
         default_language = overrides.get(SettingKey.DEFAULT_LANGUAGE, defaults.default_language)
 
+        color_theme_override = overrides.get(SettingKey.COLOR_THEME)
+        color_theme = (
+            ColorTheme(color_theme_override)
+            if color_theme_override is not None
+            else defaults.color_theme
+        )
+        glow_intensity_override = overrides.get(SettingKey.GLOW_INTENSITY)
+        glow_intensity = (
+            GlowIntensity(glow_intensity_override)
+            if glow_intensity_override is not None
+            else defaults.glow_intensity
+        )
+        motion_energy_override = overrides.get(SettingKey.MOTION_ENERGY)
+        motion_energy = (
+            MotionEnergy(motion_energy_override)
+            if motion_energy_override is not None
+            else defaults.motion_energy
+        )
+        photo_frame_enabled = self._bool_override(
+            overrides, SettingKey.PHOTO_FRAME_ENABLED, default=defaults.photo_frame_enabled
+        )
+
         return EffectiveSettings(
             app_name=app_name,
             default_theme=default_theme,
@@ -64,6 +94,10 @@ class SettingsService:
             wake_word_sensitivity=wake_word_sensitivity,
             stt_model=stt_model,
             default_language=default_language,
+            color_theme=color_theme,
+            glow_intensity=glow_intensity,
+            motion_energy=motion_energy,
+            photo_frame_enabled=photo_frame_enabled,
         )
 
     @staticmethod
@@ -111,3 +145,15 @@ class SettingsService:
     def update_default_language(self, value: str) -> None:
         validated = validate_language_tag(value, "default_language")
         self._repository.set(SettingKey.DEFAULT_LANGUAGE, validated)
+
+    def update_color_theme(self, value: ColorTheme) -> None:
+        self._repository.set(SettingKey.COLOR_THEME, value.value)
+
+    def update_glow_intensity(self, value: GlowIntensity) -> None:
+        self._repository.set(SettingKey.GLOW_INTENSITY, value.value)
+
+    def update_motion_energy(self, value: MotionEnergy) -> None:
+        self._repository.set(SettingKey.MOTION_ENERGY, value.value)
+
+    def update_photo_frame_enabled(self, value: bool) -> None:
+        self._repository.set(SettingKey.PHOTO_FRAME_ENABLED, "true" if value else "false")

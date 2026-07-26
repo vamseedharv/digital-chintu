@@ -54,6 +54,38 @@ class SttModel(StrEnum):
     SMALL_EN = "small.en"
 
 
+class ColorTheme(StrEnum):
+    """The dashboard's named accent-hue palette — purely a presentation
+    choice (each maps to a two-hue CSS gradient pair in the frontend), no
+    backend behavior depends on it. See docs/architecture/09_UI_DESIGN_SYSTEM.md."""
+
+    AURORA_VIOLET = "aurora_violet"
+    SUNSET_AMBER = "sunset_amber"
+    EMERALD_OCEAN = "emerald_ocean"
+    ROSE_NEBULA = "rose_nebula"
+    CYBER_LIME = "cyber_lime"
+    MIDNIGHT_SAPPHIRE = "midnight_sapphire"
+
+
+class GlowIntensity(StrEnum):
+    """How strong the dashboard's accent-glow effects render — purely
+    presentational, same reasoning as ColorTheme above."""
+
+    SUBTLE = "subtle"
+    BALANCED = "balanced"
+    NEON = "neon"
+
+
+class MotionEnergy(StrEnum):
+    """How fast the dashboard's decorative animations (shimmer text, voice
+    orb ring-pulse) run — purely presentational, same reasoning as
+    ColorTheme above. Distinct from prefers-reduced-motion, which still
+    disables these animations entirely regardless of this setting."""
+
+    CALM = "calm"
+    DYNAMIC = "dynamic"
+
+
 class Settings(BaseSettings):
     """Runtime configuration. All values can be overridden via environment variables."""
 
@@ -89,6 +121,19 @@ class Settings(BaseSettings):
     # 031_Voice_Settings (see that doc's Non-goals).
     wake_word: str | None = None
     default_theme: Theme = Theme.SYSTEM
+    # Dashboard appearance (docs/architecture/09_UI_DESIGN_SYSTEM.md) —
+    # purely presentational, all DB-overridable via the same
+    # override-or-default pattern as default_theme (see
+    # app/services/settings_service.py). Defaults match this app's existing
+    # tuned-by-hand look, so an unconfigured install renders identically to
+    # before these settings existed.
+    color_theme: ColorTheme = ColorTheme.AURORA_VIOLET
+    glow_intensity: GlowIntensity = GlowIntensity.BALANCED
+    motion_energy: MotionEnergy = MotionEnergy.DYNAMIC
+    # Dashboard Photo Frame panel (docs/features/027_Photo_Frame.md hasn't
+    # started — this only toggles the existing demo panel's visibility, not
+    # a real photo feature). Defaults to True, matching current behavior.
+    photo_frame_enabled: bool = True
     # DB-overridable as of 031_Voice_Settings (an obvious extension 008
     # explicitly flagged — "once a real need exists (voice/multilingual
     # features)" — this is that need): governs the language passed to

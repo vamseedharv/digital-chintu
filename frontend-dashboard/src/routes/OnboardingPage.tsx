@@ -62,7 +62,9 @@ export function OnboardingPage() {
     <div className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
-          <Heading level={1}>{t('onboarding.welcome')}</Heading>
+          <Heading level={1} className="shimmer-text !text-3xl sm:!text-4xl">
+            {t('onboarding.welcome')}
+          </Heading>
           <Text variant="muted" className="mt-1">
             {step === 'details'
               ? t('onboarding.intro')
@@ -140,7 +142,7 @@ export function OnboardingPage() {
                     className={clsx(
                       'flex h-12 w-12 items-center justify-center rounded-full border text-lg font-semibold',
                       n === 1
-                        ? 'border-brand-500 text-brand-600 shadow-[0_0_20px_-4px_var(--color-brand-500)] dark:border-brand-400 dark:text-brand-300'
+                        ? 'border-brand-500 bg-brand-500/10 text-brand-600 shadow-[0_0_20px_-4px_var(--color-brand-500)] dark:border-brand-400 dark:bg-brand-400/15 dark:text-brand-300'
                         : 'border-slate-300 text-slate-400 dark:border-slate-700 dark:text-slate-500',
                     )}
                   >

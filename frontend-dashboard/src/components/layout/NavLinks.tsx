@@ -8,8 +8,13 @@ export interface NavLinksProps {
   onNavigate?: () => void
 }
 
-/** Shared by Sidebar (desktop) and MobileNav (mobile drawer) so the two
- * responsive variants of the same navigation can't drift out of sync. */
+/** The actual pill buttons rendered inside MenuBar's toggle-revealed bar —
+ * split out from it so the link list itself doesn't need to know about
+ * open/close state, just an optional onNavigate callback.
+ *
+ * Styled as glass pill buttons — a direct match for the reference design's
+ * own "Screens" switcher (`border-radius:999px`, translucent card
+ * background, glowing border), not a plain rectangular list row. */
 export function NavLinks({ onNavigate }: NavLinksProps) {
   const { t } = useTranslation()
 
@@ -23,16 +28,26 @@ export function NavLinks({ onNavigate }: NavLinksProps) {
           onClick={onNavigate}
           className={({ isActive }) =>
             clsx(
-              'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+              'glass flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-semibold transition-all',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
               isActive
-                ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-400'
-                : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
+                ? 'theme-accent-1-border theme-accent-1-bg theme-accent-1-text theme-accent-1-glow'
+                : 'text-slate-700 hover:border-brand-400/30 hover:bg-white/80 dark:text-slate-300 dark:hover:border-brand-400/30 dark:hover:bg-slate-800/70',
             )
           }
         >
-          <item.icon aria-hidden="true" className="h-4 w-4" />
-          {t(item.labelKey)}
+          {({ isActive }) => (
+            <>
+              <item.icon
+                aria-hidden="true"
+                className={clsx(
+                  'h-4 w-4 shrink-0',
+                  isActive ? 'theme-accent-1-text' : 'text-slate-500 dark:text-slate-400',
+                )}
+              />
+              {t(item.labelKey)}
+            </>
+          )}
         </NavLink>
       ))}
     </>

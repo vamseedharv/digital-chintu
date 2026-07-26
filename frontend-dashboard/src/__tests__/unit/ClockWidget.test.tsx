@@ -33,7 +33,6 @@ describe('ClockWidget', () => {
   it('renders the current time and date', () => {
     render(<ClockWidget />)
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Clock' })).toBeInTheDocument()
     expect(screen.getByText(formattedTime(new Date(2024, 0, 1, 9, 5, 0)))).toBeInTheDocument()
     expect(screen.getByText(formattedDate(new Date(2024, 0, 1, 9, 5, 0)))).toBeInTheDocument()
   })

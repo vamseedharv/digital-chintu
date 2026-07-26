@@ -6,9 +6,18 @@ import { useTranslation } from '../../i18n/useTranslation'
 type DotTone = 'ready' | 'busy' | 'offline'
 
 const DOT_CLASSES: Record<DotTone, string> = {
-  ready: 'bg-emerald-500',
-  busy: 'bg-brand-500 dark:bg-brand-400',
+  ready: 'bg-emerald-500 shadow-[0_0_8px_var(--color-emerald-500)]',
+  busy: 'bg-brand-500 shadow-[0_0_8px_var(--color-brand-500)] dark:bg-brand-400',
   offline: 'bg-slate-400 dark:bg-slate-500',
+}
+
+// The pill's own border/glow, matching the dot's tone — the reference
+// design's "READY — say Hey <name>" pill has a soft colored halo, not just
+// a plain glass chip.
+const PILL_CLASSES: Record<DotTone, string> = {
+  ready: 'border-emerald-500/40 shadow-[0_0_20px_-8px_var(--color-emerald-500)] dark:border-emerald-400/40',
+  busy: 'border-brand-500/40 shadow-[0_0_20px_-8px_var(--color-brand-500)] dark:border-brand-400/40',
+  offline: 'border-slate-300 dark:border-slate-600',
 }
 
 // The Dashboard's at-a-glance voice-pipeline status — real data via the
@@ -51,7 +60,10 @@ export function AssistantStatusPill() {
   return (
     <span
       role="status"
-      className="glass inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-100"
+      className={clsx(
+        'glass inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-100',
+        PILL_CLASSES[tone],
+      )}
     >
       <span
         aria-hidden="true"

@@ -4,13 +4,14 @@ import { Search as SearchIcon } from 'lucide-react'
 import { useSearch } from '../../api/useSearch'
 import { useTranslation } from '../../i18n/useTranslation'
 import { Button } from '../ui/Button'
+import type { IconBadgeAccent } from '../ui/IconBadge'
 import { Text } from '../ui/Text'
 import { WidgetCard } from './WidgetCard'
 
 // 034_Search's dashboard entry point — a real, functioning widget (not a
 // PlaceholderWidget) since search is actually implemented in this pass,
 // unlike Weather/Reminders/To-do/Shopping list above it on the grid.
-export function SearchWidget() {
+export function SearchWidget({ accent }: { accent?: IconBadgeAccent }) {
   const { t } = useTranslation()
   const { status, queryState, runSearch } = useSearch()
   const [query, setQuery] = useState('')
@@ -27,7 +28,7 @@ export function SearchWidget() {
   }
 
   return (
-    <WidgetCard icon={SearchIcon} title={t('dashboard.search.title')}>
+    <WidgetCard icon={SearchIcon} title={t('dashboard.search.title')} accent={accent}>
       <form onSubmit={handleSubmit} className="flex gap-2">
         <label htmlFor="dashboard-search-input" className="sr-only">
           {t('dashboard.search.title')}

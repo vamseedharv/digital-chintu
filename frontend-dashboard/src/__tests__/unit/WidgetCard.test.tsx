@@ -23,9 +23,14 @@ describe('WidgetCard', () => {
     )
 
     const heading = screen.getByRole('heading', { level: 2, name: 'Reminders' })
-    // The icon sits next to the heading but carries aria-hidden, so it isn't
-    // a second accessible name for anything.
-    expect(heading.parentElement?.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    // The icon sits in the same header row as the heading (in a badge, one
+    // level up — the heading itself is wrapped with the optional "demo"
+    // corner tag) but carries aria-hidden, so it isn't a second accessible
+    // name for anything.
+    expect(heading.parentElement?.parentElement?.querySelector('svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
   })
 
   it('renders without an icon when none is given', () => {
@@ -34,7 +39,17 @@ describe('WidgetCard', () => {
     expect(
       screen
         .getByRole('heading', { level: 2, name: 'Reminders' })
-        .parentElement?.querySelector('svg'),
+        .parentElement?.parentElement?.querySelector('svg'),
     ).toBeNull()
+  })
+
+  it('shows a compact "demo preview" corner tag when marked as illustrative content', () => {
+    render(
+      <WidgetCard title="Weather" demo>
+        content
+      </WidgetCard>,
+    )
+
+    expect(screen.getByText('Demo preview')).toBeInTheDocument()
   })
 })

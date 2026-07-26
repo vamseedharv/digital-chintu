@@ -1,17 +1,18 @@
 """Read/write runtime settings — a DB-backed override layer on top of the
 env-driven defaults in app.core.config.Settings. `app_name`, `default_theme`,
 `onboarding_complete`, `wake_word_enabled`, `stt_enabled`, `tts_enabled`,
-`tts_voice`, `wake_word_model`, `wake_word_sensitivity`, `stt_model`, and
-`default_language` are managed here (`wake_word` itself is read-only/derived,
-not independently overridable — see docs/features/011_Wake_Word.md); see
-docs/features/008_Settings.md and docs/features/031_Voice_Settings.md for
+`tts_voice`, `wake_word_model`, `wake_word_sensitivity`, `stt_model`,
+`default_language`, `color_theme`, `glow_intensity`, `motion_energy`, and
+`photo_frame_enabled` are managed here (`wake_word` itself is read-only/
+derived, not independently overridable — see docs/features/011_Wake_Word.md);
+see docs/features/008_Settings.md and docs/features/031_Voice_Settings.md for
 what's deliberately out of scope."""
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.v1.deps import get_settings_service
-from app.core.config import SttModel, Theme, WakeWordModel
+from app.core.config import ColorTheme, GlowIntensity, MotionEnergy, SttModel, Theme, WakeWordModel
 from app.core.validation import validate_language_tag, validate_short_text
 from app.domain.settings import EffectiveSettings
 from app.services.settings_service import SettingsService
@@ -34,6 +35,10 @@ class SettingsResponse(BaseModel):
     wake_word_sensitivity: float
     stt_model: SttModel
     default_language: str
+    color_theme: ColorTheme
+    glow_intensity: GlowIntensity
+    motion_energy: MotionEnergy
+    photo_frame_enabled: bool
 
 
 class SettingsUpdate(BaseModel):
@@ -52,6 +57,10 @@ class SettingsUpdate(BaseModel):
     wake_word_sensitivity: float | None = Field(default=None, ge=0.0, le=1.0)
     stt_model: SttModel | None = None
     default_language: str | None = None
+    color_theme: ColorTheme | None = None
+    glow_intensity: GlowIntensity | None = None
+    motion_energy: MotionEnergy | None = None
+    photo_frame_enabled: bool | None = None
 
     @field_validator("app_name")
     @classmethod
@@ -83,6 +92,10 @@ def _to_response(effective: EffectiveSettings) -> SettingsResponse:
         wake_word_sensitivity=effective.wake_word_sensitivity,
         stt_model=effective.stt_model,
         default_language=effective.default_language,
+        color_theme=effective.color_theme,
+        glow_intensity=effective.glow_intensity,
+        motion_energy=effective.motion_energy,
+        photo_frame_enabled=effective.photo_frame_enabled,
     )
 
 
@@ -120,5 +133,13 @@ def update_settings_endpoint(
         service.update_stt_model(update.stt_model)
     if update.default_language is not None:
         service.update_default_language(update.default_language)
+    if update.color_theme is not None:
+        service.update_color_theme(update.color_theme)
+    if update.glow_intensity is not None:
+        service.update_glow_intensity(update.glow_intensity)
+    if update.motion_energy is not None:
+        service.update_motion_energy(update.motion_energy)
+    if update.photo_frame_enabled is not None:
+        service.update_photo_frame_enabled(update.photo_frame_enabled)
 
     return _to_response(service.get_effective_settings())

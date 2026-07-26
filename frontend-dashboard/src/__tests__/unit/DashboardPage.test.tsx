@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardPage } from '../../routes/DashboardPage'
@@ -72,6 +72,10 @@ describe('DashboardPage', () => {
               wake_word_sensitivity: 0.5,
               stt_model: 'tiny.en',
               default_language: 'en-US',
+              color_theme: 'aurora_violet',
+              glow_intensity: 'balanced',
+              motion_energy: 'dynamic',
+              photo_frame_enabled: true,
             }),
           })
         }
@@ -95,7 +99,19 @@ describe('DashboardPage', () => {
   it('renders the clock, system status, and placeholder widgets', () => {
     renderDashboard()
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Clock' })).toBeInTheDocument()
+    // The hero clock (ClockWidget) isn't a WidgetCard/heading — it's the
+    // dashboard's big shimmering time display — so it's asserted by its
+    // formatted text instead of a heading role, matching ClockWidget's own
+    // test suite.
+    expect(
+      screen.getByText(
+        new Date(2024, 0, 1, 9, 0, 0).toLocaleTimeString('en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }),
+      ),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { level: 2, name: 'Backend connection' }),
     ).toBeInTheDocument()
@@ -125,5 +141,54 @@ describe('DashboardPage', () => {
     renderDashboard('Chintu')
 
     expect(screen.getByText(/Chintu backend is ok/)).toBeInTheDocument()
+  })
+
+  it('hides the photo frame panel and reflows to a full-width 3-column grid when disabled', async () => {
+    // Real timers for this one test — the assertion needs to wait for the
+    // settings fetch to actually resolve (unlike the other tests above,
+    // which only check content that's already correct before that
+    // happens), and fake timers would otherwise stall waitFor's polling.
+    vi.useRealTimers()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/api/v1/reminders')) {
+          return Promise.resolve({ ok: true, json: async () => ({ reminders: [] }) })
+        }
+        if (url.includes('/api/v1/alarms')) {
+          return Promise.resolve({ ok: true, json: async () => ({ alarms: [] }) })
+        }
+        if (url.includes('/api/v1/settings')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              app_name: 'Chintu',
+              default_theme: 'system',
+              onboarding_complete: true,
+              wake_word: 'Hey Chintu',
+              wake_word_enabled: true,
+              stt_enabled: true,
+              tts_enabled: true,
+              tts_voice: 'en_US-lessac-low',
+              wake_word_model: 'hey_jarvis',
+              wake_word_sensitivity: 0.5,
+              stt_model: 'tiny.en',
+              default_language: 'en-US',
+              color_theme: 'aurora_violet',
+              glow_intensity: 'balanced',
+              motion_energy: 'dynamic',
+              photo_frame_enabled: false,
+            }),
+          })
+        }
+        return Promise.resolve({ ok: true, json: async () => ({ available: false }) })
+      }),
+    )
+
+    renderDashboard()
+
+    await waitFor(() => {
+      expect(screen.queryByText('Photo Frame — rotating memories')).not.toBeInTheDocument()
+    })
   })
 })

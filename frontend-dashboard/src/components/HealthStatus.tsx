@@ -1,14 +1,21 @@
 import { Wifi } from 'lucide-react'
 import type { HealthState } from '../api/useHealth'
 import { useTranslation } from '../i18n/useTranslation'
+import type { IconBadgeAccent } from './ui/IconBadge'
 import { Skeleton } from './ui/Skeleton'
 import { WidgetCard } from './dashboard/WidgetCard'
 
-export function HealthStatus({ health }: { health: HealthState }) {
+export function HealthStatus({
+  health,
+  accent,
+}: {
+  health: HealthState
+  accent?: IconBadgeAccent
+}) {
   const { t } = useTranslation()
 
   return (
-    <WidgetCard icon={Wifi} title={t('health.title')}>
+    <WidgetCard icon={Wifi} title={t('health.title')} accent={accent}>
       {health.kind === 'loading' && (
         <div className="mt-1" role="status">
           <span className="sr-only">{t('health.checkingSrOnly')}</span>

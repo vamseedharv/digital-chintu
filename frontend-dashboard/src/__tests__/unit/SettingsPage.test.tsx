@@ -29,6 +29,10 @@ const baseSettings: SettingsResponse = {
   wake_word_sensitivity: 0.5,
   stt_model: 'tiny.en',
   default_language: 'en-US',
+  color_theme: 'aurora_violet',
+  glow_intensity: 'balanced',
+  motion_energy: 'dynamic',
+  photo_frame_enabled: true,
 }
 
 function okResponse(data: SettingsResponse) {
@@ -128,6 +132,10 @@ describe('SettingsPage', () => {
       default_language: 'en-US',
       tts_enabled: true,
       tts_voice: 'en_US-lessac-low',
+      color_theme: 'aurora_violet',
+      glow_intensity: 'balanced',
+      motion_energy: 'dynamic',
+      photo_frame_enabled: true,
     })
   })
 

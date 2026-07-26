@@ -24,16 +24,14 @@ export function ConversationTranscript({ turns }: ConversationTranscriptProps) {
         <li
           key={turn.id}
           className={clsx(
-            'rounded-2xl px-4 py-2 text-sm',
+            'rounded-2xl border px-4 py-3 text-sm backdrop-blur-sm',
             turn.role === 'user'
-              ? 'ml-auto max-w-[85%] bg-brand-100 text-brand-900 dark:border dark:border-brand-400/20 dark:bg-brand-500/20 dark:text-brand-50'
-              : 'mr-auto max-w-[85%] bg-slate-100 text-slate-800 dark:border dark:border-slate-700/60 dark:bg-slate-800/60 dark:text-slate-100',
+              ? 'ml-auto max-w-[85%] border-brand-400/30 bg-brand-100/70 text-brand-900 dark:border-brand-400/30 dark:bg-brand-500/15 dark:text-brand-50'
+              : 'glass mr-auto max-w-[85%] text-slate-800 dark:text-slate-100',
           )}
         >
-          <span className="sr-only">
-            {turn.role === 'user'
-              ? t('conversation.youSaid')
-              : t('conversation.assistantSaid')}{' '}
+          <span className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-slate-500 opacity-70 dark:text-slate-400">
+            {turn.role === 'user' ? t('conversation.youSaid') : t('conversation.assistantSaid')}
           </span>
           {turn.text}
         </li>

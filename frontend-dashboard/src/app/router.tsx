@@ -11,17 +11,15 @@ import { NotFoundPage } from '../routes/NotFoundPage'
 import { ErrorPage } from '../routes/ErrorPage'
 
 export const routes: RouteObject[] = [
-  // Siblings of AppShell, not children of it: onboarding, the media
-  // player, and the photo frame are each a focused, full-screen flow
-  // without sidebar/nav chrome — see AppShell.tsx for the redirect-gate
-  // that sends incomplete-onboarding users to /onboarding. /media and
-  // /photo-frame are reached on demand from the Dashboard's Now Playing
-  // tile / Photo Frame panel (see NowPlayingWidget.tsx/PhotoFramePanel.tsx),
-  // not from the main nav — matching the reference design's own
-  // "launched on demand" framing for both.
+  // Onboarding stays a sibling of AppShell, not a child: it's a one-time
+  // wizard, not a navigable destination, and deliberately has no sidebar/
+  // nav chrome — see AppShell.tsx for the redirect-gate that sends
+  // incomplete-onboarding users there. /media and /photo-frame are now
+  // full menu items (see navigation.ts) reached from either the Dashboard's
+  // Now Playing tile/Photo Frame panel or the sidebar itself, so they're
+  // children of AppShell like every other real page — losing the sidebar
+  // when you navigate to a menu item would be a broken menu.
   { path: '/onboarding', element: <OnboardingPage />, errorElement: <ErrorPage /> },
-  { path: '/media', element: <MediaPage />, errorElement: <ErrorPage /> },
-  { path: '/photo-frame', element: <PhotoFramePage />, errorElement: <ErrorPage /> },
   {
     path: '/',
     element: <AppShell />,
@@ -29,6 +27,8 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'conversation', element: <ConversationPage /> },
+      { path: 'media', element: <MediaPage /> },
+      { path: 'photo-frame', element: <PhotoFramePage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

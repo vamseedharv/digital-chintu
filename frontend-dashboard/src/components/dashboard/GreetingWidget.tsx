@@ -20,11 +20,15 @@ export function GreetingWidget({ appName }: { appName: string }) {
   }, [])
 
   return (
-    <div>
-      <Heading level={1}>{t(getGreeting(now))}</Heading>
-      <Text variant="muted" className="mt-1">
-        {t('dashboard.readyToHelp', { appName })}
-      </Text>
+    // Sits beneath ClockWidget's big shimmering hero time in DashboardPage,
+    // on one compact line — this is a personalized caption, not a second
+    // hero, so it stays small rather than competing with the clock for
+    // visual weight (the reference design has no equivalent line at all).
+    <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-sm">
+      <Heading level={1} className="!text-sm !font-semibold">
+        {t(getGreeting(now))}
+      </Heading>
+      <Text variant="muted">{t('dashboard.readyToHelp', { appName })}</Text>
     </div>
   )
 }

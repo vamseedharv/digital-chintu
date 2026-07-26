@@ -70,6 +70,15 @@ export function VoiceStateIndicator({
   return (
     <div className="flex flex-col items-center gap-3">
       <div aria-hidden="true" className="relative flex h-20 w-20 items-center justify-center">
+        {(orbState === 'listening' || orbState === 'speaking') && (
+          <>
+            <span className="absolute inset-0 rounded-full border border-brand-400/50 motion-safe:animate-[ring-pulse_calc(2.2s*var(--motion-scale,1))_ease-out_infinite] dark:border-brand-300/60" />
+            <span
+              className="absolute inset-0 rounded-full border border-cyan-400/40 motion-safe:animate-[ring-pulse_calc(2.2s*var(--motion-scale,1))_ease-out_infinite] dark:border-cyan-300/50"
+              style={{ animationDelay: '0.7s' }}
+            />
+          </>
+        )}
         <span
           className={clsx(
             'absolute inset-0 rounded-full transition-colors duration-300',

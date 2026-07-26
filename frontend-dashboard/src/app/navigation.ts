@@ -1,4 +1,4 @@
-import { Home, Mic, Settings } from 'lucide-react'
+import { Home, Image, Mic, Music, Settings } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { TranslationKey } from '../i18n/translations'
 
@@ -14,5 +14,7 @@ export interface NavItem {
 export const navItems: NavItem[] = [
   { labelKey: 'nav.home', path: '/', icon: Home },
   { labelKey: 'nav.conversation', path: '/conversation', icon: Mic },
+  { labelKey: 'nav.media', path: '/media', icon: Music },
+  { labelKey: 'nav.photoFrame', path: '/photo-frame', icon: Image },
   { labelKey: 'nav.settings', path: '/settings', icon: Settings },
 ]

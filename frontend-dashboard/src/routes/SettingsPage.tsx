@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Mic } from 'lucide-react'
+import { Mic, Palette } from 'lucide-react'
 import { useSettings } from '../api/useSettings'
-import type { SttModel, ThemePreference, WakeWordModel } from '../api/settings'
+import type {
+  ColorTheme,
+  GlowIntensity,
+  MotionEnergy,
+  SttModel,
+  ThemePreference,
+  WakeWordModel,
+} from '../api/settings'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Heading } from '../components/ui/Heading'
+import { IconBadge } from '../components/ui/IconBadge'
 import { LinkButton } from '../components/ui/LinkButton'
 import { RangeField } from '../components/ui/RangeField'
 import { SelectField } from '../components/ui/SelectField'
@@ -28,6 +36,10 @@ export function SettingsPage() {
   const [languageDraft, setLanguageDraft] = useState('')
   const [ttsEnabledDraft, setTtsEnabledDraft] = useState(true)
   const [ttsVoiceDraft, setTtsVoiceDraft] = useState('')
+  const [colorThemeDraft, setColorThemeDraft] = useState<ColorTheme>('aurora_violet')
+  const [glowIntensityDraft, setGlowIntensityDraft] = useState<GlowIntensity>('balanced')
+  const [motionEnergyDraft, setMotionEnergyDraft] = useState<MotionEnergy>('dynamic')
+  const [photoFrameEnabledDraft, setPhotoFrameEnabledDraft] = useState(true)
 
   useEffect(() => {
     if (state.kind === 'success') {
@@ -41,6 +53,10 @@ export function SettingsPage() {
       setLanguageDraft(state.data.default_language)
       setTtsEnabledDraft(state.data.tts_enabled)
       setTtsVoiceDraft(state.data.tts_voice)
+      setColorThemeDraft(state.data.color_theme)
+      setGlowIntensityDraft(state.data.glow_intensity)
+      setMotionEnergyDraft(state.data.motion_energy)
+      setPhotoFrameEnabledDraft(state.data.photo_frame_enabled)
     }
   }, [state])
 
@@ -57,6 +73,10 @@ export function SettingsPage() {
       default_language: languageDraft,
       tts_enabled: ttsEnabledDraft,
       tts_voice: ttsVoiceDraft,
+      color_theme: colorThemeDraft,
+      glow_intensity: glowIntensityDraft,
+      motion_energy: motionEnergyDraft,
+      photo_frame_enabled: photoFrameEnabledDraft,
     })
   }
 
@@ -84,6 +104,26 @@ export function SettingsPage() {
   const ENABLED_OPTIONS = [
     { value: 'true', label: t('common.enabled') },
     { value: 'false', label: t('common.disabled') },
+  ]
+
+  const COLOR_THEME_OPTIONS: { value: ColorTheme; label: string }[] = [
+    { value: 'aurora_violet', label: t('settings.colorTheme.auroraViolet') },
+    { value: 'sunset_amber', label: t('settings.colorTheme.sunsetAmber') },
+    { value: 'emerald_ocean', label: t('settings.colorTheme.emeraldOcean') },
+    { value: 'rose_nebula', label: t('settings.colorTheme.roseNebula') },
+    { value: 'cyber_lime', label: t('settings.colorTheme.cyberLime') },
+    { value: 'midnight_sapphire', label: t('settings.colorTheme.midnightSapphire') },
+  ]
+
+  const GLOW_INTENSITY_OPTIONS: { value: GlowIntensity; label: string }[] = [
+    { value: 'subtle', label: t('settings.glowIntensity.subtle') },
+    { value: 'balanced', label: t('settings.glowIntensity.balanced') },
+    { value: 'neon', label: t('settings.glowIntensity.neon') },
+  ]
+
+  const MOTION_ENERGY_OPTIONS: { value: MotionEnergy; label: string }[] = [
+    { value: 'calm', label: t('settings.motionEnergy.calm') },
+    { value: 'dynamic', label: t('settings.motionEnergy.dynamic') },
   ]
 
   // A curated subset of whisper.cpp's model catalog — see
@@ -151,9 +191,46 @@ export function SettingsPage() {
 
           <Card className="space-y-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/10 dark:border-brand-400/40 dark:bg-brand-400/15">
-                <Mic aria-hidden="true" className="h-4 w-4 text-brand-600 dark:text-brand-300" />
-              </span>
+              <IconBadge icon={Palette} accent="violet" />
+              <Heading level={2}>{t('settings.appearanceHeading')}</Heading>
+            </div>
+
+            <SelectField
+              label={t('settings.colorTheme.label')}
+              description={t('settings.colorTheme.description')}
+              options={COLOR_THEME_OPTIONS}
+              value={colorThemeDraft}
+              onChange={(event) => setColorThemeDraft(event.target.value as ColorTheme)}
+            />
+
+            <SelectField
+              label={t('settings.glowIntensity.label')}
+              description={t('settings.glowIntensity.description')}
+              options={GLOW_INTENSITY_OPTIONS}
+              value={glowIntensityDraft}
+              onChange={(event) => setGlowIntensityDraft(event.target.value as GlowIntensity)}
+            />
+
+            <SelectField
+              label={t('settings.motionEnergy.label')}
+              description={t('settings.motionEnergy.description')}
+              options={MOTION_ENERGY_OPTIONS}
+              value={motionEnergyDraft}
+              onChange={(event) => setMotionEnergyDraft(event.target.value as MotionEnergy)}
+            />
+
+            <SelectField
+              label={t('settings.photoFrame.label')}
+              description={t('settings.photoFrame.description')}
+              options={ENABLED_OPTIONS}
+              value={photoFrameEnabledDraft ? 'true' : 'false'}
+              onChange={(event) => setPhotoFrameEnabledDraft(event.target.value === 'true')}
+            />
+          </Card>
+
+          <Card className="space-y-4">
+            <div className="flex items-center gap-3">
+              <IconBadge icon={Mic} accent="cyan" />
               <Heading level={2}>{t('settings.voiceHeading')}</Heading>
             </div>
 

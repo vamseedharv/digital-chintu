@@ -1,20 +1,145 @@
 @import 'tailwindcss';
 
+/* Self-hosted (not Google Fonts CDN) — keeps this offline-first app from
+   depending on an external network request for its own chrome, same
+   reasoning as the SearXNG/voice-model decisions in CLAUDE.md. Space
+   Grotesk is the display/body face, JetBrains Mono carries the uppercase
+   "eyebrow" labels/tags throughout (dashboard tiles, settings rows,
+   conversation turn labels). */
+@import '@fontsource/space-grotesk/400.css';
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/600.css';
+@import '@fontsource/space-grotesk/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+
 /* Class-based dark mode: toggled by ThemeProvider adding/removing `.dark`
    on <html>, instead of only following prefers-color-scheme. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Design tokens: a brand color ramp, used by the primary Button variant and
-   active-nav-link styling. Tailwind's default spacing/sizing/radius/breakpoint
-   scales are used as-is everywhere else — no need to reinvent those. */
+/* Design tokens: a brand color ramp (violet, this app's primary accent hue)
+   plus the font stacks — used by the primary Button variant, active-nav-link
+   styling, and (via --font-sans/--font-mono) every piece of text in the
+   app. The secondary accent hue reuses Tailwind's stock `cyan-*` scale
+   (already used by VoiceStateIndicator's "listening" state) rather than
+   inventing a second ramp here. Tailwind's default spacing/sizing/radius/
+   breakpoint scales are used as-is everywhere else — no need to reinvent
+   those. */
 @theme {
   --color-brand-50: #eef2ff;
   --color-brand-100: #e0e7ff;
   --color-brand-200: #c7d2fe;
+  --color-brand-300: #a5b4fc;
   --color-brand-400: #818cf8;
   --color-brand-500: #6366f1;
   --color-brand-600: #4f46e5;
   --color-brand-700: #4338ca;
+
+  --font-sans: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+/* Real, backend-persisted appearance settings (see
+   src/theme/AppearanceProvider.tsx and SettingsPage.tsx's "Appearance"
+   section) — a color theme (hue pair), glow intensity (opacity), and
+   motion energy (animation-duration multiplier), each applied via a
+   data-attribute on <html>, same shape as ThemeProvider's own `.dark`
+   class toggle. Hue pairs are computed from the reference design's own
+   six named theme hex pairs; glow/motion numbers match its own gA/bO/aM
+   maps. `:root`'s defaults (Aurora Violet/Balanced/Dynamic) match this
+   app's already-tuned look, so an unconfigured install (or the moment
+   before settings finish loading) renders identically to before these
+   settings existed. */
+:root {
+  --theme-h1: 247;
+  --theme-h2: 188;
+  --glow-alpha: 0.35;
+  --border-alpha: 0.35;
+  --motion-scale: 0.85;
+}
+
+[data-color-theme='aurora_violet'] {
+  --theme-h1: 247;
+  --theme-h2: 188;
+}
+[data-color-theme='sunset_amber'] {
+  --theme-h1: 38;
+  --theme-h2: 351;
+}
+[data-color-theme='emerald_ocean'] {
+  --theme-h1: 158;
+  --theme-h2: 198;
+}
+[data-color-theme='rose_nebula'] {
+  --theme-h1: 329;
+  --theme-h2: 255;
+}
+[data-color-theme='cyber_lime'] {
+  --theme-h1: 83;
+  --theme-h2: 188;
+}
+[data-color-theme='midnight_sapphire'] {
+  --theme-h1: 239;
+  --theme-h2: 235;
+}
+
+[data-glow='subtle'] {
+  --glow-alpha: 0.18;
+  --border-alpha: 0.2;
+}
+[data-glow='balanced'] {
+  --glow-alpha: 0.35;
+  --border-alpha: 0.35;
+}
+[data-glow='neon'] {
+  --glow-alpha: 0.65;
+  --border-alpha: 0.55;
+}
+
+[data-motion='calm'] {
+  --motion-scale: 1.7;
+}
+[data-motion='dynamic'] {
+  --motion-scale: 0.85;
+}
+
+/* Two reusable accent "slots" (1/2, matching IconBadgeAccent's 'violet'/
+   'cyan' — the TS type name is unchanged, only its CSS meaning becomes
+   theme-driven) that tiles/nav/buttons pick from — oklch colors driven
+   entirely by the vars above, so one settings change re-colors every one
+   of these at once. Kept alongside (not replacing) the static
+   --color-brand-* ramp, which other, non-theme-reactive UI still uses
+   (e.g. form-field focus rings). */
+@utility theme-accent-1-bg {
+  background-color: oklch(0.5 0.16 var(--theme-h1) / var(--glow-alpha));
+}
+@utility theme-accent-1-border {
+  border-color: oklch(0.6 0.16 var(--theme-h1) / var(--border-alpha));
+}
+@utility theme-accent-1-text {
+  color: oklch(0.5 0.18 var(--theme-h1));
+  @variant dark {
+    color: oklch(0.78 0.14 var(--theme-h1));
+  }
+}
+@utility theme-accent-1-glow {
+  box-shadow: 0 0 16px -4px oklch(0.6 0.16 var(--theme-h1) / calc(var(--glow-alpha) + 0.15));
+}
+
+@utility theme-accent-2-bg {
+  background-color: oklch(0.5 0.14 var(--theme-h2) / var(--glow-alpha));
+}
+@utility theme-accent-2-border {
+  border-color: oklch(0.6 0.14 var(--theme-h2) / var(--border-alpha));
+}
+@utility theme-accent-2-text {
+  color: oklch(0.5 0.16 var(--theme-h2));
+  @variant dark {
+    color: oklch(0.78 0.12 var(--theme-h2));
+  }
+}
+@utility theme-accent-2-glow {
+  box-shadow: 0 0 16px -4px oklch(0.6 0.14 var(--theme-h2) / calc(var(--glow-alpha) + 0.15));
 }
 
 /* Glassmorphism surface, shared by Card and anything else that needs the
@@ -27,11 +152,111 @@
   @apply border border-slate-200 bg-white/70 backdrop-blur-md dark:border-brand-400/20 dark:bg-slate-900/60;
 }
 
+/* Interactive variant of `glass` for anything hoverable/clickable (dashboard
+   tiles) — a small lift + brighter, hue-matched border on hover. Plain
+   `glass` stays for static surfaces (sidebar, form cards) that shouldn't
+   invite a click affordance they don't have. */
+@utility glass-tile {
+  @apply glass rounded-3xl transition-[transform,border-color] duration-200 ease-out;
+  @apply hover:-translate-y-0.5 hover:border-brand-400/50 dark:hover:border-brand-400/60;
+}
+
+/* Faint 44px grid-line texture behind the whole app, evoking the reference
+   design's "smart display" backdrop. Barely visible in light mode (a
+   near-invisible ink tint), stronger but still subtle in dark mode. */
+@utility bg-grid {
+  background-image:
+    linear-gradient(var(--color-slate-950) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-slate-950) 1px, transparent 1px);
+  background-size: 44px 44px;
+  opacity: 0.035;
+  @variant dark {
+    background-image:
+      linear-gradient(white 1px, transparent 1px),
+      linear-gradient(90deg, white 1px, transparent 1px);
+    opacity: 0.045;
+  }
+}
+
+/* Gradient-shimmer hero text (dashboard greeting, onboarding heading) — a
+   signature lift from the reference design. Disabled under
+   prefers-reduced-motion, same care this codebase already takes with
+   VoiceStateIndicator's decorative animations. */
+@utility shimmer-text {
+  @apply bg-clip-text text-transparent;
+  background-image: linear-gradient(
+    120deg,
+    var(--color-slate-900) 0%,
+    oklch(0.5 0.18 var(--theme-h1)) 50%,
+    var(--color-slate-900) 100%
+  );
+  background-size: 200% auto;
+  @variant dark {
+    background-image: linear-gradient(
+      120deg,
+      var(--color-slate-100) 0%,
+      oklch(0.78 0.14 var(--theme-h1)) 50%,
+      var(--color-slate-100) 100%
+    );
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    animation: shimmer calc(6s * var(--motion-scale, 1)) linear infinite;
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: 200% center;
+  }
+}
+
+/* Concentric fading rings around VoiceStateIndicator's orb while listening/
+   speaking — purely decorative (aria-hidden), reduced-motion gated by the
+   component only ever applying this class inside that same media check's
+   equivalent Tailwind variant. */
+@keyframes ring-pulse {
+  from {
+    transform: scale(0.85);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
 body {
-  @apply bg-slate-50 text-slate-900 dark:text-slate-100;
-  /* A subtle top-down glow in dark mode only, using Tailwind's built-in
-     indigo/slate scales (no new color tokens needed) — evokes the
-     reference design's deep indigo backdrop without a heavy full-bleed
-     gradient or any new dependency. */
-  @apply dark:bg-[radial-gradient(ellipse_120%_60%_at_50%_-10%,var(--color-indigo-950),var(--color-slate-950)_70%)];
+  @apply text-slate-900 dark:text-slate-100;
+  /* Two soft radial blobs, hue-driven by the color-theme setting above,
+     plus the grid texture in dark mode — evokes the reference design's
+     "smart display" backdrop. Light mode keeps the same two-hue idea but
+     much paler, so the page still reads as bright/clean by default. */
+  background-color: var(--color-slate-50);
+  background-image:
+    radial-gradient(
+      ellipse 70% 50% at 15% -10%,
+      oklch(0.93 0.03 var(--theme-h1) / 0.6),
+      transparent 60%
+    ),
+    radial-gradient(
+      ellipse 70% 50% at 100% 0%,
+      oklch(0.93 0.03 var(--theme-h2) / 0.6),
+      transparent 60%
+    );
+  background-attachment: fixed;
+  @variant dark {
+    background-color: var(--color-slate-950);
+    background-image:
+      radial-gradient(
+        ellipse 70% 50% at 15% -10%,
+        oklch(0.4 0.09 var(--theme-h1) / 0.45),
+        transparent 60%
+      ),
+      radial-gradient(
+        ellipse 70% 50% at 100% 10%,
+        oklch(0.38 0.09 var(--theme-h2) / 0.35),
+        transparent 60%
+      ),
+      radial-gradient(ellipse 120% 60% at 50% -10%, var(--color-indigo-950), var(--color-slate-950) 70%);
+  }
 }

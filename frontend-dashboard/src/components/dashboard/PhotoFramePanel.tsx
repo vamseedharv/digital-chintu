@@ -8,12 +8,24 @@ import { Text } from '../ui/Text'
 // photo-storage/slideshow feature (027_Photo_Frame, Phase 5, hasn't
 // started). The expand button opens the new /photo-frame demo route, the
 // reference design's own "launched on demand from the on-page frame".
+//
+// A fixed height (not stretched to match the tile grid's height) plus
+// `lg:sticky` — the reference bounds this panel to the viewport, never
+// letting it scroll away; since DashboardPage's tile column can be taller
+// than one screen (11 real widgets vs. the reference's 6 illustrative
+// ones) and scrolls within the page, `sticky` keeps this panel in view
+// alongside it instead of stretching to an ever-growing height.
+// `lg:self-start` is load-bearing here: DashboardPage's row uses
+// `items-stretch` so this panel's *wrapper* matches the tall tile column
+// (giving `sticky` room to travel within) — without `self-start`, this
+// Card itself would stretch to fill that same tall wrapper and defeat the
+// fixed height above.
 export function PhotoFramePanel() {
   const { t } = useTranslation()
   const navigate = useNavigate()
 
   return (
-    <Card className="relative flex h-56 flex-col items-center justify-center gap-2 overflow-hidden p-6 text-center sm:col-span-2 lg:col-span-3">
+    <Card className="glass-tile relative flex h-56 flex-col items-center justify-center gap-2 overflow-hidden p-6 text-center lg:sticky lg:top-0 lg:h-[32rem] lg:self-start">
       <div
         aria-hidden="true"
         className="absolute inset-0 opacity-30 [background:repeating-linear-gradient(45deg,var(--color-slate-400)_0_10px,transparent_10px_24px)] dark:opacity-20 dark:[background:repeating-linear-gradient(45deg,var(--color-slate-600)_0_10px,transparent_10px_24px)]"

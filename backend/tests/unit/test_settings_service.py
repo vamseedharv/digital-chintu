@@ -1,7 +1,15 @@
 import pytest
 from sqlalchemy.orm import Session
 
-from app.core.config import SttModel, Theme, WakeWordModel, get_settings
+from app.core.config import (
+    ColorTheme,
+    GlowIntensity,
+    MotionEnergy,
+    SttModel,
+    Theme,
+    WakeWordModel,
+    get_settings,
+)
 from app.repositories.settings_repository import SettingsRepository
 from app.services.settings_service import SettingsService
 
@@ -142,3 +150,47 @@ def test_update_default_language_rejects_a_malformed_tag(db_session: Session) ->
 
     with pytest.raises(ValueError, match="BCP-47-style tag"):
         service.update_default_language("english")
+
+
+def test_effective_settings_include_the_appearance_env_defaults(db_session: Session) -> None:
+    service = _service(db_session)
+    defaults = get_settings()
+
+    effective = service.get_effective_settings()
+
+    assert effective.color_theme == defaults.color_theme
+    assert effective.glow_intensity == defaults.glow_intensity
+    assert effective.motion_energy == defaults.motion_energy
+    assert effective.photo_frame_enabled == defaults.photo_frame_enabled
+
+
+def test_update_color_theme_is_reflected_in_effective_settings(db_session: Session) -> None:
+    service = _service(db_session)
+
+    service.update_color_theme(ColorTheme.MIDNIGHT_SAPPHIRE)
+
+    assert service.get_effective_settings().color_theme == ColorTheme.MIDNIGHT_SAPPHIRE
+
+
+def test_update_glow_intensity_is_reflected_in_effective_settings(db_session: Session) -> None:
+    service = _service(db_session)
+
+    service.update_glow_intensity(GlowIntensity.NEON)
+
+    assert service.get_effective_settings().glow_intensity == GlowIntensity.NEON
+
+
+def test_update_motion_energy_is_reflected_in_effective_settings(db_session: Session) -> None:
+    service = _service(db_session)
+
+    service.update_motion_energy(MotionEnergy.CALM)
+
+    assert service.get_effective_settings().motion_energy == MotionEnergy.CALM
+
+
+def test_update_photo_frame_enabled_is_reflected_in_effective_settings(db_session: Session) -> None:
+    service = _service(db_session)
+
+    service.update_photo_frame_enabled(False)
+
+    assert service.get_effective_settings().photo_frame_enabled is False

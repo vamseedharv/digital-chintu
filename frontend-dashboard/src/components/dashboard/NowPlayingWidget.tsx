@@ -1,6 +1,7 @@
 import { Music } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from '../../i18n/useTranslation'
+import type { IconBadgeAccent } from '../ui/IconBadge'
 import { Text } from '../ui/Text'
 import { WidgetCard } from './WidgetCard'
 
@@ -10,12 +11,12 @@ import { WidgetCard } from './WidgetCard'
 // "Open player" navigates to the new /media demo screen — the reference
 // design's own "launched on demand from the Now Playing tile" — rather
 // than a real playback control.
-export function NowPlayingWidget() {
+export function NowPlayingWidget({ accent }: { accent?: IconBadgeAccent }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
 
   return (
-    <WidgetCard icon={Music} title={t('dashboard.nowPlaying.title')}>
+    <WidgetCard icon={Music} title={t('dashboard.nowPlaying.title')} accent={accent} demo>
       <Text variant="caption">{t('dashboard.nowPlaying.demoService')}</Text>
       <p className="mt-1 truncate text-2xl font-semibold text-slate-900 dark:text-slate-50">
         {t('dashboard.nowPlaying.demoTrack')}
@@ -30,12 +31,6 @@ export function NowPlayingWidget() {
       >
         {t('dashboard.nowPlaying.openPlayer')}
       </button>
-      <Text
-        variant="caption"
-        className="mt-2 font-medium uppercase tracking-wide text-brand-600 dark:text-brand-400"
-      >
-        {t('dashboard.demoPreview')}
-      </Text>
     </WidgetCard>
   )
 }

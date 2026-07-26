@@ -7,6 +7,7 @@ import { useAlarms } from '../../api/useAlarms'
 import type { TranslationKey } from '../../i18n/translations'
 import { useTranslation } from '../../i18n/useTranslation'
 import { Button } from '../ui/Button'
+import type { IconBadgeAccent } from '../ui/IconBadge'
 import { Text } from '../ui/Text'
 import { WidgetCard } from './WidgetCard'
 
@@ -170,7 +171,7 @@ function AlarmRow({ alarm, onToggleEnabled, onDelete, onSave }: AlarmRowProps) {
 // 018_Alarms' dashboard entry point — a real, functioning widget (not a
 // PlaceholderWidget), added fresh to the grid (no prior placeholder tile
 // existed for alarms, unlike Reminders/To-do/Shopping).
-export function AlarmsWidget() {
+export function AlarmsWidget({ accent }: { accent?: IconBadgeAccent }) {
   const { t } = useTranslation()
   const { state, create, update, remove } = useAlarms()
   const [label, setLabel] = useState('')
@@ -187,7 +188,7 @@ export function AlarmsWidget() {
   }
 
   return (
-    <WidgetCard icon={AlarmClock} title={t('dashboard.alarms.title')}>
+    <WidgetCard icon={AlarmClock} title={t('dashboard.alarms.title')} accent={accent}>
       <form onSubmit={handleSubmit} className="space-y-2">
         <div className="flex flex-wrap gap-2">
           <input

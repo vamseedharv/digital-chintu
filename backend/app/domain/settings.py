@@ -6,7 +6,7 @@ docs/architecture/03_DATABASE_DESIGN.md and docs/features/008_Settings.md.
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.core.config import SttModel, Theme, WakeWordModel
+from app.core.config import ColorTheme, GlowIntensity, MotionEnergy, SttModel, Theme, WakeWordModel
 
 
 class SettingKey(StrEnum):
@@ -29,6 +29,12 @@ class SettingKey(StrEnum):
     WAKE_WORD_SENSITIVITY = "wake_word_sensitivity"
     STT_MODEL = "stt_model"
     DEFAULT_LANGUAGE = "default_language"
+    # Dashboard appearance settings — purely presentational, see
+    # app/core/config.py's ColorTheme/GlowIntensity/MotionEnergy.
+    COLOR_THEME = "color_theme"
+    GLOW_INTENSITY = "glow_intensity"
+    MOTION_ENERGY = "motion_energy"
+    PHOTO_FRAME_ENABLED = "photo_frame_enabled"
 
 
 @dataclass(frozen=True)
@@ -55,7 +61,12 @@ class EffectiveSettings:
     if one exists, else the env default — extending it to the remaining
     voice-pipeline knobs that were previously env-only. `wake_word` itself
     (the cosmetic derived phrase) is unchanged: still not independently
-    overridable, see docs/features/011_Wake_Word.md."""
+    overridable, see docs/features/011_Wake_Word.md.
+
+    `color_theme`/`glow_intensity`/`motion_energy`/`photo_frame_enabled`
+    follow the exact same DB-override-or-env-default pattern — purely
+    presentational dashboard appearance settings, no other backend behavior
+    depends on them (see docs/architecture/09_UI_DESIGN_SYSTEM.md)."""
 
     app_name: str
     default_theme: Theme
@@ -69,3 +80,7 @@ class EffectiveSettings:
     wake_word_sensitivity: float
     stt_model: SttModel
     default_language: str
+    color_theme: ColorTheme
+    glow_intensity: GlowIntensity
+    motion_energy: MotionEnergy
+    photo_frame_enabled: bool

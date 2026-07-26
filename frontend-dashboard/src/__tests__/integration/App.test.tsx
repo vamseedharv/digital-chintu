@@ -65,7 +65,12 @@ describe('App', () => {
     // redirect to /onboarding — a dedicated test below covers that gate.
     vi.stubGlobal(
       'fetch',
-      mockBackendFetch({ app_name: 'Chintu', default_theme: 'system', onboarding_complete: true }),
+      mockBackendFetch({
+        app_name: 'Chintu',
+        default_theme: 'system',
+        onboarding_complete: true,
+        photo_frame_enabled: true,
+      }),
     )
   })
 
@@ -100,7 +105,8 @@ describe('App', () => {
     await waitFor(() => {
       expect(screen.getByText('Chintu is ready to help.')).toBeInTheDocument()
     })
-    expect(screen.getByRole('heading', { level: 2, name: 'Clock' })).toBeInTheDocument()
+    // ClockWidget is now DashboardPage's hero clock, not a WidgetCard/
+    // heading — see DashboardPage.test.tsx's own equivalent assertion.
     expect(screen.getByRole('heading', { level: 2, name: 'Weather' })).toBeInTheDocument()
   })
 
@@ -157,52 +163,55 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
 
-  it('navigates to the Settings page via the sidebar link', async () => {
+  it('navigates to the Settings page via the toggle-revealed menu', async () => {
     const { user } = await import('@testing-library/user-event').then((m) => ({
       user: m.default.setup(),
     }))
 
     renderApp()
 
+    // The menu bar (the reference design's own toggle-revealed nav — see
+    // AppShell.tsx/MenuBar.tsx) only renders its links once opened, on
+    // every screen size, unlike the old always-present sidebar.
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }))
     await user.click(screen.getByRole('link', { name: /settings/i }))
 
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
   })
 
-  it('navigates to the Conversation page via the sidebar link', async () => {
+  it('navigates to the Conversation page via the toggle-revealed menu', async () => {
     const { user } = await import('@testing-library/user-event').then((m) => ({
       user: m.default.setup(),
     }))
 
     renderApp()
 
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }))
     await user.click(screen.getByRole('link', { name: /conversation/i }))
 
     expect(screen.getByRole('heading', { level: 1, name: 'Conversation' })).toBeInTheDocument()
   })
 
-  it('opens the mobile nav when the hamburger button is clicked', async () => {
+  it('opens and closes the menu bar via the sparkle toggle button', async () => {
     const { user } = await import('@testing-library/user-event').then((m) => ({
       user: m.default.setup(),
     }))
 
     renderApp()
 
-    // The mobile nav only renders (at all, in the DOM) while open — its
-    // "Close navigation" button is a reliable marker for that, since the
-    // always-present desktop Sidebar shares the same "Primary" nav label
-    // (they're mutually exclusive only via CSS, which jsdom doesn't apply).
-    expect(screen.queryByRole('button', { name: 'Close navigation' })).not.toBeInTheDocument()
+    // Closed by default — matching the reference design's own
+    // `showNav: false` initial state, on every screen size, not just mobile.
+    expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Open navigation' }))
 
-    expect(screen.getByRole('button', { name: 'Close navigation' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Close navigation' }))
 
     // AnimatePresence keeps the element mounted for its exit transition.
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Close navigation' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument()
     })
   })
 
@@ -226,6 +235,10 @@ describe('App', () => {
         wake_word_sensitivity: 0.5,
         stt_model: 'small',
         default_language: 'es-ES',
+        color_theme: 'aurora_violet',
+        glow_intensity: 'balanced',
+        motion_energy: 'dynamic',
+        photo_frame_enabled: true,
       }),
     )
 
@@ -234,12 +247,15 @@ describe('App', () => {
     await waitFor(() => {
       expect(screen.getByText('Chintu está listo para ayudar.')).toBeInTheDocument()
     })
-    expect(screen.getByRole('link', { name: 'Ajustes' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Conversación' })).toBeInTheDocument()
 
     const { user } = await import('@testing-library/user-event').then((m) => ({
       user: m.default.setup(),
     }))
+    await user.click(screen.getByRole('button', { name: 'Abrir navegación' }))
+
+    expect(screen.getByRole('link', { name: 'Ajustes' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Conversación' })).toBeInTheDocument()
+
     await user.click(screen.getByRole('link', { name: 'Ajustes' }))
 
     expect(screen.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeInTheDocument()
