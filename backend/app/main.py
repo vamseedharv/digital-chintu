@@ -21,11 +21,14 @@ from app.core.plugins import DiscoveredPlugin, discover_plugins, register_plugin
 from app.core.reminders.runtime import ReminderRuntime
 from app.core.scheduler import scheduler
 from app.core.search.searxng_provider import SearxngSearchProvider
+from app.core.secrets.fernet_encryptor import FernetEncryptor
 from app.core.voice.conversation import ConversationRuntime
 from app.core.voice.runtime import WakeWordRuntime
 from app.core.voice.stt_runtime import SttRuntime
 from app.core.voice.tts_runtime import TtsRuntime
+from app.core.weather.openweathermap_provider import OpenWeatherMapProvider
 from app.db.session import get_db
+from app.domain.secrets import EncryptionError, Encryptor
 from app.domain.shopping import ShoppingItem
 from app.repositories.settings_repository import SettingsRepository
 from app.repositories.shopping_item_repository import ShoppingItemRepository
@@ -36,6 +39,7 @@ from app.services.search_service import SearchService
 from app.services.session_memory_service import SessionMemoryService
 from app.services.settings_service import SettingsService
 from app.services.shopping_list_service import ShoppingListService
+from app.services.weather_service import WeatherService
 
 logger = logging.getLogger(__name__)
 
@@ -332,6 +336,40 @@ def create_app() -> FastAPI:
         IcsCalendarProvider(timeout_seconds=settings.calendar_timeout_seconds),
         lookahead_days=settings.calendar_lookahead_days,
         max_events=settings.calendar_max_events,
+    )
+
+    # Secrets management (groundwork for Phase 5 — see
+    # docs/architecture/06_SECURITY.md's "Secrets management" section).
+    # `None` (unset SECRET_ENCRYPTION_KEY, or an invalid one) means secret
+    # storage stays unavailable — same fail-soft posture as every other
+    # optional integration constructed in this function, never a startup
+    # crash. Stored on `app.state` (not constructed inside
+    # get_secrets_service itself) so it's built exactly once — cheap and
+    # stateless, safe to share across every request, the same reasoning
+    # already applied to calendar_service's own IcsCalendarProvider above.
+    secret_encryptor: Encryptor | None = None
+    if settings.secret_encryption_key:
+        try:
+            secret_encryptor = FernetEncryptor(settings.secret_encryption_key)
+        except EncryptionError:
+            logger.exception(
+                "SECRET_ENCRYPTION_KEY is invalid; secret storage will be unavailable"
+            )
+    app.state.secret_encryptor = secret_encryptor
+
+    # Weather (023_Weather). Same "no lifecycle to start/stop" reasoning
+    # as search_service/calendar_service above — a plain request/response
+    # HTTP fetch, no background task or event-bus subscription. The
+    # provider carries no location/API key of its own (unlike
+    # SearxngSearchProvider's fixed base_url) — weather_location is a
+    # per-household, DB-overridable Setting and the API key is a Secret,
+    # both resolved fresh per request by
+    # app/api/v1/endpoints/weather.py and passed into
+    # WeatherService.get_weather() at call time, mirroring
+    # CalendarService's own ics_url split exactly.
+    app.state.weather_service = WeatherService(
+        OpenWeatherMapProvider(timeout_seconds=settings.weather_timeout_seconds),
+        forecast_periods=settings.weather_forecast_periods,
     )
 
     # Registration only stores callables — no DB access happens here either,

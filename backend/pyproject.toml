@@ -33,6 +33,14 @@ dependencies = [
     # entirely. See docs/features/022_Google_Calendar.md's "Dependency
     # decision".
     "python-dateutil>=2.9,<3.0",
+    # Secrets management (groundwork for Phase 5 — see
+    # docs/architecture/06_SECURITY.md's "Secrets management" section and
+    # BACKLOG.md's "Decide a secrets-management story before Phase 5"
+    # item, which this resolves). Apache-2.0/BSD-3-Clause dual-licensed
+    # (pyca/cryptography), actively maintained, prebuilt wheels including
+    # ARM (Raspberry Pi) — same "always a base dependency" tier as httpx.
+    # Only app/core/secrets/fernet_encryptor.py imports it directly.
+    "cryptography>=44.0,<50.0",
 ]
 
 [project.optional-dependencies]

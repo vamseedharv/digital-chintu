@@ -230,6 +230,41 @@ class Settings(BaseSettings):
     calendar_max_events: int = Field(default=10, ge=1, le=50)
     calendar_timeout_seconds: float = Field(default=10.0, ge=1.0, le=30.0)
 
+    # Secrets management (groundwork for Phase 5 integrations — see
+    # docs/architecture/06_SECURITY.md's "Secrets management" section and
+    # BACKLOG.md's "Decide a secrets-management story before Phase 5"
+    # item, which this resolves). `None` (default) means secret storage
+    # is unavailable: SecretsService.available reports that, and every
+    # Phase 5 feature needing a real credential (e.g. weather_api_key)
+    # degrades to its own "not configured" fail-soft message — exactly
+    # like search_provider_url/google_calendar_ics_url being unset.
+    # Env-only, deliberately never DB-overridable: the database is
+    # exactly what this key protects, so the key itself must live
+    # outside it. Generate one with:
+    # `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+    secret_encryption_key: str | None = None
+
+    # Weather (docs/features/023_Weather.md) — current conditions + short
+    # forecast via OpenWeatherMap's free tier (see that doc's "Provider
+    # decision" for why OpenWeatherMap over Open-Meteo: a real API key
+    # was wanted here specifically to prove out the secrets-management
+    # mechanism above against a genuine credential). `weather_location`
+    # is DB-overridable (see domain/settings.py) exactly like
+    # google_calendar_ics_url above — a personal choice ("where"), not a
+    # deployment one. `None` (the only sensible default) means the
+    # feature is disabled. `weather_api_key` itself is a Secret
+    # (SecretsService), not a Setting — see
+    # app/api/v1/endpoints/weather.py; there is deliberately no env var
+    # for it here, unlike search_provider_url/google_calendar_ics_url,
+    # since an API key belongs in the encrypted store, never plain
+    # config. `weather_forecast_periods` (OpenWeatherMap's free 5-day/
+    # 3-hour-step forecast returns up to 40 entries; 8 = the next 24h) and
+    # `weather_timeout_seconds` are env-only deployment knobs, the same
+    # tier as calendar_lookahead_days/calendar_timeout_seconds above.
+    weather_location: str | None = None
+    weather_forecast_periods: int = Field(default=8, ge=1, le=40)
+    weather_timeout_seconds: float = Field(default=10.0, ge=1.0, le=30.0)
+
     plugins_dir: str = "../plugins"
     # Comma-separated allow-list of plugin slugs. Empty/unset means "every
     # discovered plugin is enabled" — deliberately not deny-by-default like
@@ -261,6 +296,33 @@ class Settings(BaseSettings):
     def _google_calendar_ics_url_not_blank_when_set(cls, value: str | None) -> str | None:
         return (
             validate_short_text(value, "google_calendar_ics_url", max_length=500)
+            if value is not None
+            else None
+        )
+
+    @field_validator("weather_location")
+    @classmethod
+    def _weather_location_not_blank_when_set(cls, value: str | None) -> str | None:
+        return (
+            validate_short_text(value, "weather_location", max_length=200)
+            if value is not None
+            else None
+        )
+
+    @field_validator("secret_encryption_key")
+    @classmethod
+    def _secret_encryption_key_not_blank_when_set(cls, value: str | None) -> str | None:
+        # Deliberately not validated as a real Fernet key here — that
+        # would require importing `cryptography` into this module, unlike
+        # every other adapter-specific dependency in this app (see
+        # app/core/secrets/fernet_encryptor.py's own docstring). A
+        # malformed key still fails fast, just one layer out: constructing
+        # `FernetEncryptor` in app/main.py catches the resulting
+        # `EncryptionError` and logs a warning, leaving secret storage
+        # unavailable rather than crashing app startup — the same
+        # fail-soft posture every other optional integration here has.
+        return (
+            validate_short_text(value, "secret_encryption_key", max_length=200)
             if value is not None
             else None
         )

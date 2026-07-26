@@ -263,3 +263,35 @@ def test_alembic_downgrade_from_head_removes_only_the_notes_table(tmp_path: Path
     assert "context_facts" in inspector.get_table_names()
     assert "settings" in inspector.get_table_names()
     engine.dispose()
+
+
+def test_alembic_upgrade_creates_the_secrets_table(tmp_path: Path) -> None:
+    database_url = f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
+
+    _run_alembic(["upgrade", "head"], database_url)
+
+    engine = create_engine(database_url)
+    inspector = inspect(engine)
+    assert "secrets" in inspector.get_table_names()
+    columns = {col["name"] for col in inspector.get_columns("secrets")}
+    assert columns == {"name", "ciphertext", "created_at", "updated_at"}
+    engine.dispose()
+
+
+def test_alembic_downgrade_from_head_removes_only_the_secrets_table(tmp_path: Path) -> None:
+    database_url = f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
+
+    _run_alembic(["upgrade", "head"], database_url)
+    _run_alembic(["downgrade", "0007"], database_url)
+
+    engine = create_engine(database_url)
+    inspector = inspect(engine)
+    assert "secrets" not in inspector.get_table_names()
+    assert "notes" in inspector.get_table_names()
+    assert "shopping_items" in inspector.get_table_names()
+    assert "todos" in inspector.get_table_names()
+    assert "alarms" in inspector.get_table_names()
+    assert "reminders" in inspector.get_table_names()
+    assert "context_facts" in inspector.get_table_names()
+    assert "settings" in inspector.get_table_names()
+    engine.dispose()

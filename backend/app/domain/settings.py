@@ -38,6 +38,13 @@ class SettingKey(StrEnum):
     # on/off-tile pattern as wake_word_enabled/stt_enabled/tts_enabled, not a
     # voice-pipeline concern. Defaults to True, no env-driven default exists.
     PHOTO_FRAME_ENABLED = "photo_frame_enabled"
+    # 023_Weather: the configured location (a city name/"City,CC" query,
+    # or "lat,lon"), the same clearable-back-to-unset tier
+    # `google_calendar_ics_url` established — a genuine personal
+    # preference, not a secret (unlike the API key that pairs with it,
+    # which is a Secret via SecretsService, never a Setting — see
+    # app/api/v1/endpoints/weather.py).
+    WEATHER_LOCATION = "weather_location"
 
 
 @dataclass(frozen=True)
@@ -74,7 +81,16 @@ class EffectiveSettings:
 
     `photo_frame_enabled` (`ui/redo-1`) follows `wake_word_enabled`/
     `stt_enabled`/`tts_enabled`'s on/off-tile pattern — defaults to `True`,
-    no env-driven default exists."""
+    no env-driven default exists.
+
+    `weather_location` (`023_Weather`) follows `google_calendar_ics_url`'s
+    exact pattern — a DB override if one exists, else the env default
+    (always `None`, since there's no sensible non-empty location to
+    default to). `None` means the weather feature is disabled. The
+    OpenWeatherMap API key that pairs with it is deliberately not a field
+    here — it's a Secret (see app/services/secrets_service.py), resolved
+    separately by app/api/v1/endpoints/weather.py, never plain settings
+    text."""
 
     app_name: str
     default_theme: Theme
@@ -90,3 +106,4 @@ class EffectiveSettings:
     default_language: str
     google_calendar_ics_url: str | None
     photo_frame_enabled: bool
+    weather_location: str | None

@@ -1,13 +1,15 @@
 """Shared FastAPI dependency providers for the v1 API."""
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.domain.secrets import Encryptor
 from app.repositories.alarm_repository import AlarmRepository
 from app.repositories.context_memory_repository import ContextMemoryRepository
 from app.repositories.note_repository import NoteRepository
 from app.repositories.reminder_repository import ReminderRepository
+from app.repositories.secrets_repository import SecretsRepository
 from app.repositories.settings_repository import SettingsRepository
 from app.repositories.shopping_item_repository import ShoppingItemRepository
 from app.repositories.todo_repository import TodoRepository
@@ -15,6 +17,7 @@ from app.services.alarm_service import AlarmService
 from app.services.context_memory_service import ContextMemoryService
 from app.services.note_service import NoteService
 from app.services.reminder_service import ReminderService
+from app.services.secrets_service import SecretsService
 from app.services.settings_service import SettingsService
 from app.services.shopping_list_service import ShoppingListService
 from app.services.todo_service import TodoService
@@ -46,3 +49,18 @@ def get_shopping_list_service(db: Session = Depends(get_db)) -> ShoppingListServ
 
 def get_note_service(db: Session = Depends(get_db)) -> NoteService:
     return NoteService(NoteRepository(db))
+
+
+def get_secrets_service(request: Request, db: Session = Depends(get_db)) -> SecretsService:
+    """The first service in this app combining a per-request DB
+    dependency (like every other `get_*_service` here) with a startup-
+    constructed singleton (`app.state.secret_encryptor` — cheap and
+    stateless, so it's safe to reuse across every request, the same
+    reasoning app/main.py already applies to `app.state.calendar_service`'s
+    provider). Reads the encryptor via `request.app.state` rather than
+    capturing it once at import time so tests can swap it after
+    `create_app()` returns, the same seam
+    app/api/v1/endpoints/calendar.py's `get_calendar_events` already
+    relies on for `app.state.calendar_service` itself."""
+    encryptor: Encryptor | None = getattr(request.app.state, "secret_encryptor", None)
+    return SecretsService(SecretsRepository(db), encryptor)

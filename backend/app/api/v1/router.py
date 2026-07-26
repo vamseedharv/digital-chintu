@@ -14,12 +14,14 @@ from app.api.v1.endpoints import (
     plugins,
     reminders,
     search,
+    secrets,
     settings,
     shopping,
     stt,
     todos,
     tts,
     wake_word,
+    weather,
 )
 
 api_router = APIRouter()
@@ -40,3 +42,5 @@ api_router.include_router(todos.router, tags=["todos"])
 api_router.include_router(shopping.router, tags=["shopping"])
 api_router.include_router(notes.router, tags=["notes"])
 api_router.include_router(calendar.router, tags=["calendar"])
+api_router.include_router(secrets.router, tags=["secrets"])
+api_router.include_router(weather.router, tags=["weather"])

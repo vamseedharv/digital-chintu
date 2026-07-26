@@ -2,13 +2,17 @@
 env-driven defaults in app.core.config.Settings. `app_name`, `default_theme`,
 `onboarding_complete`, `wake_word_enabled`, `stt_enabled`, `tts_enabled`,
 `tts_voice`, `wake_word_model`, `wake_word_sensitivity`, `stt_model`,
-`default_language`, `google_calendar_ics_url`, and `photo_frame_enabled` are
-managed here (`wake_word` itself is read-only/derived, not independently
-overridable — see docs/features/011_Wake_Word.md); see
-docs/features/008_Settings.md, docs/features/031_Voice_Settings.md, and
-docs/features/022_Google_Calendar.md for what's deliberately out of scope.
+`default_language`, `google_calendar_ics_url`, `photo_frame_enabled`, and
+`weather_location` are managed here (`wake_word` itself is read-only/
+derived, not independently overridable — see
+docs/features/011_Wake_Word.md); see docs/features/008_Settings.md,
+docs/features/031_Voice_Settings.md, docs/features/022_Google_Calendar.md,
+and docs/features/023_Weather.md for what's deliberately out of scope.
+`023_Weather`'s API key is deliberately *not* here — it's a Secret, set
+via `PUT`/`DELETE /api/v1/weather/api-key` (app/api/v1/endpoints/weather.py),
+never round-tripped through this plain-text settings endpoint.
 
-`google_calendar_ics_url` is the first setting that's genuinely
+`google_calendar_ics_url` was the first setting that's genuinely
 *clearable* — every other field's `None` in `SettingsUpdate` means "don't
 change this", but disconnecting a calendar is a real, intentional action.
 `_google_calendar_ics_url_from_body` uses Pydantic's `model_fields_set` to
@@ -16,7 +20,9 @@ distinguish "the field was omitted" from "explicitly sent as null", the
 same technique `019_Todo`'s `due_at`/`020_Shopping_List`'s `quantity`/
 `021_Notes`' `title` already use for their own clearable fields — applied
 here to `SettingsUpdate` for the first time, without changing any
-existing field's "omitted = unchanged" behavior.
+existing field's "omitted = unchanged" behavior. `weather_location`
+(`023_Weather`) reuses the exact same `_from_body` technique via
+`_weather_location_from_body`.
 """
 
 from fastapi import APIRouter, Depends
@@ -51,12 +57,14 @@ class SettingsResponse(BaseModel):
     # Frame panel/tile — not part of the voice pipeline, same shape as
     # wake_word_enabled/stt_enabled/tts_enabled above.
     photo_frame_enabled: bool
+    weather_location: str | None
 
 
 class SettingsUpdate(BaseModel):
     """Partial update — omitted fields are left unchanged. `None` means
     "don't change this field", not "clear it", for every field *except*
-    `google_calendar_ics_url` — see this module's own docstring."""
+    `google_calendar_ics_url`/`weather_location` — see this module's own
+    docstring."""
 
     app_name: str | None = None
     default_theme: Theme | None = None
@@ -71,6 +79,7 @@ class SettingsUpdate(BaseModel):
     default_language: str | None = None
     google_calendar_ics_url: str | None = None
     photo_frame_enabled: bool | None = None
+    weather_location: str | None = None
 
     @field_validator("app_name")
     @classmethod
@@ -96,10 +105,24 @@ class SettingsUpdate(BaseModel):
             else None
         )
 
+    @field_validator("weather_location")
+    @classmethod
+    def _valid_weather_location(cls, value: str | None) -> str | None:
+        return (
+            validate_short_text(value, "weather_location", max_length=200)
+            if value is not None
+            else None
+        )
+
 
 def _google_calendar_ics_url_from_body(body: SettingsUpdate) -> tuple[str | None, bool]:
     provided = "google_calendar_ics_url" in body.model_fields_set
     return body.google_calendar_ics_url, provided
+
+
+def _weather_location_from_body(body: SettingsUpdate) -> tuple[str | None, bool]:
+    provided = "weather_location" in body.model_fields_set
+    return body.weather_location, provided
 
 
 def _to_response(effective: EffectiveSettings) -> SettingsResponse:
@@ -118,6 +141,7 @@ def _to_response(effective: EffectiveSettings) -> SettingsResponse:
         default_language=effective.default_language,
         google_calendar_ics_url=effective.google_calendar_ics_url,
         photo_frame_enabled=effective.photo_frame_enabled,
+        weather_location=effective.weather_location,
     )
 
 
@@ -160,5 +184,8 @@ def update_settings_endpoint(
         service.update_google_calendar_ics_url(ics_url)
     if update.photo_frame_enabled is not None:
         service.update_photo_frame_enabled(update.photo_frame_enabled)
+    weather_location, weather_location_provided = _weather_location_from_body(update)
+    if weather_location_provided:
+        service.update_weather_location(weather_location)
 
     return _to_response(service.get_effective_settings())

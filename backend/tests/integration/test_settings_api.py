@@ -22,6 +22,7 @@ def test_get_settings_returns_env_defaults_when_nothing_is_overridden(client: Te
         "default_language": "en-US",
         "google_calendar_ics_url": None,
         "photo_frame_enabled": True,
+        "weather_location": None,
     }
 
 
@@ -45,6 +46,7 @@ def test_patch_updates_app_name_and_returns_the_new_value(client: TestClient) ->
         "default_language": "en-US",
         "google_calendar_ics_url": None,
         "photo_frame_enabled": True,
+        "weather_location": None,
     }
 
 
@@ -67,6 +69,7 @@ def test_patch_updates_default_theme_and_returns_the_new_value(client: TestClien
         "default_language": "en-US",
         "google_calendar_ics_url": None,
         "photo_frame_enabled": True,
+        "weather_location": None,
     }
 
 
@@ -98,6 +101,7 @@ def test_a_partial_update_leaves_the_other_field_unchanged(client: TestClient) -
         "default_language": "en-US",
         "google_calendar_ics_url": None,
         "photo_frame_enabled": True,
+        "weather_location": None,
     }
 
 
@@ -120,6 +124,7 @@ def test_an_empty_update_is_a_no_op(client: TestClient) -> None:
         "default_language": "en-US",
         "google_calendar_ics_url": None,
         "photo_frame_enabled": True,
+        "weather_location": None,
     }
 
 
@@ -200,6 +205,7 @@ def test_skipping_onboarding_does_not_touch_app_name_or_theme(client: TestClient
         "default_language": "en-US",
         "google_calendar_ics_url": None,
         "photo_frame_enabled": True,
+        "weather_location": None,
     }
 
 
@@ -537,6 +543,50 @@ def test_photo_frame_enabled_persists_across_requests(client: TestClient) -> Non
     response = client.get("/api/v1/settings")
 
     assert response.json()["photo_frame_enabled"] is False
+
+
+def test_weather_location_defaults_to_none(client: TestClient) -> None:
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["weather_location"] is None
+
+
+def test_patch_can_set_weather_location(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"weather_location": "London,GB"})
+
+    assert response.status_code == 200
+    assert response.json()["weather_location"] == "London,GB"
+
+
+def test_weather_location_persists_across_requests(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"weather_location": "Paris,FR"})
+
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["weather_location"] == "Paris,FR"
+
+
+def test_patch_can_clear_weather_location_by_sending_null(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"weather_location": "London,GB"})
+
+    response = client.patch("/api/v1/settings", json={"weather_location": None})
+
+    assert response.status_code == 200
+    assert response.json()["weather_location"] is None
+
+
+def test_omitting_weather_location_leaves_it_unchanged(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"weather_location": "London,GB"})
+
+    response = client.patch("/api/v1/settings", json={"app_name": "Jarvis"})
+
+    assert response.json()["weather_location"] == "London,GB"
+
+
+def test_patch_rejects_a_blank_weather_location(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"weather_location": "   "})
+
+    assert response.status_code == 422
 
 
 def test_openapi_schema_documents_the_settings_endpoint(client: TestClient) -> None:

@@ -189,6 +189,33 @@ class NoteModel(Base):
     )
 
 
+class SecretModel(Base):
+    """A single encrypted secret (groundwork for Phase 5 integrations —
+    see docs/architecture/06_SECURITY.md's "Secrets management" section).
+    `name` is an arbitrary, caller-chosen string, the same "no fixed
+    enum" shape as `ContextFactModel.key` — any future feature can store
+    a new secret under a new name without a schema change. `ciphertext`
+    is a Fernet token (itself URL-safe base64 text, see
+    app/core/secrets/fernet_encryptor.py) — this table never holds a
+    plaintext value; only app/services/secrets_service.py, given the
+    env-only `SECRET_ENCRYPTION_KEY`, can turn a row back into one.
+    """
+
+    __tablename__ = "secrets"
+
+    name: Mapped[str] = mapped_column(String(128), primary_key=True)
+    ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+
 class ContextFactModel(Base):
     """A single durable, named fact (033_Context_Memory) — user preferences
     learned over time or recurring patterns, meant to survive a restart
