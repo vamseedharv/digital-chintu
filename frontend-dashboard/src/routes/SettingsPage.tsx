@@ -231,6 +231,7 @@ export function SettingsPage() {
   const [icsUrlDraft, setIcsUrlDraft] = useState('')
   const [photoFrameEnabledDraft, setPhotoFrameEnabledDraft] = useState(true)
   const [weatherLocationDraft, setWeatherLocationDraft] = useState('')
+  const [newsFeedUrlDraft, setNewsFeedUrlDraft] = useState('')
 
   useEffect(() => {
     if (state.kind === 'success') {
@@ -247,6 +248,7 @@ export function SettingsPage() {
       setIcsUrlDraft(state.data.google_calendar_ics_url ?? '')
       setPhotoFrameEnabledDraft(state.data.photo_frame_enabled)
       setWeatherLocationDraft(state.data.weather_location ?? '')
+      setNewsFeedUrlDraft(state.data.news_feed_url ?? '')
     }
   }, [state])
 
@@ -254,6 +256,7 @@ export function SettingsPage() {
     event.preventDefault()
     const trimmedIcsUrl = icsUrlDraft.trim()
     const trimmedWeatherLocation = weatherLocationDraft.trim()
+    const trimmedNewsFeedUrl = newsFeedUrlDraft.trim()
     void save({
       app_name: appNameDraft,
       default_theme: themeDraft,
@@ -270,6 +273,7 @@ export function SettingsPage() {
       google_calendar_ics_url: trimmedIcsUrl ? trimmedIcsUrl : null,
       photo_frame_enabled: photoFrameEnabledDraft,
       weather_location: trimmedWeatherLocation ? trimmedWeatherLocation : null,
+      news_feed_url: trimmedNewsFeedUrl ? trimmedNewsFeedUrl : null,
     })
   }
 
@@ -525,6 +529,21 @@ export function SettingsPage() {
             </SettingsRow>
 
             <WeatherApiKeyField />
+
+            <SettingsRow
+              label={t('settings.newsFeedUrl.label')}
+              description={t('settings.newsFeedUrl.description')}
+            >
+              <ChipTextInput
+                ariaLabel={t('settings.newsFeedUrl.label')}
+                value={newsFeedUrlDraft}
+                onChange={setNewsFeedUrlDraft}
+                placeholder={t('settings.newsFeedUrl.placeholder')}
+                maxLength={500}
+                type="url"
+                required={false}
+              />
+            </SettingsRow>
 
             <SettingsRow
               label={t('settings.photoFrame.label')}

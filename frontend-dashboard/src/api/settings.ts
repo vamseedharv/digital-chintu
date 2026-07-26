@@ -35,6 +35,10 @@ export interface SettingsResponse {
   // PUT/DELETE /api/v1/weather/api-key — see ../api/weather.ts — never a
   // plain Setting round-tripped through this endpoint).
   weather_location: string | null
+  // 024_News: a user-supplied RSS/Atom feed URL — no paired Secret at
+  // all, unlike weather_location's API key, since a feed URL isn't a
+  // credential.
+  news_feed_url: string | null
 }
 
 export interface SettingsUpdate {
@@ -58,6 +62,7 @@ export interface SettingsUpdate {
   photo_frame_enabled?: boolean
   // Same clearable-to-`null` shape as google_calendar_ics_url above.
   weather_location?: string | null
+  news_feed_url?: string | null
 }
 
 export function fetchSettings(): Promise<SettingsResponse> {

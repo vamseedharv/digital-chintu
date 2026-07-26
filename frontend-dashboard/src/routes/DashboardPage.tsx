@@ -3,6 +3,7 @@ import type { AppShellContext } from '../app/AppShell'
 import { useSettings } from '../api/useSettings'
 import { AlarmsWidget } from '../components/dashboard/AlarmsWidget'
 import { CalendarWidget } from '../components/dashboard/CalendarWidget'
+import { NewsWidget } from '../components/dashboard/NewsWidget'
 import { NotesWidget } from '../components/dashboard/NotesWidget'
 import { NowPlayingTile } from '../components/dashboard/NowPlayingTile'
 import { PhotoFramePanel } from '../components/dashboard/PhotoFramePanel'
@@ -101,6 +102,7 @@ export function DashboardPage() {
             <ShoppingListWidget />
             <NotesWidget />
             <CalendarWidget />
+            <NewsWidget />
             <NowPlayingTile />
             <QuickActionsTile />
           </div>

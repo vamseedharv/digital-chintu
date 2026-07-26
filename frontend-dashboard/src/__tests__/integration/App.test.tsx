@@ -29,9 +29,10 @@ class FakeWebSocket {
 // 020_Shopping_List/021_Notes/022_Google_Calendar, fetch on mount — a
 // malformed body would crash their render, not just show stale data,
 // since each reads its own list key off whatever comes back), /weather/
-// current gets a 503 unavailable (WeatherWidget, 023_Weather, same
-// reasoning), everything else (health, search status) falls back to a
-// health-shaped body, same as before this feature existed.
+// current and /news/headlines each get a 503 unavailable
+// (WeatherWidget/NewsWidget, 023_Weather/024_News, same reasoning),
+// everything else (health, search status) falls back to a health-shaped
+// body, same as before this feature existed.
 function mockBackendFetch(settingsBody: Record<string, unknown>) {
   return vi.fn().mockImplementation((url: string) => {
     if (url.includes('/api/v1/settings')) {
@@ -56,6 +57,13 @@ function mockBackendFetch(settingsBody: Record<string, unknown>) {
       return Promise.resolve({ ok: true, json: async () => ({ events: [] }) })
     }
     if (url.includes('/api/v1/weather/current')) {
+      return Promise.resolve({
+        ok: false,
+        status: 503,
+        json: async () => ({ detail: 'not configured' }),
+      })
+    }
+    if (url.includes('/api/v1/news/headlines')) {
       return Promise.resolve({
         ok: false,
         status: 503,
@@ -194,7 +202,19 @@ describe('App', () => {
     })
     expect(screen.getByRole('heading', { level: 2, name: 'Weather' })).toBeInTheDocument()
     await waitFor(() => {
-      expect(screen.getByText(/isn't connected yet/)).toBeInTheDocument()
+      expect(screen.getByText(/Weather isn't connected yet/)).toBeInTheDocument()
+    })
+  })
+
+  it('renders the News widget on the dashboard', async () => {
+    renderApp()
+
+    await waitFor(() => {
+      expect(screen.getByText('Push-to-talk only — wake word is off')).toBeInTheDocument()
+    })
+    expect(screen.getByRole('heading', { level: 2, name: 'News' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByText(/News isn't connected yet/)).toBeInTheDocument()
     })
   })
 

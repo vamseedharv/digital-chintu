@@ -31,6 +31,11 @@ function stubFetch(
     status: 503,
     body: { detail: 'not configured' },
   },
+  newsBody: { ok: boolean; status?: number; body: unknown } = {
+    ok: false,
+    status: 503,
+    body: { detail: 'not configured' },
+  },
 ) {
   vi.stubGlobal(
     'fetch',
@@ -60,6 +65,13 @@ function stubFetch(
           json: async () => weatherBody.body,
         })
       }
+      if (url.includes('/api/v1/news/headlines')) {
+        return Promise.resolve({
+          ok: newsBody.ok,
+          status: newsBody.status ?? (newsBody.ok ? 200 : 503),
+          json: async () => newsBody.body,
+        })
+      }
       if (url.includes('/api/v1/settings')) {
         return Promise.resolve({ ok: true, json: async () => settingsBody })
       }
@@ -73,9 +85,9 @@ describe('DashboardPage', () => {
     // SearchWidget (034_Search), RemindersWidget (017_Reminders),
     // AlarmsWidget (018_Alarms), TodoWidget (019_Todo),
     // ShoppingListWidget (020_Shopping_List), NotesWidget (021_Notes),
-    // CalendarWidget (022_Google_Calendar), and WeatherWidget
-    // (023_Weather) each fetch on mount — stubbed, URL-aware, so this
-    // suite never makes a real network call.
+    // CalendarWidget (022_Google_Calendar), WeatherWidget (023_Weather),
+    // and NewsWidget (024_News) each fetch on mount — stubbed, URL-aware,
+    // so this suite never makes a real network call.
     // No fake timers here — ShimmerClock's own live tick isn't asserted on
     // by any test below, and fake timers would starve the findBy*/waitFor
     // polling used for the settings-driven assertions.
@@ -121,6 +133,7 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Shopping list' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Notes' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Calendar' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'News' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Now Playing' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Quick Actions' })).toBeInTheDocument()
   })
@@ -168,6 +181,27 @@ describe('DashboardPage', () => {
     // "Coming soon" label — the presence of a real fetched temperature
     // proves this is the real widget, not the placeholder it replaced.
     expect(await screen.findByText('15°C')).toBeInTheDocument()
+  })
+
+  it('renders the real News widget, not a placeholder', async () => {
+    stubFetch(undefined, undefined, {
+      ok: true,
+      body: {
+        headlines: [
+          {
+            title: 'Big news',
+            link: 'https://example.com/headline',
+            published_at: '2026-02-01T14:00:00Z',
+            source: 'Example News',
+            summary: null,
+          },
+        ],
+      },
+    })
+
+    renderDashboard()
+
+    expect(await screen.findByRole('link', { name: 'Big news' })).toBeInTheDocument()
   })
 
   it('still shows the real backend health status alongside the widgets', () => {

@@ -136,6 +136,11 @@ export const en = {
   'dashboard.calendar.remindMe': "Remind me about '{{title}}'",
   'dashboard.calendar.reminderSet': 'Reminder set',
   'dashboard.calendar.remindError': "Couldn't set a reminder.",
+  'dashboard.news.title': 'News',
+  'dashboard.news.unavailable':
+    "News isn't connected yet — add an RSS/Atom feed URL in Settings.",
+  'dashboard.news.loadError': 'Could not load the news.',
+  'dashboard.news.empty': 'No headlines right now.',
 
   'common.save': 'Save',
   'common.saved': 'Saved.',
@@ -214,6 +219,12 @@ export const en = {
   'settings.weatherApiKey.saved': 'API key saved.',
   'settings.weatherApiKey.cleared': 'API key cleared.',
   'settings.weatherApiKey.error': 'Could not save the API key.',
+
+  'settings.newsHeading': 'News',
+  'settings.newsFeedUrl.label': 'News feed URL',
+  'settings.newsFeedUrl.description':
+    "Any RSS or Atom feed you trust, e.g. a newspaper's own feed — leave blank to disable.",
+  'settings.newsFeedUrl.placeholder': 'https://example.com/feed.xml',
 
   'settings.appearanceHeading': 'Appearance',
   'settings.colorTheme.label': 'Color theme',
@@ -447,6 +458,11 @@ export const es = {
   'dashboard.calendar.remindMe': "Recuérdame '{{title}}'",
   'dashboard.calendar.reminderSet': 'Recordatorio creado',
   'dashboard.calendar.remindError': 'No se pudo crear el recordatorio.',
+  'dashboard.news.title': 'Noticias',
+  'dashboard.news.unavailable':
+    'Las noticias aún no están conectadas — añade la URL de un feed RSS/Atom en Ajustes.',
+  'dashboard.news.loadError': 'No se pudieron cargar las noticias.',
+  'dashboard.news.empty': 'No hay titulares por ahora.',
 
   'common.save': 'Guardar',
   'common.saved': 'Guardado.',
@@ -525,6 +541,12 @@ export const es = {
   'settings.weatherApiKey.saved': 'Clave de API guardada.',
   'settings.weatherApiKey.cleared': 'Clave de API borrada.',
   'settings.weatherApiKey.error': 'No se pudo guardar la clave de API.',
+
+  'settings.newsHeading': 'Noticias',
+  'settings.newsFeedUrl.label': 'URL del feed de noticias',
+  'settings.newsFeedUrl.description':
+    'Cualquier feed RSS o Atom de tu confianza, p. ej. el propio feed de un periódico — déjalo en blanco para desactivarlo.',
+  'settings.newsFeedUrl.placeholder': 'https://example.com/feed.xml',
 
   'settings.appearanceHeading': 'Apariencia',
   'settings.colorTheme.label': 'Tema de color',

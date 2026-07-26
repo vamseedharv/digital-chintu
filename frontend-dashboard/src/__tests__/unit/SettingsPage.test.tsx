@@ -38,6 +38,7 @@ const baseSettings: SettingsResponse = {
   google_calendar_ics_url: null,
   photo_frame_enabled: true,
   weather_location: null,
+  news_feed_url: null,
 }
 
 function okResponse(data: SettingsResponse) {
@@ -141,6 +142,7 @@ describe('SettingsPage', () => {
       google_calendar_ics_url: null,
       photo_frame_enabled: true,
       weather_location: null,
+      news_feed_url: null,
     })
   })
 
@@ -456,6 +458,77 @@ describe('SettingsPage', () => {
 
     const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
     expect(JSON.parse(requestInit.body as string)).toMatchObject({ weather_location: null })
+  })
+
+  it('populates the news feed URL field with the fetched settings', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        okResponse({ ...baseSettings, news_feed_url: 'https://example.com/feed.xml' }),
+      ),
+    )
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('News feed URL')).toHaveValue('https://example.com/feed.xml')
+    })
+  })
+
+  it('saves a newly-entered news feed URL', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse(baseSettings))
+      .mockResolvedValueOnce(
+        okResponse({ ...baseSettings, news_feed_url: 'https://example.com/feed.xml' }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.type(screen.getByLabelText('News feed URL'), 'https://example.com/feed.xml')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({
+      news_feed_url: 'https://example.com/feed.xml',
+    })
+  })
+
+  it('clears the news feed URL by saving a blank field as null', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        okResponse({ ...baseSettings, news_feed_url: 'https://example.com/feed.xml' }),
+      )
+      .mockResolvedValueOnce(okResponse({ ...baseSettings, news_feed_url: null }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('News feed URL')).toHaveValue('https://example.com/feed.xml')
+    })
+
+    await user.clear(screen.getByLabelText('News feed URL'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({ news_feed_url: null })
   })
 
   it('saves a new OpenWeatherMap API key via its own endpoint, not the settings PATCH', async () => {
