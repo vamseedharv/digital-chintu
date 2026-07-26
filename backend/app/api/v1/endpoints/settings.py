@@ -2,11 +2,11 @@
 env-driven defaults in app.core.config.Settings. `app_name`, `default_theme`,
 `onboarding_complete`, `wake_word_enabled`, `stt_enabled`, `tts_enabled`,
 `tts_voice`, `wake_word_model`, `wake_word_sensitivity`, `stt_model`,
-`default_language`, and `google_calendar_ics_url` are managed here
-(`wake_word` itself is read-only/derived, not independently overridable —
-see docs/features/011_Wake_Word.md); see docs/features/008_Settings.md,
-docs/features/031_Voice_Settings.md, and docs/features/022_Google_Calendar.md
-for what's deliberately out of scope.
+`default_language`, `google_calendar_ics_url`, and `photo_frame_enabled` are
+managed here (`wake_word` itself is read-only/derived, not independently
+overridable — see docs/features/011_Wake_Word.md); see
+docs/features/008_Settings.md, docs/features/031_Voice_Settings.md, and
+docs/features/022_Google_Calendar.md for what's deliberately out of scope.
 
 `google_calendar_ics_url` is the first setting that's genuinely
 *clearable* — every other field's `None` in `SettingsUpdate` means "don't
@@ -47,6 +47,10 @@ class SettingsResponse(BaseModel):
     stt_model: SttModel
     default_language: str
     google_calendar_ics_url: str | None
+    # UI-only feature toggle for the Aria dashboard redesign's on-page Photo
+    # Frame panel/tile — not part of the voice pipeline, same shape as
+    # wake_word_enabled/stt_enabled/tts_enabled above.
+    photo_frame_enabled: bool
 
 
 class SettingsUpdate(BaseModel):
@@ -66,6 +70,7 @@ class SettingsUpdate(BaseModel):
     stt_model: SttModel | None = None
     default_language: str | None = None
     google_calendar_ics_url: str | None = None
+    photo_frame_enabled: bool | None = None
 
     @field_validator("app_name")
     @classmethod
@@ -112,6 +117,7 @@ def _to_response(effective: EffectiveSettings) -> SettingsResponse:
         stt_model=effective.stt_model,
         default_language=effective.default_language,
         google_calendar_ics_url=effective.google_calendar_ics_url,
+        photo_frame_enabled=effective.photo_frame_enabled,
     )
 
 
@@ -152,5 +158,7 @@ def update_settings_endpoint(
     ics_url, ics_url_provided = _google_calendar_ics_url_from_body(update)
     if ics_url_provided:
         service.update_google_calendar_ics_url(ics_url)
+    if update.photo_frame_enabled is not None:
+        service.update_photo_frame_enabled(update.photo_frame_enabled)
 
     return _to_response(service.get_effective_settings())

@@ -3,16 +3,22 @@ import type { RouteObject } from 'react-router'
 import { AppShell } from './AppShell'
 import { ConversationPage } from '../routes/ConversationPage'
 import { DashboardPage } from '../routes/DashboardPage'
+import { MediaPage } from '../routes/MediaPage'
 import { OnboardingPage } from '../routes/OnboardingPage'
+import { PhotoFramePage } from '../routes/PhotoFramePage'
 import { SettingsPage } from '../routes/SettingsPage'
 import { NotFoundPage } from '../routes/NotFoundPage'
 import { ErrorPage } from '../routes/ErrorPage'
 
 export const routes: RouteObject[] = [
-  // A sibling of AppShell, not a child of it: onboarding is a focused,
-  // full-screen flow without sidebar/nav chrome. See AppShell.tsx for the
-  // redirect-gate that sends incomplete-onboarding users here.
+  // Siblings of AppShell, not children of it: each is a focused, full-bleed
+  // flow without sidebar/nav chrome. Onboarding has AppShell's own
+  // redirect-gate (see AppShell.tsx); Media/Photo Frame are launched from
+  // dashboard tiles (NowPlayingTile/PhotoFramePanel) and voice, and return
+  // via their own on-screen close control, not the sidebar.
   { path: '/onboarding', element: <OnboardingPage />, errorElement: <ErrorPage /> },
+  { path: '/media', element: <MediaPage />, errorElement: <ErrorPage /> },
+  { path: '/photo-frame', element: <PhotoFramePage />, errorElement: <ErrorPage /> },
   {
     path: '/',
     element: <AppShell />,

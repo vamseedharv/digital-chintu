@@ -184,3 +184,19 @@ def test_update_google_calendar_ics_url_rejects_an_overly_long_value(db_session:
 
     with pytest.raises(ValueError, match="500 characters or fewer"):
         service.update_google_calendar_ics_url("https://example.com/" + "x" * 500)
+
+
+def test_photo_frame_enabled_defaults_to_true(db_session: Session) -> None:
+    service = _service(db_session)
+
+    assert service.get_effective_settings().photo_frame_enabled is True
+
+
+def test_update_photo_frame_enabled_is_reflected_in_effective_settings(
+    db_session: Session,
+) -> None:
+    service = _service(db_session)
+
+    service.update_photo_frame_enabled(False)
+
+    assert service.get_effective_settings().photo_frame_enabled is False

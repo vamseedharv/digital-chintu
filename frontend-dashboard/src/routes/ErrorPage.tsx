@@ -2,6 +2,7 @@ import { isRouteErrorResponse, useRouteError } from 'react-router'
 import { AlertTriangle } from 'lucide-react'
 import { EmptyState } from '../components/ui/EmptyState'
 import { LinkButton } from '../components/ui/LinkButton'
+import { VoiceSurface } from '../components/voice/VoiceSurface'
 import { useTranslation } from '../i18n/useTranslation'
 
 export function ErrorPage() {
@@ -16,11 +17,15 @@ export function ErrorPage() {
     : t('error.genericDescription')
 
   return (
-    <EmptyState
-      icon={AlertTriangle}
-      title={t('error.title')}
-      description={description}
-      action={<LinkButton to="/">{t('common.backToHome')}</LinkButton>}
-    />
+    <VoiceSurface className="items-center justify-center">
+      <div className="relative z-10">
+        <EmptyState
+          icon={AlertTriangle}
+          title={t('error.title')}
+          description={description}
+          action={<LinkButton to="/">{t('common.backToHome')}</LinkButton>}
+        />
+      </div>
+    </VoiceSurface>
   )
 }

@@ -53,6 +53,9 @@ class SettingsService:
         google_calendar_ics_url = overrides.get(
             SettingKey.GOOGLE_CALENDAR_ICS_URL, defaults.google_calendar_ics_url
         )
+        photo_frame_enabled = self._bool_override(
+            overrides, SettingKey.PHOTO_FRAME_ENABLED, default=True
+        )
 
         return EffectiveSettings(
             app_name=app_name,
@@ -68,6 +71,7 @@ class SettingsService:
             stt_model=stt_model,
             default_language=default_language,
             google_calendar_ics_url=google_calendar_ics_url,
+            photo_frame_enabled=photo_frame_enabled,
         )
 
     @staticmethod
@@ -128,3 +132,6 @@ class SettingsService:
             return
         validated = validate_short_text(value, "google_calendar_ics_url", max_length=500)
         self._repository.set(SettingKey.GOOGLE_CALENDAR_ICS_URL, validated)
+
+    def update_photo_frame_enabled(self, value: bool) -> None:
+        self._repository.set(SettingKey.PHOTO_FRAME_ENABLED, "true" if value else "false")

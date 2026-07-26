@@ -60,7 +60,7 @@ describe('ThemeProvider / useTheme', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(false)
   })
 
-  it('toggleTheme flips the theme, updates the <html> class, and persists to localStorage', () => {
+  it('setTheme changes the theme, updates the <html> class, and persists to localStorage', () => {
     mockMatchMedia(false)
 
     const { result } = renderHook(() => useTheme(), { wrapper: ThemeProvider })
@@ -68,7 +68,7 @@ describe('ThemeProvider / useTheme', () => {
     expect(result.current.theme).toBe('light')
 
     act(() => {
-      result.current.toggleTheme()
+      result.current.setTheme('dark')
     })
 
     expect(result.current.theme).toBe('dark')
@@ -76,7 +76,7 @@ describe('ThemeProvider / useTheme', () => {
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe('dark')
 
     act(() => {
-      result.current.toggleTheme()
+      result.current.setTheme('light')
     })
 
     expect(result.current.theme).toBe('light')

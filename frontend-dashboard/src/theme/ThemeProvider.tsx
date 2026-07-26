@@ -14,18 +14,22 @@ function getInitialTheme(): Theme {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(getInitialTheme)
+  const [theme, setThemeState] = useState<Theme>(getInitialTheme)
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
     window.localStorage.setItem(STORAGE_KEY, theme)
   }, [theme])
 
-  const toggleTheme = useCallback(() => {
-    setTheme((current) => (current === 'dark' ? 'light' : 'dark'))
+  // Driven by SettingsPage's Theme field (routes/SettingsPage.tsx) — there's
+  // no separate always-visible toggle button in the Aria kiosk surface (see
+  // docs' UI redo), so choosing Light/Dark there is the one place this
+  // applies live, immediately, the same way AppearanceProvider's controls do.
+  const setTheme = useCallback((next: Theme) => {
+    setThemeState(next)
   }, [])
 
-  const value = useMemo(() => ({ theme, toggleTheme }), [theme, toggleTheme])
+  const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme])
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }

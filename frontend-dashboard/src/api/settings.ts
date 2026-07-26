@@ -27,6 +27,9 @@ export interface SettingsResponse {
   stt_model: SttModel
   default_language: string
   google_calendar_ics_url: string | null
+  // UI feature toggle for the Aria dashboard redesign's on-page Photo Frame
+  // panel/tile — mirrors wake_word_enabled/stt_enabled/tts_enabled's shape.
+  photo_frame_enabled: boolean
 }
 
 export interface SettingsUpdate {
@@ -47,6 +50,7 @@ export interface SettingsUpdate {
   // `_google_calendar_ics_url_from_body`'s model_fields_set check; see
   // backend/app/api/v1/endpoints/settings.py.
   google_calendar_ics_url?: string | null
+  photo_frame_enabled?: boolean
 }
 
 export function fetchSettings(): Promise<SettingsResponse> {

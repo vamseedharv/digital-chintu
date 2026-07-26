@@ -1,5 +1,16 @@
 @import 'tailwindcss';
 
+/* Self-hosted (offline-first — no Google Fonts CDN dependency) — only the
+   weights the Aria voice surface actually uses. See theme/appearance.ts and
+   components/voice/ for where these are applied. */
+@import '@fontsource/space-grotesk/400.css';
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/600.css';
+@import '@fontsource/space-grotesk/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/600.css';
+
 /* Class-based dark mode: toggled by ThemeProvider adding/removing `.dark`
    on <html>, instead of only following prefers-color-scheme. */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -15,6 +26,9 @@
   --color-brand-500: #6366f1;
   --color-brand-600: #4f46e5;
   --color-brand-700: #4338ca;
+
+  --font-display: 'Space Grotesk', ui-sans-serif, sans-serif;
+  --font-mono-aria: 'JetBrains Mono', ui-monospace, monospace;
 }
 
 /* Glassmorphism surface, shared by Card and anything else that needs the
@@ -26,4 +40,66 @@
 
 body {
   @apply bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100;
+}
+
+/* Aria voice-surface keyframes (ui/redo-1) — ported 1:1 from the source
+   design's timings; component inline styles apply `calc(<base> *
+   var(--aria-motion))` for the Calm/Dynamic motion-energy setting, same as
+   the original. See components/voice/ for usage and theme/appearance.ts for
+   how --aria-motion is derived. */
+@keyframes aria-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+@keyframes aria-ringpulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+@keyframes aria-barbounce {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+@keyframes aria-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes aria-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes aria-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
 }

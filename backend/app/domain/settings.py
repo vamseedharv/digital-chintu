@@ -34,6 +34,10 @@ class SettingKey(StrEnum):
     # personal preference, not a deployment-wide choice like
     # SEARCH_PROVIDER_URL, which has no DB override of its own).
     GOOGLE_CALENDAR_ICS_URL = "google_calendar_ics_url"
+    # UI feature toggle (ui/redo-1's Aria dashboard redesign) — same
+    # on/off-tile pattern as wake_word_enabled/stt_enabled/tts_enabled, not a
+    # voice-pipeline concern. Defaults to True, no env-driven default exists.
+    PHOTO_FRAME_ENABLED = "photo_frame_enabled"
 
 
 @dataclass(frozen=True)
@@ -66,7 +70,11 @@ class EffectiveSettings:
     `tts_voice`'s pattern — a DB override if one exists, else the env
     default (which is always `None`, since there's no sensible non-empty
     calendar URL to default to). `None` means the calendar integration is
-    disabled."""
+    disabled.
+
+    `photo_frame_enabled` (`ui/redo-1`) follows `wake_word_enabled`/
+    `stt_enabled`/`tts_enabled`'s on/off-tile pattern — defaults to `True`,
+    no env-driven default exists."""
 
     app_name: str
     default_theme: Theme
@@ -81,3 +89,4 @@ class EffectiveSettings:
     stt_model: SttModel
     default_language: str
     google_calendar_ics_url: str | None
+    photo_frame_enabled: bool
