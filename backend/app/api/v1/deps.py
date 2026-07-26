@@ -8,10 +8,12 @@ from app.repositories.alarm_repository import AlarmRepository
 from app.repositories.context_memory_repository import ContextMemoryRepository
 from app.repositories.reminder_repository import ReminderRepository
 from app.repositories.settings_repository import SettingsRepository
+from app.repositories.todo_repository import TodoRepository
 from app.services.alarm_service import AlarmService
 from app.services.context_memory_service import ContextMemoryService
 from app.services.reminder_service import ReminderService
 from app.services.settings_service import SettingsService
+from app.services.todo_service import TodoService
 
 
 def get_settings_service(db: Session = Depends(get_db)) -> SettingsService:
@@ -28,3 +30,7 @@ def get_reminder_service(db: Session = Depends(get_db)) -> ReminderService:
 
 def get_alarm_service(db: Session = Depends(get_db)) -> AlarmService:
     return AlarmService(AlarmRepository(db))
+
+
+def get_todo_service(db: Session = Depends(get_db)) -> TodoService:
+    return TodoService(TodoRepository(db))

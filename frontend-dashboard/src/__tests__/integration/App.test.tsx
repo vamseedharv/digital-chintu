@@ -20,12 +20,12 @@ class FakeWebSocket {
 }
 
 // Shared URL-aware fetch mock: /settings gets the caller's settingsBody,
-// /reminders and /alarms each get an empty list (RemindersWidget/
-// AlarmsWidget, 017_Reminders/018_Alarms, fetch on mount — a malformed
-// body would crash their render, not just show stale data, since each
-// reads its own list key off whatever comes back), everything else
-// (health, search status) falls back to a health-shaped body, same as
-// before this feature existed.
+// /reminders, /alarms, and /todos each get an empty list (RemindersWidget/
+// AlarmsWidget/TodoWidget, 017_Reminders/018_Alarms/019_Todo, fetch on
+// mount — a malformed body would crash their render, not just show stale
+// data, since each reads its own list key off whatever comes back),
+// everything else (health, search status) falls back to a health-shaped
+// body, same as before this feature existed.
 function mockBackendFetch(settingsBody: Record<string, unknown>) {
   return vi.fn().mockImplementation((url: string) => {
     if (url.includes('/api/v1/settings')) {
@@ -36,6 +36,9 @@ function mockBackendFetch(settingsBody: Record<string, unknown>) {
     }
     if (url.includes('/api/v1/alarms')) {
       return Promise.resolve({ ok: true, json: async () => ({ alarms: [] }) })
+    }
+    if (url.includes('/api/v1/todos')) {
+      return Promise.resolve({ ok: true, json: async () => ({ todos: [] }) })
     }
     return Promise.resolve({
       ok: true,
@@ -96,6 +99,20 @@ describe('App', () => {
     })
     expect(screen.getByRole('heading', { level: 2, name: 'Clock' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Weather' })).toBeInTheDocument()
+  })
+
+  it('renders the real Todo widget on the dashboard, not a placeholder', async () => {
+    renderApp()
+
+    await waitFor(() => {
+      expect(screen.getByText('Chintu is ready to help.')).toBeInTheDocument()
+    })
+    // A PlaceholderWidget has no form controls, just a "Coming soon" label
+    // — the presence of the real add-todo form proves this is the real
+    // widget, not the placeholder it replaced.
+    expect(screen.getByRole('heading', { level: 2, name: 'To-do' })).toBeInTheDocument()
+    expect(screen.getByLabelText('To-do title')).toBeInTheDocument()
+    expect(screen.getByLabelText('Due (optional)')).toBeInTheDocument()
   })
 
   it('shows an error state when the backend is unreachable', async () => {

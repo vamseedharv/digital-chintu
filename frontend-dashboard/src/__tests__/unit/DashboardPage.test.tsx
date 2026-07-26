@@ -28,9 +28,10 @@ describe('DashboardPage', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2024, 0, 1, 9, 0, 0))
-    // SearchWidget (034_Search), RemindersWidget (017_Reminders), and
-    // AlarmsWidget (018_Alarms) each fetch on mount — stubbed, URL-aware,
-    // so this suite never makes a real network call.
+    // SearchWidget (034_Search), RemindersWidget (017_Reminders),
+    // AlarmsWidget (018_Alarms), and TodoWidget (019_Todo) each fetch on
+    // mount — stubbed, URL-aware, so this suite never makes a real
+    // network call.
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation((url: string) => {
@@ -39,6 +40,9 @@ describe('DashboardPage', () => {
         }
         if (url.includes('/api/v1/alarms')) {
           return Promise.resolve({ ok: true, json: async () => ({ alarms: [] }) })
+        }
+        if (url.includes('/api/v1/todos')) {
+          return Promise.resolve({ ok: true, json: async () => ({ todos: [] }) })
         }
         return Promise.resolve({ ok: true, json: async () => ({ available: false }) })
       }),

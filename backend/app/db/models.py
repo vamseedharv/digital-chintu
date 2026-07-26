@@ -100,6 +100,37 @@ class AlarmModel(Base):
     )
 
 
+class TodoModel(Base):
+    """A single to-do item (019_Todo) — the fifth real table, reusing
+    `reminders`'/`alarms`' surrogate integer primary key convention.
+    `due_at` is nullable and, unlike `ReminderModel.remind_at`, is never
+    read by a scheduler — it exists for the user's own sorting/overdue
+    display only (see app/domain/todos.py's own docstring and
+    docs/features/019_Todo.md's "Precondition check" for why this feature
+    deliberately does not register a scheduler job or depend on
+    NotificationSink). No index beyond the primary key, same "small
+    table, full scan is fine at this scale" reasoning every other table
+    here already established.
+    """
+
+    __tablename__ = "todos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+
 class ContextFactModel(Base):
     """A single durable, named fact (033_Context_Memory) — user preferences
     learned over time or recurring patterns, meant to survive a restart

@@ -196,8 +196,22 @@ defined but adds a second, louder implementation
 weekday-toggle recurrence editor) is a fresh grid tile — no prior
 placeholder existed for alarms.
 
-`019_Todo`, `020_Shopping_List`, `021_Notes`, `022_Google_Calendar`
-haven't started.
+`019_Todo` is also ✅ Done (see
+[docs/features/019_Todo.md](docs/features/019_Todo.md)) — the fifth real
+database table (`todos`, straight-line Alembic continuation, no new
+migration tooling), reusing `017`/`018`'s repository/service/API pattern
+exactly. Unlike `017`/`018`, this feature explicitly does **not** add a
+scheduler job or depend on `NotificationSink` — a to-do's optional due
+date is for the user's own sorting/overdue display only, not an active
+notification (a decision `017`'s own "Non-goals" section anticipated and
+ruled out from its side already; see `019`'s own "Precondition check").
+A real Dashboard `TodoWidget` (list, create, inline edit, complete,
+delete, an "Overdue" badge for past-due incomplete items) replaces that
+widget's placeholder — and, unlike `RemindersWidget`, doesn't poll: there
+is no background process that could change a to-do item's state between
+user actions, so refetching after each mutation is already complete.
+
+`020_Shopping_List`, `021_Notes`, `022_Google_Calendar` haven't started.
 
 ## Phase 5 — Media & Info
 

@@ -9,6 +9,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Todos (`backend/app/services/todo_service.py`,
+  `backend/app/repositories/todo_repository.py`, `019_Todo`) —
+  create/list/update/delete/complete to-do items with an optional,
+  clearable due date. Reuses `017_Reminders`'/`018_Alarms`' repository/
+  service/API pattern and Alembic setup exactly, but — a deliberate,
+  explicitly-documented scope decision (see `019`'s own "Precondition
+  check") — does **not** register a scheduler job or depend on
+  `NotificationSink`: a to-do's due date is for the user's own
+  sorting/overdue display only, never an active notification. `017`'s
+  own "Non-goals" section had already anticipated and ruled this out
+  from its side.
+- `todos` is the **fifth** real database table (migration
+  `0005_create_todos_table.py`, straight-line continuation of `018`'s
+  `0004`), reusing `reminders`'/`alarms`' surrogate integer primary key
+  convention. `due_at` is nullable and explicitly clearable — `PATCH
+  {"due_at": null}` distinguishes "clear it" from "leave it unchanged"
+  (field omitted) via Pydantic's `model_fields_set`, a first for this
+  app's partial-update endpoints (every prior nullable field was
+  write-once or non-clearable).
+- `GET`/`POST`/`GET/{id}`/`PATCH`/`DELETE /api/v1/todos[/{id}]` — same
+  partial-update shape `017`/`018`/`008` already established.
+- A real Dashboard `TodoWidget` (list, create, inline edit, complete,
+  delete, an "Overdue" badge for past-due incomplete items) replaces
+  that widget's placeholder. Unlike `RemindersWidget`, it doesn't poll —
+  `useTodos.ts`'s own module docstring explains why: nothing but this
+  same client's own mutations ever changes a to-do item's state, so
+  refetching after each call is already the complete picture.
+- Backend tests: `test_todo_repository.py`, `test_todo_service.py` (unit
+  — 100% coverage on every new module), extended `test_migrations.py`,
+  new `test_todos_api.py` (integration). Frontend: `TodoWidget.test.tsx`,
+  extended `DashboardPage.test.tsx`/`App.test.tsx`.
 - Alarms (`backend/app/services/alarm_service.py`,
   `backend/app/core/alarms/runtime.py`, `018_Alarms`) — create/list/
   update/delete/enable-toggle recurring alarms (weekday schedule + time

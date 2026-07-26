@@ -8,7 +8,9 @@ see [docs/features/033_Context_Memory.md](../features/033_Context_Memory.md).
 `reminders` (`017_Reminders`) is the third — see
 [docs/features/017_Reminders.md](../features/017_Reminders.md).
 `alarms` (`018_Alarms`) is the fourth — see
-[docs/features/018_Alarms.md](../features/018_Alarms.md).
+[docs/features/018_Alarms.md](../features/018_Alarms.md). `todos`
+(`019_Todo`) is the fifth — see
+[docs/features/019_Todo.md](../features/019_Todo.md).
 
 ## Why the first model is `settings`, not a Phase 4 feature
 
@@ -161,6 +163,29 @@ column plus a grace-window comparison isn't expressible as one query),
 the same "full scan is fine at this household scale" reasoning as every
 other table here.
 
+### `todos`
+
+The fifth table (`019_Todo`), reusing `reminders`'/`alarms`' surrogate
+integer primary key convention. Unlike `reminders.remind_at`, `due_at`
+here is **not** read by any scheduler — it exists only for the user's
+own sorting/overdue display; see `docs/features/019_Todo.md`'s
+"Precondition check" for the explicit decision not to attach
+notifications to a to-do's due date:
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `INTEGER`, primary key, autoincrement | Surrogate key, same convention as `reminders`/`alarms`. |
+| `title` | `VARCHAR(200)`, not null | Non-blank, ≤200 chars (service-validated). |
+| `description` | `TEXT`, nullable | Optional; `NULL` means "not provided". |
+| `due_at` | `DATETIME`, nullable | Optional; when present, always stored as UTC (service-validated, same rule as `reminders.remind_at`) — read only by API responses and the Dashboard widget, never by a background job. `NULL` means "no due date", a real, distinct, clearable state — `app/repositories/todo_repository.py`'s `update()` takes a `due_at_provided` flag to distinguish "clear it" from "leave it unchanged". |
+| `completed` | `BOOLEAN`, not null, default `false` | User action. |
+| `created_at` / `updated_at` | `DATETIME`, not null | Standard bookkeeping, UTC — same pattern as every other table. |
+
+No foreign key to any other table. No indexes beyond the primary key,
+same "small table" reasoning as every other table here. `get_all()`
+orders by `due_at` with undated items last (`ORDER BY due_at IS NULL,
+due_at`), a full scan at this table's expected size.
+
 ## Migrations
 
 [Alembic](https://alembic.sqlalchemy.org/), `backend/alembic/` +
@@ -182,16 +207,17 @@ tests never invoke Alembic at all (see "Testing" below), and production
 startup order is simple and explicit.
 
 `0001_create_settings_table.py`, `0002_create_context_facts_table.py`,
-`0003_create_reminders_table.py`, and `0004_create_alarms_table.py` are
-the four revisions today, a straight-line chain (`0002` revises `0001`,
-`0003` revises `0002`, `0004` revises `0003`). All directions are tested
+`0003_create_reminders_table.py`, `0004_create_alarms_table.py`, and
+`0005_create_todos_table.py` are the five revisions today, a
+straight-line chain (`0002` revises `0001`, `0003` revises `0002`, `0004`
+revises `0003`, `0005` revises `0004`). All directions are tested
 (`backend/tests/unit/test_migrations.py`, via the real `alembic` CLI
-against a throwaway SQLite file) — `upgrade head` creates all four
+against a throwaway SQLite file) — `upgrade head` creates all five
 tables with the expected columns, `downgrade base` removes them,
-`downgrade 0001`/`downgrade 0002`/`downgrade 0003` each remove only the
-table(s) above that revision while leaving the rest intact (proving each
-migration is independently reversible, not just collectively), and
-`upgrade head` twice in a row is a safe no-op.
+`downgrade 0001`/`downgrade 0002`/`downgrade 0003`/`downgrade 0004` each
+remove only the table(s) above that revision while leaving the rest
+intact (proving each migration is independently reversible, not just
+collectively), and `upgrade head` twice in a row is a safe no-op.
 
 ## Testing
 
@@ -211,14 +237,16 @@ convention today (see the comment on `make_test_client`), not tooling.
 - No per-user rows or any notion of "user" — see
   [docs/features/008_Settings.md](../features/008_Settings.md)'s
   "Deliberately out of scope". `context_facts` (`033_Context_Memory`),
-  `reminders` (`017_Reminders`), and `alarms` (`018_Alarms`) all keep the
-  same limitation: one household-wide list/store, not per-user
-  (`037_User_Profiles` is unstarted).
+  `reminders` (`017_Reminders`), `alarms` (`018_Alarms`), and `todos`
+  (`019_Todo`) all keep the same limitation: one household-wide
+  list/store, not per-user (`037_User_Profiles` is unstarted).
 - No secrets/encrypted columns — see
   [06_SECURITY.md](06_SECURITY.md) and [BACKLOG.md](../../BACKLOG.md)'s
   Phase 5 secrets-management item.
 - No composite indexes or foreign keys — `settings`, `context_facts`,
-  `reminders`, and `alarms` remain four independent tables; nothing has
-  needed to relate them to each other, and Phase 4's remaining new models
-  are expected to be independent of all four too, not FK-linked, until an
-  actual need for a join arises.
+  `reminders`, `alarms`, and `todos` remain five independent tables;
+  nothing has needed to relate them to each other (in particular, a
+  to-do item is not linked to a reminder — see
+  `docs/features/019_Todo.md`'s "Non-goals"), and Phase 4's remaining new
+  models are expected to be independent of all five too, not FK-linked,
+  until an actual need for a join arises.

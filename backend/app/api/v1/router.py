@@ -14,6 +14,7 @@ from app.api.v1.endpoints import (
     search,
     settings,
     stt,
+    todos,
     tts,
     wake_word,
 )
@@ -32,3 +33,4 @@ api_router.include_router(context.router, tags=["context"])
 api_router.include_router(search.router, tags=["search"])
 api_router.include_router(reminders.router, tags=["reminders"])
 api_router.include_router(alarms.router, tags=["alarms"])
+api_router.include_router(todos.router, tags=["todos"])
