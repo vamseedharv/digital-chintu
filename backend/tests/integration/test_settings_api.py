@@ -20,6 +20,7 @@ def test_get_settings_returns_env_defaults_when_nothing_is_overridden(client: Te
         "wake_word_sensitivity": 0.5,
         "stt_model": "tiny.en",
         "default_language": "en-US",
+        "photo_frame_enabled": True,
     }
 
 
@@ -41,6 +42,7 @@ def test_patch_updates_app_name_and_returns_the_new_value(client: TestClient) ->
         "wake_word_sensitivity": 0.5,
         "stt_model": "tiny.en",
         "default_language": "en-US",
+        "photo_frame_enabled": True,
     }
 
 
@@ -61,6 +63,7 @@ def test_patch_updates_default_theme_and_returns_the_new_value(client: TestClien
         "wake_word_sensitivity": 0.5,
         "stt_model": "tiny.en",
         "default_language": "en-US",
+        "photo_frame_enabled": True,
     }
 
 
@@ -90,6 +93,7 @@ def test_a_partial_update_leaves_the_other_field_unchanged(client: TestClient) -
         "wake_word_sensitivity": 0.5,
         "stt_model": "tiny.en",
         "default_language": "en-US",
+        "photo_frame_enabled": True,
     }
 
 
@@ -110,6 +114,7 @@ def test_an_empty_update_is_a_no_op(client: TestClient) -> None:
         "wake_word_sensitivity": 0.5,
         "stt_model": "tiny.en",
         "default_language": "en-US",
+        "photo_frame_enabled": True,
     }
 
 
@@ -188,6 +193,7 @@ def test_skipping_onboarding_does_not_touch_app_name_or_theme(client: TestClient
         "wake_word_sensitivity": 0.5,
         "stt_model": "tiny.en",
         "default_language": "en-US",
+        "photo_frame_enabled": True,
     }
 
 
@@ -448,6 +454,27 @@ def test_patch_rejects_a_malformed_default_language(client: TestClient) -> None:
     response = client.patch("/api/v1/settings", json={"default_language": "english"})
 
     assert response.status_code == 422
+
+
+def test_photo_frame_enabled_defaults_to_true(client: TestClient) -> None:
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["photo_frame_enabled"] is True
+
+
+def test_patch_can_disable_photo_frame(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"photo_frame_enabled": False})
+
+    assert response.status_code == 200
+    assert response.json()["photo_frame_enabled"] is False
+
+
+def test_photo_frame_enabled_persists_across_requests(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"photo_frame_enabled": False})
+
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["photo_frame_enabled"] is False
 
 
 def test_openapi_schema_documents_the_settings_endpoint(client: TestClient) -> None:

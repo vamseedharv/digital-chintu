@@ -34,6 +34,10 @@ class SettingsResponse(BaseModel):
     wake_word_sensitivity: float
     stt_model: SttModel
     default_language: str
+    # UI-only feature toggle for the Aria dashboard redesign's on-page Photo
+    # Frame panel/tile — not part of the voice pipeline, same shape as
+    # wake_word_enabled/stt_enabled/tts_enabled above.
+    photo_frame_enabled: bool
 
 
 class SettingsUpdate(BaseModel):
@@ -52,6 +56,7 @@ class SettingsUpdate(BaseModel):
     wake_word_sensitivity: float | None = Field(default=None, ge=0.0, le=1.0)
     stt_model: SttModel | None = None
     default_language: str | None = None
+    photo_frame_enabled: bool | None = None
 
     @field_validator("app_name")
     @classmethod
@@ -83,6 +88,7 @@ def _to_response(effective: EffectiveSettings) -> SettingsResponse:
         wake_word_sensitivity=effective.wake_word_sensitivity,
         stt_model=effective.stt_model,
         default_language=effective.default_language,
+        photo_frame_enabled=effective.photo_frame_enabled,
     )
 
 
@@ -120,5 +126,7 @@ def update_settings_endpoint(
         service.update_stt_model(update.stt_model)
     if update.default_language is not None:
         service.update_default_language(update.default_language)
+    if update.photo_frame_enabled is not None:
+        service.update_photo_frame_enabled(update.photo_frame_enabled)
 
     return _to_response(service.get_effective_settings())

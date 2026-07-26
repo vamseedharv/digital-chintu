@@ -29,6 +29,10 @@ class SettingKey(StrEnum):
     WAKE_WORD_SENSITIVITY = "wake_word_sensitivity"
     STT_MODEL = "stt_model"
     DEFAULT_LANGUAGE = "default_language"
+    # UI feature toggle (ui/redo-1's Aria dashboard redesign) — same
+    # on/off-tile pattern as wake_word_enabled/stt_enabled/tts_enabled, not a
+    # voice-pipeline concern. Defaults to True, no env-driven default exists.
+    PHOTO_FRAME_ENABLED = "photo_frame_enabled"
 
 
 @dataclass(frozen=True)
@@ -69,3 +73,4 @@ class EffectiveSettings:
     wake_word_sensitivity: float
     stt_model: SttModel
     default_language: str
+    photo_frame_enabled: bool

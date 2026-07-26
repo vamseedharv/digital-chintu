@@ -35,15 +35,17 @@ describe('useTranslation outside any I18nProvider', () => {
   it('interpolates variables into the English dictionary', () => {
     const { result } = renderHook(() => useTranslation())
 
-    expect(result.current.t('dashboard.readyToHelp', { appName: 'Chintu' })).toBe(
-      'Chintu is ready to help.',
+    expect(result.current.t('settings.ttsVoice.recommended', { voices: 'en_US-amy-medium' })).toBe(
+      'Recommended for this language: en_US-amy-medium.',
     )
   })
 
   it('leaves an unmatched placeholder untouched rather than crashing', () => {
     const { result } = renderHook(() => useTranslation())
 
-    expect(result.current.t('dashboard.readyToHelp', {})).toBe('{{appName}} is ready to help.')
+    expect(result.current.t('settings.ttsVoice.recommended', {})).toBe(
+      'Recommended for this language: {{voices}}.',
+    )
   })
 })
 

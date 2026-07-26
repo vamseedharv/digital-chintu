@@ -142,3 +142,19 @@ def test_update_default_language_rejects_a_malformed_tag(db_session: Session) ->
 
     with pytest.raises(ValueError, match="BCP-47-style tag"):
         service.update_default_language("english")
+
+
+def test_photo_frame_enabled_defaults_to_true(db_session: Session) -> None:
+    service = _service(db_session)
+
+    assert service.get_effective_settings().photo_frame_enabled is True
+
+
+def test_update_photo_frame_enabled_is_reflected_in_effective_settings(
+    db_session: Session,
+) -> None:
+    service = _service(db_session)
+
+    service.update_photo_frame_enabled(False)
+
+    assert service.get_effective_settings().photo_frame_enabled is False

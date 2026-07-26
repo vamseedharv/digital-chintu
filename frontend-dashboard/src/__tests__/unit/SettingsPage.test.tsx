@@ -4,12 +4,18 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SettingsPage } from '../../routes/SettingsPage'
 import type { SettingsResponse } from '../../api/settings'
+import { AppearanceProvider } from '../../theme/AppearanceProvider'
+import { ThemeProvider } from '../../theme/ThemeProvider'
 
 function renderPage() {
   return render(
-    <MemoryRouter>
-      <SettingsPage />
-    </MemoryRouter>,
+    <ThemeProvider>
+      <AppearanceProvider>
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
+      </AppearanceProvider>
+    </ThemeProvider>,
   )
 }
 
@@ -29,6 +35,7 @@ const baseSettings: SettingsResponse = {
   wake_word_sensitivity: 0.5,
   stt_model: 'tiny.en',
   default_language: 'en-US',
+  photo_frame_enabled: true,
 }
 
 function okResponse(data: SettingsResponse) {
@@ -42,6 +49,7 @@ describe('SettingsPage', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    window.localStorage.clear()
   })
 
   it('shows a loading state before settings arrive', () => {
@@ -128,6 +136,7 @@ describe('SettingsPage', () => {
       default_language: 'en-US',
       tts_enabled: true,
       tts_voice: 'en_US-lessac-low',
+      photo_frame_enabled: true,
     })
   })
 
@@ -305,6 +314,47 @@ describe('SettingsPage', () => {
       'href',
       '/onboarding',
     )
+  })
+
+  it('saves a disabled Photo Frame panel setting', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse(baseSettings))
+      .mockResolvedValueOnce(okResponse({ ...baseSettings, photo_frame_enabled: false }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Photo Frame panel')).toHaveValue('true')
+    })
+
+    await user.selectOptions(screen.getByLabelText('Photo Frame panel'), 'false')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({ photo_frame_enabled: false })
+  })
+
+  it('applies an appearance change immediately, without needing Save', async () => {
+    const user = userEvent.setup()
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Color theme')).toHaveValue('Aurora Violet')
+    })
+
+    await user.selectOptions(screen.getByLabelText('Color theme'), 'Sunset Amber')
+
+    expect(screen.getByLabelText('Color theme')).toHaveValue('Sunset Amber')
+    // No network call was made for a purely-local appearance preference.
+    expect(vi.mocked(fetch).mock.calls).toHaveLength(1)
   })
 
   it('shows an error message when saving fails, without losing the typed draft', async () => {

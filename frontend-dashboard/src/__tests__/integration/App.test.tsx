@@ -1,8 +1,10 @@
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/router'
 import { I18nProvider } from '../../i18n/I18nProvider'
+import { AppearanceProvider } from '../../theme/AppearanceProvider'
 import { ThemeProvider } from '../../theme/ThemeProvider'
 
 // Navigating to /conversation mounts useConversation, which opens a real
@@ -48,11 +50,21 @@ function renderApp(initialEntries: string[] = ['/']) {
   const router = createMemoryRouter(routes, { initialEntries })
   return render(
     <ThemeProvider>
-      <I18nProvider>
-        <RouterProvider router={router} />
-      </I18nProvider>
+      <AppearanceProvider>
+        <I18nProvider>
+          <RouterProvider router={router} />
+        </I18nProvider>
+      </AppearanceProvider>
     </ThemeProvider>,
   )
+}
+
+// Opens the manual-navigation fallback (components/voice/FallbackNav.tsx —
+// there is no persistent sidebar/top bar in this kiosk surface, see
+// app/AppShell.tsx) and clicks the given link by name.
+async function navigateViaFallback(user: ReturnType<typeof userEvent.setup>, linkName: string) {
+  await user.click(screen.getByRole('button', { name: /manual navigation|navegación manual/i }))
+  await user.click(screen.getByRole('link', { name: linkName }))
 }
 
 describe('App', () => {
@@ -71,11 +83,15 @@ describe('App', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    window.localStorage.clear()
   })
 
-  it('renders the app name in the sidebar', () => {
+  it('sets the document title to the configured app name', async () => {
     renderApp()
-    expect(screen.getByText('Digital Chintu')).toBeInTheDocument()
+
+    await waitFor(() => {
+      expect(document.title).toBe('Chintu')
+    })
   })
 
   it('shows the backend health status once loaded', async () => {
@@ -88,14 +104,15 @@ describe('App', () => {
     })
   })
 
-  it('renders the dashboard widgets, greeting the configured app name', async () => {
+  it('renders the dashboard widgets as a full-screen kiosk surface, no sidebar/top bar', async () => {
     renderApp()
 
-    await waitFor(() => {
-      expect(screen.getByText('Chintu is ready to help.')).toBeInTheDocument()
-    })
-    expect(screen.getByRole('heading', { level: 2, name: 'Clock' })).toBeInTheDocument()
+    // No sidebar/top-bar chrome — see app/AppShell.tsx.
+    expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open navigation' })).not.toBeInTheDocument()
+
     expect(screen.getByRole('heading', { level: 2, name: 'Weather' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Reminders' })).toBeInTheDocument()
   })
 
   it('shows an error state when the backend is unreachable', async () => {
@@ -108,21 +125,6 @@ describe('App', () => {
     })
   })
 
-  it('toggles between light and dark mode', async () => {
-    const { user } = await import('@testing-library/user-event').then((m) => ({
-      user: m.default.setup(),
-    }))
-
-    renderApp()
-
-    const toggle = screen.getByRole('button', { name: /switch to (dark|light) mode/i })
-    const initialLabel = toggle.textContent
-
-    await user.click(toggle)
-
-    expect(toggle.textContent).not.toBe(initialLabel)
-  })
-
   it('redirects to onboarding when it has not been completed yet', async () => {
     vi.stubGlobal(
       'fetch',
@@ -132,17 +134,15 @@ describe('App', () => {
     renderApp()
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Welcome' })).toBeInTheDocument()
+      expect(screen.getByText('Step 1 of 3 — Name Your Assistant')).toBeInTheDocument()
     })
   })
 
   it('does not redirect to onboarding once it has been completed', async () => {
     renderApp()
 
-    await waitFor(() => {
-      expect(screen.getByText('Chintu is ready to help.')).toBeInTheDocument()
-    })
-    expect(screen.queryByRole('heading', { level: 1, name: 'Welcome' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Weather' })).toBeInTheDocument()
+    expect(screen.queryByText('Step 1 of 3 — Name Your Assistant')).not.toBeInTheDocument()
   })
 
   it('shows the 404 page for an unknown route', () => {
@@ -151,53 +151,22 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
 
-  it('navigates to the Settings page via the sidebar link', async () => {
-    const { user } = await import('@testing-library/user-event').then((m) => ({
-      user: m.default.setup(),
-    }))
-
+  it('navigates to the Settings page via the manual-navigation fallback', async () => {
+    const user = userEvent.setup()
     renderApp()
 
-    await user.click(screen.getByRole('link', { name: /settings/i }))
+    await navigateViaFallback(user, 'Settings')
 
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
   })
 
-  it('navigates to the Conversation page via the sidebar link', async () => {
-    const { user } = await import('@testing-library/user-event').then((m) => ({
-      user: m.default.setup(),
-    }))
-
+  it('navigates to the Conversation page via the manual-navigation fallback', async () => {
+    const user = userEvent.setup()
     renderApp()
 
-    await user.click(screen.getByRole('link', { name: /conversation/i }))
+    await navigateViaFallback(user, 'Conversation')
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Conversation' })).toBeInTheDocument()
-  })
-
-  it('opens the mobile nav when the hamburger button is clicked', async () => {
-    const { user } = await import('@testing-library/user-event').then((m) => ({
-      user: m.default.setup(),
-    }))
-
-    renderApp()
-
-    // The mobile nav only renders (at all, in the DOM) while open — its
-    // "Close navigation" button is a reliable marker for that, since the
-    // always-present desktop Sidebar shares the same "Primary" nav label
-    // (they're mutually exclusive only via CSS, which jsdom doesn't apply).
-    expect(screen.queryByRole('button', { name: 'Close navigation' })).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Open navigation' }))
-
-    expect(screen.getByRole('button', { name: 'Close navigation' })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Close navigation' }))
-
-    // AnimatePresence keeps the element mounted for its exit transition.
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Close navigation' })).not.toBeInTheDocument()
-    })
+    expect(screen.getByRole('heading', { name: 'Conversation', hidden: true })).toBeInTheDocument()
   })
 
   // 032_Multilingual: the dashboard's display language tracks the
@@ -220,24 +189,20 @@ describe('App', () => {
         wake_word_sensitivity: 0.5,
         stt_model: 'small',
         default_language: 'es-ES',
+        photo_frame_enabled: true,
       }),
     )
 
+    const user = userEvent.setup()
     renderApp()
 
     await waitFor(() => {
-      expect(screen.getByText('Chintu está listo para ayudar.')).toBeInTheDocument()
+      expect(screen.getByText('Chintu está listo — di "Hey Chintu"')).toBeInTheDocument()
     })
-    expect(screen.getByRole('link', { name: 'Ajustes' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Conversación' })).toBeInTheDocument()
 
-    const { user } = await import('@testing-library/user-event').then((m) => ({
-      user: m.default.setup(),
-    }))
-    await user.click(screen.getByRole('link', { name: 'Ajustes' }))
+    await navigateViaFallback(user, 'Ajustes')
 
     expect(screen.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeInTheDocument()
     expect(screen.getByLabelText('Nombre del asistente')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Voz' })).toBeInTheDocument()
   })
 })

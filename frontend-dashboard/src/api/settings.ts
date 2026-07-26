@@ -26,6 +26,9 @@ export interface SettingsResponse {
   wake_word_sensitivity: number
   stt_model: SttModel
   default_language: string
+  // UI feature toggle for the Aria dashboard redesign's on-page Photo Frame
+  // panel/tile — mirrors wake_word_enabled/stt_enabled/tts_enabled's shape.
+  photo_frame_enabled: boolean
 }
 
 export interface SettingsUpdate {
@@ -40,6 +43,7 @@ export interface SettingsUpdate {
   wake_word_sensitivity?: number
   stt_model?: SttModel
   default_language?: string
+  photo_frame_enabled?: boolean
 }
 
 export function fetchSettings(): Promise<SettingsResponse> {

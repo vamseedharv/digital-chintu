@@ -50,6 +50,9 @@ class SettingsService:
             SttModel(stt_model_override) if stt_model_override is not None else defaults.stt_model
         )
         default_language = overrides.get(SettingKey.DEFAULT_LANGUAGE, defaults.default_language)
+        photo_frame_enabled = self._bool_override(
+            overrides, SettingKey.PHOTO_FRAME_ENABLED, default=True
+        )
 
         return EffectiveSettings(
             app_name=app_name,
@@ -64,6 +67,7 @@ class SettingsService:
             wake_word_sensitivity=wake_word_sensitivity,
             stt_model=stt_model,
             default_language=default_language,
+            photo_frame_enabled=photo_frame_enabled,
         )
 
     @staticmethod
@@ -111,3 +115,6 @@ class SettingsService:
     def update_default_language(self, value: str) -> None:
         validated = validate_language_tag(value, "default_language")
         self._repository.set(SettingKey.DEFAULT_LANGUAGE, validated)
+
+    def update_photo_frame_enabled(self, value: bool) -> None:
+        self._repository.set(SettingKey.PHOTO_FRAME_ENABLED, "true" if value else "false")

@@ -1,22 +1,132 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { useSettings } from '../api/useSettings'
 import type { SttModel, ThemePreference, WakeWordModel } from '../api/settings'
-import { Button } from '../components/ui/Button'
-import { Card } from '../components/ui/Card'
-import { Heading } from '../components/ui/Heading'
+import { AriaButton } from '../components/voice/AriaButton'
+import { FallbackNav } from '../components/voice/FallbackNav'
+import { VoiceSurface } from '../components/voice/VoiceSurface'
 import { LinkButton } from '../components/ui/LinkButton'
-import { RangeField } from '../components/ui/RangeField'
-import { SelectField } from '../components/ui/SelectField'
 import { Skeleton } from '../components/ui/Skeleton'
 import { Text } from '../components/ui/Text'
-import { TextField } from '../components/ui/TextField'
 import { useTranslation } from '../i18n/useTranslation'
 import { RECOMMENDED_TTS_VOICES } from '../i18n/translations'
+import {
+  COLOR_THEMES,
+  GLOW_INTENSITIES,
+  MOTION_ENERGIES,
+  type ColorTheme,
+  type GlowIntensity,
+  type MotionEnergy,
+} from '../theme/appearance'
+import {
+  COLOR_THEME_LABEL_KEY,
+  GLOW_INTENSITY_LABEL_KEY,
+  MOTION_ENERGY_LABEL_KEY,
+} from '../theme/appearanceLabels'
+import { useAppearance } from '../theme/useAppearance'
+import { useTheme } from '../theme/useTheme'
+
+// A single settings row — label + description on the left, the control as
+// a right-aligned pill on the right, divided by a bottom border. Ported
+// tag-by-tag from the source design's own "SETTINGS" screen row shape
+// (`justify-content:space-between`, the value rendered as a rounded-full
+// chip) — the design's own rows are static demo text, these are real
+// controls styled to match that same chip.
+function SettingsRow({
+  label,
+  description,
+  children,
+}: {
+  label: string
+  description?: string
+  children: ReactNode
+}) {
+  return (
+    <div
+      className="flex items-center justify-between gap-4 py-5"
+      style={{ borderBottom: '1px solid oklch(0.4 0.06 var(--aria-h1) / 0.25)' }}
+    >
+      <div className="min-w-0">
+        <div className="text-base font-semibold" style={{ color: 'var(--aria-text0)' }}>
+          {label}
+        </div>
+        {description && (
+          <div className="mt-0.5 text-[13px]" style={{ color: 'var(--aria-muted0)' }}>
+            {description}
+          </div>
+        )}
+      </div>
+      <div className="flex-shrink-0">{children}</div>
+    </div>
+  )
+}
+
+const CHIP_CLASSES =
+  'rounded-full px-[18px] py-2 text-[13px] font-semibold shadow-none focus-visible:outline-none max-w-[13rem]'
+const CHIP_STYLE = {
+  background: 'oklch(0.24 0.06 var(--aria-h1) / var(--aria-border-a))',
+  border: '1px solid oklch(0.55 0.14 var(--aria-h1) / var(--aria-glow-a))',
+  color: 'oklch(0.88 0.04 var(--aria-h1))',
+}
+
+function ChipSelect<Value extends string>({
+  value,
+  onChange,
+  options,
+  ariaLabel,
+}: {
+  value: Value
+  onChange: (value: Value) => void
+  options: { value: Value; label: string }[]
+  ariaLabel: string
+}) {
+  return (
+    <select
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(event) => onChange(event.target.value as Value)}
+      className={CHIP_CLASSES}
+      style={CHIP_STYLE}
+    >
+      {options.map((option) => (
+        <option key={option.value} value={option.value} style={{ color: 'black' }}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+function ChipTextInput({
+  value,
+  onChange,
+  ariaLabel,
+  maxLength,
+}: {
+  value: string
+  onChange: (value: string) => void
+  ariaLabel: string
+  maxLength: number
+}) {
+  return (
+    <input
+      type="text"
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      maxLength={maxLength}
+      required
+      className={CHIP_CLASSES}
+      style={CHIP_STYLE}
+    />
+  )
+}
 
 export function SettingsPage() {
   const { t } = useTranslation()
   const { state, saveState, save } = useSettings()
+  const appearance = useAppearance()
+  const theme = useTheme()
   const [appNameDraft, setAppNameDraft] = useState('')
   const [themeDraft, setThemeDraft] = useState<ThemePreference>('system')
   const [wakeWordModelDraft, setWakeWordModelDraft] = useState<WakeWordModel>('hey_jarvis')
@@ -27,6 +137,7 @@ export function SettingsPage() {
   const [languageDraft, setLanguageDraft] = useState('')
   const [ttsEnabledDraft, setTtsEnabledDraft] = useState(true)
   const [ttsVoiceDraft, setTtsVoiceDraft] = useState('')
+  const [photoFrameEnabledDraft, setPhotoFrameEnabledDraft] = useState(true)
 
   useEffect(() => {
     if (state.kind === 'success') {
@@ -40,6 +151,7 @@ export function SettingsPage() {
       setLanguageDraft(state.data.default_language)
       setTtsEnabledDraft(state.data.tts_enabled)
       setTtsVoiceDraft(state.data.tts_voice)
+      setPhotoFrameEnabledDraft(state.data.photo_frame_enabled)
     }
   }, [state])
 
@@ -56,7 +168,19 @@ export function SettingsPage() {
       default_language: languageDraft,
       tts_enabled: ttsEnabledDraft,
       tts_voice: ttsVoiceDraft,
+      photo_frame_enabled: photoFrameEnabledDraft,
     })
+  }
+
+  // Live-applies immediately (mirrors AppearanceProvider's controls below)
+  // instead of waiting for Save — there's no separate always-visible
+  // light/dark toggle button in the Aria kiosk surface (see app/AppShell.tsx),
+  // so this select is the one place that choice is made in real time.
+  // 'system' still saves to the backend default via handleSubmit; it isn't
+  // re-derived from the OS preference live here.
+  function handleThemeChange(value: ThemePreference) {
+    setThemeDraft(value)
+    if (value === 'light' || value === 'dark') theme.setTheme(value)
   }
 
   const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
@@ -105,150 +229,243 @@ export function SettingsPage() {
   const recommendedVoices =
     RECOMMENDED_TTS_VOICES[(languageDraft || '').split('-')[0]?.toLowerCase() ?? '']
 
-  return (
-    <div className="space-y-6">
-      <Heading level={1}>{t('settings.title')}</Heading>
+  const COLOR_THEME_OPTIONS = COLOR_THEMES.map((value) => ({
+    value,
+    label: t(COLOR_THEME_LABEL_KEY[value]),
+  }))
+  const GLOW_OPTIONS = GLOW_INTENSITIES.map((value) => ({
+    value,
+    label: t(GLOW_INTENSITY_LABEL_KEY[value]),
+  }))
+  const MOTION_OPTIONS = MOTION_ENERGIES.map((value) => ({
+    value,
+    label: t(MOTION_ENERGY_LABEL_KEY[value]),
+  }))
 
-      {state.kind === 'loading' && (
-        <Card>
+  return (
+    <VoiceSurface>
+      <div className="absolute right-5 top-5 z-20">
+        <FallbackNav />
+      </div>
+
+      <div className="relative z-10 mx-auto w-full max-w-[900px] flex-1 overflow-y-auto px-[60px] py-12">
+        <h1 className="mb-1.5 text-[27px] font-bold tracking-[-0.01em]">{t('settings.title')}</h1>
+        <Text style={{ color: 'var(--aria-muted0)' }} className="mb-8">
+          {t('settings.subtitle', { wakeWord: state.kind === 'success' ? state.data.wake_word : '' })}
+        </Text>
+
+        {state.kind === 'loading' && (
           <div className="space-y-3" role="status">
             <span className="sr-only">{t('settings.loadingSrOnly')}</span>
             <Skeleton className="h-9 w-full" />
             <Skeleton className="h-9 w-full" />
           </div>
-        </Card>
-      )}
+        )}
 
-      {state.kind === 'error' && (
-        <Card>
-          <p className="text-red-600 dark:text-red-400" role="alert">
+        {state.kind === 'error' && (
+          <p className="text-red-400" role="alert">
             {t('settings.loadError')}
           </p>
-        </Card>
-      )}
+        )}
 
-      {state.kind === 'success' && (
-        <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-          <Card className="space-y-4">
-            <TextField
+        {state.kind === 'success' && (
+          <form onSubmit={handleSubmit} noValidate>
+            <SettingsRow
               label={t('settings.assistantName.label')}
               description={t('settings.assistantName.description')}
-              value={appNameDraft}
-              onChange={(event) => setAppNameDraft(event.target.value)}
-              maxLength={64}
-              required
-            />
+            >
+              <ChipTextInput
+                ariaLabel={t('settings.assistantName.label')}
+                value={appNameDraft}
+                onChange={setAppNameDraft}
+                maxLength={64}
+              />
+            </SettingsRow>
 
-            <SelectField
-              label={t('settings.theme.label')}
-              description={t('settings.theme.description')}
-              options={THEME_OPTIONS}
-              value={themeDraft}
-              onChange={(event) => setThemeDraft(event.target.value as ThemePreference)}
-            />
-          </Card>
+            <SettingsRow label={t('settings.theme.label')} description={t('settings.theme.description')}>
+              <ChipSelect
+                ariaLabel={t('settings.theme.label')}
+                options={THEME_OPTIONS}
+                value={themeDraft}
+                onChange={handleThemeChange}
+              />
+            </SettingsRow>
 
-          <Card className="space-y-4">
-            <Heading level={2}>{t('settings.voiceHeading')}</Heading>
-
-            <SelectField
+            <SettingsRow
               label={t('settings.wakeWord.label')}
               description={t('settings.wakeWord.description')}
-              options={WAKE_WORD_OPTIONS}
-              value={wakeWordModelDraft}
-              onChange={(event) => setWakeWordModelDraft(event.target.value as WakeWordModel)}
-            />
+            >
+              <ChipSelect
+                ariaLabel={t('settings.wakeWord.label')}
+                options={WAKE_WORD_OPTIONS}
+                value={wakeWordModelDraft}
+                onChange={setWakeWordModelDraft}
+              />
+            </SettingsRow>
 
-            <RangeField
+            <SettingsRow
               label={t('settings.sensitivity.label')}
               description={t('settings.sensitivity.description')}
-              valueLabel={`${Math.round(wakeWordSensitivityDraft * 100)}%`}
-              min={0}
-              max={1}
-              step={0.05}
-              value={wakeWordSensitivityDraft}
-              onChange={(event) => setWakeWordSensitivityDraft(Number(event.target.value))}
-            />
+            >
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  aria-label={t('settings.sensitivity.label')}
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={wakeWordSensitivityDraft}
+                  onChange={(event) => setWakeWordSensitivityDraft(Number(event.target.value))}
+                  className="w-28 accent-brand-500"
+                />
+                <span className="w-10 text-sm font-semibold" style={{ color: 'var(--aria-text0)' }}>
+                  {Math.round(wakeWordSensitivityDraft * 100)}%
+                </span>
+              </div>
+            </SettingsRow>
 
-            <SelectField
+            <SettingsRow
               label={t('settings.listeningMode.label')}
               description={t('settings.listeningMode.description')}
-              options={LISTENING_MODE_OPTIONS}
-              value={wakeWordEnabledDraft ? 'true' : 'false'}
-              onChange={(event) => setWakeWordEnabledDraft(event.target.value === 'true')}
-            />
+            >
+              <ChipSelect
+                ariaLabel={t('settings.listeningMode.label')}
+                options={LISTENING_MODE_OPTIONS}
+                value={wakeWordEnabledDraft ? 'true' : 'false'}
+                onChange={(value) => setWakeWordEnabledDraft(value === 'true')}
+              />
+            </SettingsRow>
 
-            <SelectField
-              label={t('settings.stt.label')}
-              description={t('settings.stt.description')}
-              options={ENABLED_OPTIONS}
-              value={sttEnabledDraft ? 'true' : 'false'}
-              onChange={(event) => setSttEnabledDraft(event.target.value === 'true')}
-            />
+            <SettingsRow label={t('settings.stt.label')} description={t('settings.stt.description')}>
+              <ChipSelect
+                ariaLabel={t('settings.stt.label')}
+                options={ENABLED_OPTIONS}
+                value={sttEnabledDraft ? 'true' : 'false'}
+                onChange={(value) => setSttEnabledDraft(value === 'true')}
+              />
+            </SettingsRow>
 
-            <SelectField
+            <SettingsRow
               label={t('settings.sttModel.label')}
               description={t('settings.sttModel.description')}
-              options={STT_MODEL_OPTIONS}
-              value={sttModelDraft}
-              onChange={(event) => setSttModelDraft(event.target.value as SttModel)}
-            />
+            >
+              <ChipSelect
+                ariaLabel={t('settings.sttModel.label')}
+                options={STT_MODEL_OPTIONS}
+                value={sttModelDraft}
+                onChange={setSttModelDraft}
+              />
+            </SettingsRow>
 
-            <TextField
+            <SettingsRow
               label={t('settings.language.label')}
               description={t('settings.language.description')}
-              value={languageDraft}
-              onChange={(event) => setLanguageDraft(event.target.value)}
-              maxLength={16}
-              required
-            />
+            >
+              <ChipTextInput
+                ariaLabel={t('settings.language.label')}
+                value={languageDraft}
+                onChange={setLanguageDraft}
+                maxLength={16}
+              />
+            </SettingsRow>
 
-            <SelectField
-              label={t('settings.tts.label')}
-              description={t('settings.tts.description')}
-              options={ENABLED_OPTIONS}
-              value={ttsEnabledDraft ? 'true' : 'false'}
-              onChange={(event) => setTtsEnabledDraft(event.target.value === 'true')}
-            />
+            <SettingsRow label={t('settings.tts.label')} description={t('settings.tts.description')}>
+              <ChipSelect
+                ariaLabel={t('settings.tts.label')}
+                options={ENABLED_OPTIONS}
+                value={ttsEnabledDraft ? 'true' : 'false'}
+                onChange={(value) => setTtsEnabledDraft(value === 'true')}
+              />
+            </SettingsRow>
 
-            <TextField
+            <SettingsRow
               label={t('settings.ttsVoice.label')}
-              description={t('settings.ttsVoice.description')}
-              value={ttsVoiceDraft}
-              onChange={(event) => setTtsVoiceDraft(event.target.value)}
-              maxLength={64}
-              required
-            />
-            {recommendedVoices && (
-              <Text variant="caption" className="-mt-2">
-                {t('settings.ttsVoice.recommended', { voices: recommendedVoices.join(', ') })}
-              </Text>
-            )}
-          </Card>
+              description={
+                recommendedVoices
+                  ? `${t('settings.ttsVoice.description')} ${t('settings.ttsVoice.recommended', { voices: recommendedVoices.join(', ') })}`
+                  : t('settings.ttsVoice.description')
+              }
+            >
+              <ChipTextInput
+                ariaLabel={t('settings.ttsVoice.label')}
+                value={ttsVoiceDraft}
+                onChange={setTtsVoiceDraft}
+                maxLength={64}
+              />
+            </SettingsRow>
 
-          <div className="flex items-center gap-3">
-            <Button type="submit" loading={saveState.kind === 'saving'}>
-              {t('common.save')}
-            </Button>
-            {saveState.kind === 'success' && (
-              <Text variant="muted" role="status">
-                {t('common.saved')}
-              </Text>
-            )}
-            {saveState.kind === 'error' && (
-              <Text variant="body" role="alert" className="text-red-600 dark:text-red-400">
-                {t('settings.saveError')}
-              </Text>
-            )}
-          </div>
-        </form>
-      )}
+            <SettingsRow
+              label={t('settings.photoFrame.label')}
+              description={t('settings.photoFrame.description')}
+            >
+              <ChipSelect
+                ariaLabel={t('settings.photoFrame.label')}
+                options={ENABLED_OPTIONS}
+                value={photoFrameEnabledDraft ? 'true' : 'false'}
+                onChange={(value) => setPhotoFrameEnabledDraft(value === 'true')}
+              />
+            </SettingsRow>
 
-      <div>
-        <LinkButton to="/onboarding" variant="ghost" size="sm">
-          {t('settings.runSetupAgain')}
-        </LinkButton>
+            <SettingsRow
+              label={t('settings.colorTheme.label')}
+              description={t('settings.colorTheme.description')}
+            >
+              <ChipSelect
+                ariaLabel={t('settings.colorTheme.label')}
+                options={COLOR_THEME_OPTIONS}
+                value={appearance.colorTheme}
+                onChange={(value) => appearance.setColorTheme(value as ColorTheme)}
+              />
+            </SettingsRow>
+
+            <SettingsRow
+              label={t('settings.glowIntensity.label')}
+              description={t('settings.glowIntensity.description')}
+            >
+              <ChipSelect
+                ariaLabel={t('settings.glowIntensity.label')}
+                options={GLOW_OPTIONS}
+                value={appearance.glowIntensity}
+                onChange={(value) => appearance.setGlowIntensity(value as GlowIntensity)}
+              />
+            </SettingsRow>
+
+            <SettingsRow
+              label={t('settings.motionEnergy.label')}
+              description={t('settings.motionEnergy.description')}
+            >
+              <ChipSelect
+                ariaLabel={t('settings.motionEnergy.label')}
+                options={MOTION_OPTIONS}
+                value={appearance.motionEnergy}
+                onChange={(value) => appearance.setMotionEnergy(value as MotionEnergy)}
+              />
+            </SettingsRow>
+
+            <div className="mt-6 flex items-center gap-3">
+              <AriaButton type="submit" loading={saveState.kind === 'saving'}>
+                {t('common.save')}
+              </AriaButton>
+              {saveState.kind === 'success' && (
+                <Text role="status" style={{ color: 'var(--aria-muted0)' }}>
+                  {t('common.saved')}
+                </Text>
+              )}
+              {saveState.kind === 'error' && (
+                <Text role="alert" className="text-red-400">
+                  {t('settings.saveError')}
+                </Text>
+              )}
+            </div>
+          </form>
+        )}
+
+        <div className="mt-4">
+          <LinkButton to="/onboarding" variant="ghost" size="sm">
+            {t('settings.runSetupAgain')}
+          </LinkButton>
+        </div>
       </div>
-    </div>
+    </VoiceSurface>
   )
 }

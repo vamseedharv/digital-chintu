@@ -24,43 +24,63 @@ function renderDashboard(appName?: string) {
   return render(<RouterProvider router={router} />)
 }
 
+function stubFetch(settingsBody: Record<string, unknown> = { available: false }) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/api/v1/reminders')) {
+        return Promise.resolve({ ok: true, json: async () => ({ reminders: [] }) })
+      }
+      if (url.includes('/api/v1/alarms')) {
+        return Promise.resolve({ ok: true, json: async () => ({ alarms: [] }) })
+      }
+      if (url.includes('/api/v1/settings')) {
+        return Promise.resolve({ ok: true, json: async () => settingsBody })
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ available: false }) })
+    }),
+  )
+}
+
 describe('DashboardPage', () => {
   beforeEach(() => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date(2024, 0, 1, 9, 0, 0))
     // SearchWidget (034_Search), RemindersWidget (017_Reminders), and
     // AlarmsWidget (018_Alarms) each fetch on mount — stubbed, URL-aware,
-    // so this suite never makes a real network call.
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation((url: string) => {
-        if (url.includes('/api/v1/reminders')) {
-          return Promise.resolve({ ok: true, json: async () => ({ reminders: [] }) })
-        }
-        if (url.includes('/api/v1/alarms')) {
-          return Promise.resolve({ ok: true, json: async () => ({ alarms: [] }) })
-        }
-        return Promise.resolve({ ok: true, json: async () => ({ available: false }) })
-      }),
-    )
+    // so this suite never makes a real network call. No fake timers here —
+    // ShimmerClock's own live tick isn't asserted on by any test below, and
+    // fake timers would starve the findBy*/waitFor polling used for the
+    // settings-driven assertions.
+    stubFetch()
   })
 
   afterEach(() => {
-    vi.useRealTimers()
     vi.unstubAllGlobals()
   })
 
-  it('greets using the configured assistant name, not a hardcoded one', () => {
+  it('shows the READY pill using the configured assistant/wake word, not a hardcoded one', async () => {
+    stubFetch({
+      app_name: 'Jarvis',
+      wake_word: 'Hey Jarvis',
+      wake_word_enabled: true,
+      photo_frame_enabled: false,
+    })
+
     renderDashboard('Jarvis')
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Good morning' })).toBeInTheDocument()
-    expect(screen.getByText('Jarvis is ready to help.')).toBeInTheDocument()
+    expect(await screen.findByText('Jarvis is ready — say "Hey Jarvis"')).toBeInTheDocument()
   })
 
-  it('renders the clock, system status, and placeholder widgets', () => {
+  it('falls back to a push-to-talk-only message when the wake word is disabled', async () => {
+    stubFetch({ app_name: 'Chintu', wake_word_enabled: false, photo_frame_enabled: false })
+
+    renderDashboard('Chintu')
+
+    expect(await screen.findByText('Push-to-talk only — wake word is off')).toBeInTheDocument()
+  })
+
+  it('renders the system status and placeholder widgets', () => {
     renderDashboard()
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Clock' })).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { level: 2, name: 'Backend connection' }),
     ).toBeInTheDocument()
@@ -70,11 +90,21 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Alarms' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'To-do' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Shopping list' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Now Playing' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Quick Actions' })).toBeInTheDocument()
   })
 
   it('still shows the real backend health status alongside the widgets', () => {
     renderDashboard('Chintu')
 
     expect(screen.getByText(/Chintu backend is ok/)).toBeInTheDocument()
+  })
+
+  it('shows the Photo Frame panel only when enabled in settings', async () => {
+    stubFetch({ photo_frame_enabled: true, wake_word_enabled: false })
+
+    renderDashboard()
+
+    expect(await screen.findByText(/Photo Frame/)).toBeInTheDocument()
   })
 })
