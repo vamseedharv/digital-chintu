@@ -200,3 +200,35 @@ def test_alembic_downgrade_from_head_removes_only_the_todos_table(tmp_path: Path
     assert "context_facts" in inspector.get_table_names()
     assert "settings" in inspector.get_table_names()
     engine.dispose()
+
+
+def test_alembic_upgrade_creates_the_shopping_items_table(tmp_path: Path) -> None:
+    database_url = f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
+
+    _run_alembic(["upgrade", "head"], database_url)
+
+    engine = create_engine(database_url)
+    inspector = inspect(engine)
+    assert "shopping_items" in inspector.get_table_names()
+    columns = {col["name"] for col in inspector.get_columns("shopping_items")}
+    assert columns == {"id", "name", "quantity", "completed", "created_at", "updated_at"}
+    engine.dispose()
+
+
+def test_alembic_downgrade_from_head_removes_only_the_shopping_items_table(
+    tmp_path: Path,
+) -> None:
+    database_url = f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
+
+    _run_alembic(["upgrade", "head"], database_url)
+    _run_alembic(["downgrade", "0005"], database_url)
+
+    engine = create_engine(database_url)
+    inspector = inspect(engine)
+    assert "shopping_items" not in inspector.get_table_names()
+    assert "todos" in inspector.get_table_names()
+    assert "alarms" in inspector.get_table_names()
+    assert "reminders" in inspector.get_table_names()
+    assert "context_facts" in inspector.get_table_names()
+    assert "settings" in inspector.get_table_names()
+    engine.dispose()

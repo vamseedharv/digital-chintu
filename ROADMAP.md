@@ -211,7 +211,27 @@ widget's placeholder — and, unlike `RemindersWidget`, doesn't poll: there
 is no background process that could change a to-do item's state between
 user actions, so refetching after each mutation is already complete.
 
-`020_Shopping_List`, `021_Notes`, `022_Google_Calendar` haven't started.
+`020_Shopping_List` is also ✅ Done (see
+[docs/features/020_Shopping_List.md](docs/features/020_Shopping_List.md))
+— the sixth real database table (`shopping_items`, straight-line Alembic
+continuation, no new migration tooling), reusing `019_Todo`'s repository/
+service/API *pattern* exactly, but explicitly **not** sharing `todos`'
+table: a shopping item's shape (name + optional quantity) and a to-do
+item's shape (title + optional due date) differ enough that a shared
+"list item" model would mean dead-weight columns on every row — a
+decision made explicitly, not by reflexively copy-pasting `019` (see
+`020`'s own "Precondition check"). This is also the first feature since
+`034_Search` to wire a real intent into `015_Intent_Router`:
+"add X to the shopping list" creates a real item through the same
+service a touch interaction would use, resolved via a fresh-DB-session-
+per-call pattern (`app/main.py`'s `_make_add_shopping_item_resolver`)
+mirroring `who_are_you`'s own `get_app_name` resolver, since (unlike
+`search`) this intent has real DB-backed state to write. A real Dashboard
+`ShoppingListWidget` (list, create, inline edit, check-off, delete)
+replaces that widget's placeholder — unchecked items stay grouped above
+checked ones rather than either group disappearing.
+
+`021_Notes`, `022_Google_Calendar` haven't started.
 
 ## Phase 5 — Media & Info
 

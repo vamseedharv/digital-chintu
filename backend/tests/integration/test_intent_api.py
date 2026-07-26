@@ -26,7 +26,13 @@ def test_status_lists_the_built_in_intents(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json() == {
-        "registered_intents": ["greeting", "what_time_is_it", "who_are_you", "search"]
+        "registered_intents": [
+            "greeting",
+            "what_time_is_it",
+            "who_are_you",
+            "search",
+            "add_to_shopping_list",
+        ]
     }
 
 

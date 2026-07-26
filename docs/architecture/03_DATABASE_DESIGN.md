@@ -10,7 +10,9 @@ see [docs/features/033_Context_Memory.md](../features/033_Context_Memory.md).
 `alarms` (`018_Alarms`) is the fourth — see
 [docs/features/018_Alarms.md](../features/018_Alarms.md). `todos`
 (`019_Todo`) is the fifth — see
-[docs/features/019_Todo.md](../features/019_Todo.md).
+[docs/features/019_Todo.md](../features/019_Todo.md). `shopping_items`
+(`020_Shopping_List`) is the sixth — see
+[docs/features/020_Shopping_List.md](../features/020_Shopping_List.md).
 
 ## Why the first model is `settings`, not a Phase 4 feature
 
@@ -186,6 +188,31 @@ same "small table" reasoning as every other table here. `get_all()`
 orders by `due_at` with undated items last (`ORDER BY due_at IS NULL,
 due_at`), a full scan at this table's expected size.
 
+### `shopping_items`
+
+The sixth table (`020_Shopping_List`), reusing `reminders`'/`alarms`'/
+`todos`' surrogate integer primary key convention. Deliberately its own
+table, not a shared "list item" model with `todos` — see
+`docs/features/020_Shopping_List.md`'s "Precondition check" for the full
+reasoning (the two items' natural shapes differ enough — quantity vs.
+due date — that a shared schema would mean dead-weight columns on every
+row):
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `INTEGER`, primary key, autoincrement | Surrogate key, same convention as `reminders`/`alarms`/`todos`. |
+| `name` | `VARCHAR(200)`, not null | Non-blank, ≤200 chars (service-validated). |
+| `quantity` | `VARCHAR(50)`, nullable | Optional free text (e.g. `"2 gallons"`); a blank value is normalized to `NULL`, not stored as `""` (unlike `todos.description`, which keeps a blank string as a real, distinct value — see `020`'s own service docstring for why quantity's semantics differ). `shopping_item_repository.py`'s `update()` takes a `quantity_provided` flag, the same clearable-optional-field pattern `todos.due_at_provided` established. |
+| `completed` | `BOOLEAN`, not null, default `false` | "Checked off" / bought. |
+| `created_at` / `updated_at` | `DATETIME`, not null | Standard bookkeeping, UTC — same pattern as every other table. |
+
+No foreign key to any other table. No indexes beyond the primary key,
+same "small table" reasoning as every other table here. `get_all()`
+orders by `completed` then `id` (`ORDER BY completed, id`) — unchecked
+items first, each group in insertion order — a shopping-specific
+ordering choice distinct from `todos`' `due_at` ordering, since a
+shopping item has no due date.
+
 ## Migrations
 
 [Alembic](https://alembic.sqlalchemy.org/), `backend/alembic/` +
@@ -207,17 +234,19 @@ tests never invoke Alembic at all (see "Testing" below), and production
 startup order is simple and explicit.
 
 `0001_create_settings_table.py`, `0002_create_context_facts_table.py`,
-`0003_create_reminders_table.py`, `0004_create_alarms_table.py`, and
-`0005_create_todos_table.py` are the five revisions today, a
-straight-line chain (`0002` revises `0001`, `0003` revises `0002`, `0004`
-revises `0003`, `0005` revises `0004`). All directions are tested
+`0003_create_reminders_table.py`, `0004_create_alarms_table.py`,
+`0005_create_todos_table.py`, and `0006_create_shopping_items_table.py`
+are the six revisions today, a straight-line chain (`0002` revises
+`0001`, `0003` revises `0002`, `0004` revises `0003`, `0005` revises
+`0004`, `0006` revises `0005`). All directions are tested
 (`backend/tests/unit/test_migrations.py`, via the real `alembic` CLI
-against a throwaway SQLite file) — `upgrade head` creates all five
+against a throwaway SQLite file) — `upgrade head` creates all six
 tables with the expected columns, `downgrade base` removes them,
-`downgrade 0001`/`downgrade 0002`/`downgrade 0003`/`downgrade 0004` each
-remove only the table(s) above that revision while leaving the rest
-intact (proving each migration is independently reversible, not just
-collectively), and `upgrade head` twice in a row is a safe no-op.
+`downgrade 0001`/`downgrade 0002`/`downgrade 0003`/`downgrade 0004`/
+`downgrade 0005` each remove only the table(s) above that revision while
+leaving the rest intact (proving each migration is independently
+reversible, not just collectively), and `upgrade head` twice in a row is
+a safe no-op.
 
 ## Testing
 
@@ -237,16 +266,19 @@ convention today (see the comment on `make_test_client`), not tooling.
 - No per-user rows or any notion of "user" — see
   [docs/features/008_Settings.md](../features/008_Settings.md)'s
   "Deliberately out of scope". `context_facts` (`033_Context_Memory`),
-  `reminders` (`017_Reminders`), `alarms` (`018_Alarms`), and `todos`
-  (`019_Todo`) all keep the same limitation: one household-wide
-  list/store, not per-user (`037_User_Profiles` is unstarted).
+  `reminders` (`017_Reminders`), `alarms` (`018_Alarms`), `todos`
+  (`019_Todo`), and `shopping_items` (`020_Shopping_List`) all keep the
+  same limitation: one household-wide list/store, not per-user
+  (`037_User_Profiles` is unstarted).
 - No secrets/encrypted columns — see
   [06_SECURITY.md](06_SECURITY.md) and [BACKLOG.md](../../BACKLOG.md)'s
   Phase 5 secrets-management item.
 - No composite indexes or foreign keys — `settings`, `context_facts`,
-  `reminders`, `alarms`, and `todos` remain five independent tables;
-  nothing has needed to relate them to each other (in particular, a
-  to-do item is not linked to a reminder — see
-  `docs/features/019_Todo.md`'s "Non-goals"), and Phase 4's remaining new
-  models are expected to be independent of all five too, not FK-linked,
+  `reminders`, `alarms`, `todos`, and `shopping_items` remain six
+  independent tables; nothing has needed to relate them to each other
+  (in particular, a to-do item is not linked to a reminder, and a
+  shopping item is deliberately not a shared model with a to-do item —
+  see `docs/features/019_Todo.md`'s "Non-goals" and `020_Shopping_List.md`'s
+  "Precondition check"), and Phase 4's remaining new models are expected
+  to be independent of all six too, not FK-linked,
   until an actual need for a join arises.

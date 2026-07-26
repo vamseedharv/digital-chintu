@@ -1,5 +1,5 @@
 import { useOutletContext } from 'react-router'
-import { CloudSun, ShoppingCart } from 'lucide-react'
+import { CloudSun } from 'lucide-react'
 import type { AppShellContext } from '../app/AppShell'
 import { AlarmsWidget } from '../components/dashboard/AlarmsWidget'
 import { ClockWidget } from '../components/dashboard/ClockWidget'
@@ -7,6 +7,7 @@ import { GreetingWidget } from '../components/dashboard/GreetingWidget'
 import { PlaceholderWidget } from '../components/dashboard/PlaceholderWidget'
 import { RemindersWidget } from '../components/dashboard/RemindersWidget'
 import { SearchWidget } from '../components/dashboard/SearchWidget'
+import { ShoppingListWidget } from '../components/dashboard/ShoppingListWidget'
 import { TodoWidget } from '../components/dashboard/TodoWidget'
 import { HealthStatus } from '../components/HealthStatus'
 import { useTranslation } from '../i18n/useTranslation'
@@ -31,11 +32,7 @@ export function DashboardPage() {
         <RemindersWidget />
         <AlarmsWidget />
         <TodoWidget />
-        <PlaceholderWidget
-          icon={ShoppingCart}
-          title={t('dashboard.shopping.title')}
-          description={t('dashboard.shopping.description')}
-        />
+        <ShoppingListWidget />
       </div>
     </div>
   )

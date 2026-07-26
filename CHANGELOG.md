@@ -9,6 +9,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Shopping list (`backend/app/services/shopping_list_service.py`,
+  `backend/app/repositories/shopping_item_repository.py`,
+  `020_Shopping_List`) — add/check-off/remove shopping items with an
+  optional, clearable quantity. Reuses `019_Todo`'s repository/service/
+  API *pattern* exactly, but is deliberately **not** a shared "list
+  item" model with `todos` — a shopping item's shape (name + optional
+  quantity) and a to-do item's shape (title + optional due date) differ
+  enough that sharing a table would mean dead-weight columns on every
+  row. This decision was made explicitly, not by reflexively
+  copy-pasting `019` — see `020`'s own "Precondition check".
+- `shopping_items` is the **sixth** real database table (migration
+  `0006_create_shopping_items_table.py`, straight-line continuation of
+  `019`'s `0005`), reusing `reminders`'/`alarms`'/`todos`' surrogate
+  integer primary key convention. `get_all()` orders unchecked items
+  before checked ones (each group in insertion order) — a
+  shopping-specific ordering choice, distinct from `todos`' `due_at`
+  ordering.
+- `GET`/`POST`/`GET/{id}`/`PATCH`/`DELETE /api/v1/shopping-list[/{id}]`
+  — same partial-update shape every prior feature here established;
+  `quantity` is clearable the same way `019`'s `due_at` is.
+- The first real intent wired into `015_Intent_Router` since
+  `034_Search`'s own built-in: `add_to_shopping_list` recognizes "add X
+  to the/my shopping list", extracts the item name via a real
+  capture-group regex (unlike `search`'s prefix-strip extraction, since
+  the item name sits *between* two trigger phrases), and creates a real
+  item through the shopping list service. Because this intent — unlike
+  `search` — has genuine DB-backed state to write, `app/main.py` gained
+  `_make_add_shopping_item_resolver`, a fresh-DB-session-per-call
+  resolver mirroring `who_are_you`'s own `get_app_name` resolver rather
+  than `search`'s cached-service-reference one.
+- A real Dashboard `ShoppingListWidget` (list, create, inline edit,
+  check-off, delete) replaces that widget's placeholder — checked items
+  sink below unchecked ones rather than either group disappearing.
+  Doesn't poll, same reasoning as `019_Todo`'s widget.
+- Backend tests: `test_shopping_item_repository.py`,
+  `test_shopping_list_service.py` (unit — 100% coverage on every new
+  module), extended `test_migrations.py`, extended
+  `test_builtin_intents.py` (the new intent's matching/extraction/error
+  handling, including a false-match guard), `test_shopping_api.py`
+  (integration, including a real-app proof that a routed voice utterance
+  creates a real, retrievable item), extended `test_intent_api.py`.
+  Frontend: `ShoppingListWidget.test.tsx`, extended
+  `DashboardPage.test.tsx`/`App.test.tsx`.
 - Todos (`backend/app/services/todo_service.py`,
   `backend/app/repositories/todo_repository.py`, `019_Todo`) —
   create/list/update/delete/complete to-do items with an optional,

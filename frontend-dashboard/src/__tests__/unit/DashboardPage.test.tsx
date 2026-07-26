@@ -29,9 +29,9 @@ describe('DashboardPage', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2024, 0, 1, 9, 0, 0))
     // SearchWidget (034_Search), RemindersWidget (017_Reminders),
-    // AlarmsWidget (018_Alarms), and TodoWidget (019_Todo) each fetch on
-    // mount — stubbed, URL-aware, so this suite never makes a real
-    // network call.
+    // AlarmsWidget (018_Alarms), TodoWidget (019_Todo), and
+    // ShoppingListWidget (020_Shopping_List) each fetch on mount —
+    // stubbed, URL-aware, so this suite never makes a real network call.
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation((url: string) => {
@@ -43,6 +43,9 @@ describe('DashboardPage', () => {
         }
         if (url.includes('/api/v1/todos')) {
           return Promise.resolve({ ok: true, json: async () => ({ todos: [] }) })
+        }
+        if (url.includes('/api/v1/shopping-list')) {
+          return Promise.resolve({ ok: true, json: async () => ({ items: [] }) })
         }
         return Promise.resolve({ ok: true, json: async () => ({ available: false }) })
       }),
@@ -61,7 +64,7 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Jarvis is ready to help.')).toBeInTheDocument()
   })
 
-  it('renders the clock, system status, and placeholder widgets', () => {
+  it('renders the clock, system status, and widget tiles', () => {
     renderDashboard()
 
     expect(screen.getByRole('heading', { level: 2, name: 'Clock' })).toBeInTheDocument()
@@ -74,6 +77,16 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Alarms' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'To-do' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Shopping list' })).toBeInTheDocument()
+  })
+
+  it('renders the real Shopping List widget, not a placeholder', async () => {
+    renderDashboard()
+
+    // A PlaceholderWidget has no form controls, just a "Coming soon"
+    // label — the presence of the real add-item form proves this is the
+    // real widget, not the placeholder it replaced.
+    expect(screen.getByLabelText('Item name')).toBeInTheDocument()
+    expect(screen.getByLabelText('Quantity')).toBeInTheDocument()
   })
 
   it('still shows the real backend health status alongside the widgets', () => {

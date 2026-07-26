@@ -131,6 +131,35 @@ class TodoModel(Base):
     )
 
 
+class ShoppingItemModel(Base):
+    """A single shopping list item (020_Shopping_List) — the sixth real
+    table, reusing `reminders`'/`alarms`'/`todos`' surrogate integer
+    primary key convention. Deliberately its own table, not a shared
+    "list item" model with `TodoModel` — see
+    app/domain/shopping.py's own docstring and
+    docs/features/020_Shopping_List.md's "Precondition check" for why.
+    `quantity` is a short free-text field ("2 gallons", "1 dozen"), not a
+    structured amount+unit. No index beyond the primary key, same "small
+    table" reasoning every other table here already established.
+    """
+
+    __tablename__ = "shopping_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    quantity: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+
 class ContextFactModel(Base):
     """A single durable, named fact (033_Context_Memory) — user preferences
     learned over time or recurring patterns, meant to survive a restart

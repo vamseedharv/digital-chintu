@@ -25,12 +25,15 @@ from app.core.voice.runtime import WakeWordRuntime
 from app.core.voice.stt_runtime import SttRuntime
 from app.core.voice.tts_runtime import TtsRuntime
 from app.db.session import get_db
+from app.domain.shopping import ShoppingItem
 from app.repositories.settings_repository import SettingsRepository
+from app.repositories.shopping_item_repository import ShoppingItemRepository
 from app.services.builtin_intents import register_builtin_intents
 from app.services.intent_router_service import IntentRouterService
 from app.services.search_service import SearchService
 from app.services.session_memory_service import SessionMemoryService
 from app.services.settings_service import SettingsService
+from app.services.shopping_list_service import ShoppingListService
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +73,26 @@ def _make_search_service_resolver(app: FastAPI) -> Callable[[], SearchService]:
         return search_service
 
     return resolve
+
+
+def _make_add_shopping_item_resolver(app: FastAPI) -> Callable[[str], ShoppingItem]:
+    """Builds the callable `register_builtin_intents` uses for its
+    "add to shopping list" handler (020_Shopping_List). Unlike
+    `_make_search_service_resolver`, the shopping list has real DB-backed
+    state, so there's no live `app.state` service to hand back — this
+    performs the whole "open a session, create the item, close the
+    session" operation per call, the same "resolve fresh via whatever
+    get_db is currently installed" shape `_make_app_name_resolver` uses
+    above, just returning a created domain object instead of a string."""
+
+    def add(name: str) -> ShoppingItem:
+        db_dependency = app.dependency_overrides.get(get_db, get_db)
+        with contextmanager(db_dependency)() as db:
+            return ShoppingListService(ShoppingItemRepository(db)).create_item(
+                name=name, quantity=None
+            )
+
+    return add
 
 
 def _make_db_session_factory(app: FastAPI) -> Callable[[], AbstractContextManager[Session]]:
@@ -298,12 +321,15 @@ def create_app() -> FastAPI:
     # just like the runtimes above. `get_app_name` is resolved fresh on each
     # "who are you" utterance instead (see _make_app_name_resolver);
     # `get_search_service` similarly resolves fresh via app.state (see
-    # _make_search_service_resolver).
+    # _make_search_service_resolver); `add_shopping_item` opens and closes
+    # its own DB session per call (see _make_add_shopping_item_resolver,
+    # 020_Shopping_List).
     intent_router_service = IntentRouterService(session_memory=session_memory_service)
     register_builtin_intents(
         intent_router_service,
         get_app_name=_make_app_name_resolver(app),
         get_search_service=_make_search_service_resolver(app),
+        add_shopping_item=_make_add_shopping_item_resolver(app),
     )
     app.state.intent_router_service = intent_router_service
     app.state.intent_router_runtime = IntentRouterRuntime(service=intent_router_service)
