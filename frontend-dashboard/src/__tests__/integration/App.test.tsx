@@ -28,9 +28,10 @@ class FakeWebSocket {
 // NotesWidget/CalendarWidget, 017_Reminders/018_Alarms/019_Todo/
 // 020_Shopping_List/021_Notes/022_Google_Calendar, fetch on mount — a
 // malformed body would crash their render, not just show stale data,
-// since each reads its own list key off whatever comes back), everything
-// else (health, search status) falls back to a health-shaped body, same
-// as before this feature existed.
+// since each reads its own list key off whatever comes back), /weather/
+// current gets a 503 unavailable (WeatherWidget, 023_Weather, same
+// reasoning), everything else (health, search status) falls back to a
+// health-shaped body, same as before this feature existed.
 function mockBackendFetch(settingsBody: Record<string, unknown>) {
   return vi.fn().mockImplementation((url: string) => {
     if (url.includes('/api/v1/settings')) {
@@ -53,6 +54,13 @@ function mockBackendFetch(settingsBody: Record<string, unknown>) {
     }
     if (url.includes('/api/v1/calendar/events')) {
       return Promise.resolve({ ok: true, json: async () => ({ events: [] }) })
+    }
+    if (url.includes('/api/v1/weather/current')) {
+      return Promise.resolve({
+        ok: false,
+        status: 503,
+        json: async () => ({ detail: 'not configured' }),
+      })
     }
     return Promise.resolve({
       ok: true,
@@ -175,6 +183,18 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Calendar' })).toBeInTheDocument()
     await waitFor(() => {
       expect(screen.getByText('No upcoming events.')).toBeInTheDocument()
+    })
+  })
+
+  it('renders the Weather widget on the dashboard', async () => {
+    renderApp()
+
+    await waitFor(() => {
+      expect(screen.getByText('Push-to-talk only — wake word is off')).toBeInTheDocument()
+    })
+    expect(screen.getByRole('heading', { level: 2, name: 'Weather' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByText(/isn't connected yet/)).toBeInTheDocument()
     })
   })
 

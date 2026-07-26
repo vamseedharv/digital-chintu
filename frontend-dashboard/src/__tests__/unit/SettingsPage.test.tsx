@@ -37,6 +37,7 @@ const baseSettings: SettingsResponse = {
   default_language: 'en-US',
   google_calendar_ics_url: null,
   photo_frame_enabled: true,
+  weather_location: null,
 }
 
 function okResponse(data: SettingsResponse) {
@@ -139,6 +140,7 @@ describe('SettingsPage', () => {
       tts_voice: 'en_US-lessac-low',
       google_calendar_ics_url: null,
       photo_frame_enabled: true,
+      weather_location: null,
     })
   })
 
@@ -388,6 +390,157 @@ describe('SettingsPage', () => {
     const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
     expect(JSON.parse(requestInit.body as string)).toMatchObject({
       google_calendar_ics_url: null,
+    })
+  })
+
+  it('populates the weather location field with the fetched settings', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(okResponse({ ...baseSettings, weather_location: 'London,GB' })),
+    )
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Weather location')).toHaveValue('London,GB')
+    })
+  })
+
+  it('saves a newly-entered weather location', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse(baseSettings))
+      .mockResolvedValueOnce(okResponse({ ...baseSettings, weather_location: 'Paris,FR' }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.type(screen.getByLabelText('Weather location'), 'Paris,FR')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({
+      weather_location: 'Paris,FR',
+    })
+  })
+
+  it('clears the weather location by saving a blank field as null', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse({ ...baseSettings, weather_location: 'London,GB' }))
+      .mockResolvedValueOnce(okResponse({ ...baseSettings, weather_location: null }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Weather location')).toHaveValue('London,GB')
+    })
+
+    await user.clear(screen.getByLabelText('Weather location'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({ weather_location: null })
+  })
+
+  it('saves a new OpenWeatherMap API key via its own endpoint, not the settings PATCH', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.includes('/api/v1/weather/api-key') && init?.method === 'PUT') {
+        return Promise.resolve({ ok: true, json: async () => ({ configured: true }) })
+      }
+      return Promise.resolve(okResponse(baseSettings))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.type(screen.getByLabelText('OpenWeatherMap API key'), 'super-secret-key')
+    await user.click(screen.getByRole('button', { name: 'Save key' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('API key saved.')).toBeInTheDocument()
+    })
+
+    const putCall = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'PUT',
+    ) as [string, RequestInit]
+    expect(putCall[0]).toContain('/api/v1/weather/api-key')
+    expect(JSON.parse(putCall[1].body as string)).toEqual({ api_key: 'super-secret-key' })
+    // The typed key is cleared from the input immediately after saving —
+    // there is nothing to redisplay, since GET /api/v1/settings never
+    // echoes a Secret back (see docs/architecture/06_SECURITY.md).
+    expect(screen.getByLabelText('OpenWeatherMap API key')).toHaveValue('')
+  })
+
+  it('clears a configured OpenWeatherMap API key', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.includes('/api/v1/weather/api-key') && init?.method === 'DELETE') {
+        return Promise.resolve({ ok: true, json: async () => ({ configured: false }) })
+      }
+      return Promise.resolve(okResponse(baseSettings))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Clear key' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('API key cleared.')).toBeInTheDocument()
+    })
+
+    const deleteCall = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'DELETE',
+    ) as [string, RequestInit]
+    expect(deleteCall[0]).toContain('/api/v1/weather/api-key')
+  })
+
+  it('shows an error message when saving the API key fails', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.includes('/api/v1/weather/api-key') && init?.method === 'PUT') {
+        return Promise.resolve({ ok: false, status: 503, json: async () => ({}) })
+      }
+      return Promise.resolve(okResponse(baseSettings))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.type(screen.getByLabelText('OpenWeatherMap API key'), 'super-secret-key')
+    await user.click(screen.getByRole('button', { name: 'Save key' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Could not save the API key.')).toBeInTheDocument()
     })
   })
 

@@ -24,7 +24,14 @@ function renderDashboard(appName?: string) {
   return render(<RouterProvider router={router} />)
 }
 
-function stubFetch(settingsBody: Record<string, unknown> = { available: false }) {
+function stubFetch(
+  settingsBody: Record<string, unknown> = { available: false },
+  weatherBody: { ok: boolean; status?: number; body: unknown } = {
+    ok: false,
+    status: 503,
+    body: { detail: 'not configured' },
+  },
+) {
   vi.stubGlobal(
     'fetch',
     vi.fn().mockImplementation((url: string) => {
@@ -46,6 +53,13 @@ function stubFetch(settingsBody: Record<string, unknown> = { available: false })
       if (url.includes('/api/v1/calendar/events')) {
         return Promise.resolve({ ok: true, json: async () => ({ events: [] }) })
       }
+      if (url.includes('/api/v1/weather/current')) {
+        return Promise.resolve({
+          ok: weatherBody.ok,
+          status: weatherBody.status ?? (weatherBody.ok ? 200 : 503),
+          json: async () => weatherBody.body,
+        })
+      }
       if (url.includes('/api/v1/settings')) {
         return Promise.resolve({ ok: true, json: async () => settingsBody })
       }
@@ -59,8 +73,9 @@ describe('DashboardPage', () => {
     // SearchWidget (034_Search), RemindersWidget (017_Reminders),
     // AlarmsWidget (018_Alarms), TodoWidget (019_Todo),
     // ShoppingListWidget (020_Shopping_List), NotesWidget (021_Notes),
-    // and CalendarWidget (022_Google_Calendar) each fetch on mount —
-    // stubbed, URL-aware, so this suite never makes a real network call.
+    // CalendarWidget (022_Google_Calendar), and WeatherWidget
+    // (023_Weather) each fetch on mount — stubbed, URL-aware, so this
+    // suite never makes a real network call.
     // No fake timers here — ShimmerClock's own live tick isn't asserted on
     // by any test below, and fake timers would starve the findBy*/waitFor
     // polling used for the settings-driven assertions.
@@ -126,6 +141,33 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Notes' })).toBeInTheDocument()
     expect(screen.getByLabelText('Note body')).toBeInTheDocument()
     expect(screen.getByLabelText('Search notes')).toBeInTheDocument()
+  })
+
+  it('renders the real Weather widget, not a placeholder', async () => {
+    stubFetch(undefined, {
+      ok: true,
+      body: {
+        location: 'London, GB',
+        current: {
+          temperature_c: 15,
+          feels_like_c: 14,
+          condition: 'Clear',
+          description: 'clear sky',
+          humidity_pct: 50,
+          wind_speed_ms: 2,
+          icon: '01d',
+          observed_at: '2026-02-01T12:00:00Z',
+        },
+        forecast: [],
+      },
+    })
+
+    renderDashboard()
+
+    // A PlaceholderWidget has no form controls or live data, just a
+    // "Coming soon" label — the presence of a real fetched temperature
+    // proves this is the real widget, not the placeholder it replaced.
+    expect(await screen.findByText('15°C')).toBeInTheDocument()
   })
 
   it('still shows the real backend health status alongside the widgets', () => {

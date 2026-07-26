@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useSettings } from '../api/useSettings'
 import type { SttModel, ThemePreference, WakeWordModel } from '../api/settings'
+import { deleteWeatherApiKey, setWeatherApiKey } from '../api/weather'
 import { AriaButton } from '../components/voice/AriaButton'
 import { FallbackNav } from '../components/voice/FallbackNav'
 import { VoiceSurface } from '../components/voice/VoiceSurface'
@@ -129,6 +130,89 @@ function ChipTextInput({
   )
 }
 
+type ApiKeyFieldState =
+  | { kind: 'idle' }
+  | { kind: 'saving' }
+  | { kind: 'saved'; action: 'set' | 'clear' }
+  | { kind: 'error' }
+
+// The OpenWeatherMap API key is a Secret (SecretsService), not a Setting
+// — it never round-trips through useSettings' draft-state/handleSubmit
+// flow the way weather_location does, since GET /api/v1/settings never
+// echoes it back (see docs/architecture/06_SECURITY.md). This field is
+// its own tiny write-only form: type a value, Save calls
+// PUT /api/v1/weather/api-key directly and clears the input afterward
+// (there is nothing to redisplay), Clear calls DELETE.
+function WeatherApiKeyField() {
+  const { t } = useTranslation()
+  const [value, setValue] = useState('')
+  const [state, setState] = useState<ApiKeyFieldState>({ kind: 'idle' })
+
+  async function handleSave() {
+    setState({ kind: 'saving' })
+    try {
+      await setWeatherApiKey(value)
+      setValue('')
+      setState({ kind: 'saved', action: 'set' })
+    } catch {
+      setState({ kind: 'error' })
+    }
+  }
+
+  async function handleClear() {
+    setState({ kind: 'saving' })
+    try {
+      await deleteWeatherApiKey()
+      setValue('')
+      setState({ kind: 'saved', action: 'clear' })
+    } catch {
+      setState({ kind: 'error' })
+    }
+  }
+
+  return (
+    <SettingsRow
+      label={t('settings.weatherApiKey.label')}
+      description={t('settings.weatherApiKey.description')}
+    >
+      <div className="flex items-center gap-2">
+        <ChipTextInput
+          ariaLabel={t('settings.weatherApiKey.label')}
+          value={value}
+          onChange={setValue}
+          placeholder={t('settings.weatherApiKey.placeholder')}
+          maxLength={200}
+          required={false}
+        />
+        <AriaButton
+          type="button"
+          variant="ghost"
+          onClick={() => void handleSave()}
+          loading={state.kind === 'saving'}
+          disabled={!value.trim()}
+        >
+          {t('settings.weatherApiKey.save')}
+        </AriaButton>
+        <AriaButton type="button" variant="ghost" onClick={() => void handleClear()}>
+          {t('settings.weatherApiKey.clear')}
+        </AriaButton>
+      </div>
+      {state.kind === 'saved' && (
+        <Text role="status" variant="caption" className="mt-1">
+          {state.action === 'set'
+            ? t('settings.weatherApiKey.saved')
+            : t('settings.weatherApiKey.cleared')}
+        </Text>
+      )}
+      {state.kind === 'error' && (
+        <Text role="alert" variant="caption" className="mt-1 text-red-400">
+          {t('settings.weatherApiKey.error')}
+        </Text>
+      )}
+    </SettingsRow>
+  )
+}
+
 export function SettingsPage() {
   const { t } = useTranslation()
   const { state, saveState, save } = useSettings()
@@ -146,6 +230,7 @@ export function SettingsPage() {
   const [ttsVoiceDraft, setTtsVoiceDraft] = useState('')
   const [icsUrlDraft, setIcsUrlDraft] = useState('')
   const [photoFrameEnabledDraft, setPhotoFrameEnabledDraft] = useState(true)
+  const [weatherLocationDraft, setWeatherLocationDraft] = useState('')
 
   useEffect(() => {
     if (state.kind === 'success') {
@@ -161,12 +246,14 @@ export function SettingsPage() {
       setTtsVoiceDraft(state.data.tts_voice)
       setIcsUrlDraft(state.data.google_calendar_ics_url ?? '')
       setPhotoFrameEnabledDraft(state.data.photo_frame_enabled)
+      setWeatherLocationDraft(state.data.weather_location ?? '')
     }
   }, [state])
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     const trimmedIcsUrl = icsUrlDraft.trim()
+    const trimmedWeatherLocation = weatherLocationDraft.trim()
     void save({
       app_name: appNameDraft,
       default_theme: themeDraft,
@@ -182,6 +269,7 @@ export function SettingsPage() {
       // unchanged" — see SettingsUpdate's own field comment.
       google_calendar_ics_url: trimmedIcsUrl ? trimmedIcsUrl : null,
       photo_frame_enabled: photoFrameEnabledDraft,
+      weather_location: trimmedWeatherLocation ? trimmedWeatherLocation : null,
     })
   }
 
@@ -421,6 +509,22 @@ export function SettingsPage() {
                 required={false}
               />
             </SettingsRow>
+
+            <SettingsRow
+              label={t('settings.weatherLocation.label')}
+              description={t('settings.weatherLocation.description')}
+            >
+              <ChipTextInput
+                ariaLabel={t('settings.weatherLocation.label')}
+                value={weatherLocationDraft}
+                onChange={setWeatherLocationDraft}
+                placeholder={t('settings.weatherLocation.placeholder')}
+                maxLength={200}
+                required={false}
+              />
+            </SettingsRow>
+
+            <WeatherApiKeyField />
 
             <SettingsRow
               label={t('settings.photoFrame.label')}

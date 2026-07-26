@@ -16,7 +16,10 @@ export const en = {
   'health.error': 'Could not reach the backend. Is it running?',
 
   'dashboard.weather.title': 'Weather',
-  'dashboard.weather.description': 'Local weather at a glance.',
+  'dashboard.weather.unavailable':
+    "Weather isn't connected yet — add your location and API key in Settings.",
+  'dashboard.weather.loadError': 'Could not load the weather.',
+  'dashboard.weather.details': 'Feels like {{feelsLike}}° · Humidity {{humidity}}% · Wind {{wind}} m/s',
   'dashboard.reminders.title': 'Reminders',
   'dashboard.reminders.formTitleLabel': 'Reminder title',
   'dashboard.reminders.titlePlaceholder': 'What do you want to be reminded of?',
@@ -197,6 +200,21 @@ export const en = {
     "Your calendar's secret iCal address (Google Calendar settings → Settings for my calendars → Secret address in iCal format). Read-only and revocable — leave blank to disable.",
   'settings.googleCalendarIcsUrl.placeholder': 'https://calendar.google.com/calendar/ical/…',
 
+  'settings.weatherHeading': 'Weather',
+  'settings.weatherLocation.label': 'Weather location',
+  'settings.weatherLocation.description':
+    'City and country code, e.g. "London,GB" — leave blank to disable.',
+  'settings.weatherLocation.placeholder': 'London,GB',
+  'settings.weatherApiKey.label': 'OpenWeatherMap API key',
+  'settings.weatherApiKey.description':
+    'Free at openweathermap.org — write-only, never shown again once saved.',
+  'settings.weatherApiKey.placeholder': 'Paste your API key',
+  'settings.weatherApiKey.save': 'Save key',
+  'settings.weatherApiKey.clear': 'Clear key',
+  'settings.weatherApiKey.saved': 'API key saved.',
+  'settings.weatherApiKey.cleared': 'API key cleared.',
+  'settings.weatherApiKey.error': 'Could not save the API key.',
+
   'settings.appearanceHeading': 'Appearance',
   'settings.colorTheme.label': 'Color theme',
   'settings.colorTheme.description': 'Accent colors used across the voice-first screens.',
@@ -307,7 +325,11 @@ export const es = {
   'health.error': 'No se pudo conectar con el backend. ¿Está en ejecución?',
 
   'dashboard.weather.title': 'Clima',
-  'dashboard.weather.description': 'El clima local de un vistazo.',
+  'dashboard.weather.unavailable':
+    'El clima aún no está conectado — añade tu ubicación y clave de API en Ajustes.',
+  'dashboard.weather.loadError': 'No se pudo cargar el clima.',
+  'dashboard.weather.details':
+    'Sensación {{feelsLike}}° · Humedad {{humidity}}% · Viento {{wind}} m/s',
   'dashboard.reminders.title': 'Recordatorios',
   'dashboard.reminders.formTitleLabel': 'Título del recordatorio',
   'dashboard.reminders.titlePlaceholder': '¿De qué quieres que te recuerden?',
@@ -488,6 +510,21 @@ export const es = {
   'settings.googleCalendarIcsUrl.description':
     "La dirección secreta iCal de tu calendario (Ajustes de Google Calendar → Configuración de mis calendarios → Dirección secreta en formato iCal). Solo lectura y revocable — déjalo en blanco para desactivarlo.",
   'settings.googleCalendarIcsUrl.placeholder': 'https://calendar.google.com/calendar/ical/…',
+
+  'settings.weatherHeading': 'Clima',
+  'settings.weatherLocation.label': 'Ubicación del clima',
+  'settings.weatherLocation.description':
+    'Ciudad y código de país, p. ej. "London,GB" — déjalo en blanco para desactivarlo.',
+  'settings.weatherLocation.placeholder': 'London,GB',
+  'settings.weatherApiKey.label': 'Clave de API de OpenWeatherMap',
+  'settings.weatherApiKey.description':
+    'Gratis en openweathermap.org — de solo escritura, no se vuelve a mostrar tras guardarla.',
+  'settings.weatherApiKey.placeholder': 'Pega tu clave de API',
+  'settings.weatherApiKey.save': 'Guardar clave',
+  'settings.weatherApiKey.clear': 'Borrar clave',
+  'settings.weatherApiKey.saved': 'Clave de API guardada.',
+  'settings.weatherApiKey.cleared': 'Clave de API borrada.',
+  'settings.weatherApiKey.error': 'No se pudo guardar la clave de API.',
 
   'settings.appearanceHeading': 'Apariencia',
   'settings.colorTheme.label': 'Tema de color',

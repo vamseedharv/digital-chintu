@@ -1,5 +1,4 @@
 import { useOutletContext } from 'react-router'
-import { CloudSun } from 'lucide-react'
 import type { AppShellContext } from '../app/AppShell'
 import { useSettings } from '../api/useSettings'
 import { AlarmsWidget } from '../components/dashboard/AlarmsWidget'
@@ -7,13 +6,13 @@ import { CalendarWidget } from '../components/dashboard/CalendarWidget'
 import { NotesWidget } from '../components/dashboard/NotesWidget'
 import { NowPlayingTile } from '../components/dashboard/NowPlayingTile'
 import { PhotoFramePanel } from '../components/dashboard/PhotoFramePanel'
-import { PlaceholderWidget } from '../components/dashboard/PlaceholderWidget'
 import { QuickActionsTile } from '../components/dashboard/QuickActionsTile'
 import { RemindersWidget } from '../components/dashboard/RemindersWidget'
 import { SearchWidget } from '../components/dashboard/SearchWidget'
 import { ShimmerClock } from '../components/dashboard/ShimmerClock'
 import { ShoppingListWidget } from '../components/dashboard/ShoppingListWidget'
 import { TodoWidget } from '../components/dashboard/TodoWidget'
+import { WeatherWidget } from '../components/dashboard/WeatherWidget'
 import { HealthStatus } from '../components/HealthStatus'
 import { FallbackNav } from '../components/voice/FallbackNav'
 import { VoiceSurface } from '../components/voice/VoiceSurface'
@@ -95,11 +94,7 @@ export function DashboardPage() {
           >
             <HealthStatus health={health} />
             <SearchWidget />
-            <PlaceholderWidget
-              icon={CloudSun}
-              title={t('dashboard.weather.title')}
-              description={t('dashboard.weather.description')}
-            />
+            <WeatherWidget />
             <RemindersWidget />
             <AlarmsWidget />
             <TodoWidget />

@@ -30,6 +30,11 @@ export interface SettingsResponse {
   // UI feature toggle for the Aria dashboard redesign's on-page Photo Frame
   // panel/tile — mirrors wake_word_enabled/stt_enabled/tts_enabled's shape.
   photo_frame_enabled: boolean
+  // 023_Weather: the configured location, e.g. "London,GB" — the API key
+  // that pairs with it is deliberately not here (it's a Secret, set via
+  // PUT/DELETE /api/v1/weather/api-key — see ../api/weather.ts — never a
+  // plain Setting round-tripped through this endpoint).
+  weather_location: string | null
 }
 
 export interface SettingsUpdate {
@@ -51,6 +56,8 @@ export interface SettingsUpdate {
   // backend/app/api/v1/endpoints/settings.py.
   google_calendar_ics_url?: string | null
   photo_frame_enabled?: boolean
+  // Same clearable-to-`null` shape as google_calendar_ics_url above.
+  weather_location?: string | null
 }
 
 export function fetchSettings(): Promise<SettingsResponse> {
