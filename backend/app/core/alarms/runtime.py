@@ -84,7 +84,11 @@ class AlarmRuntime:
         for alarm in fired:
             try:
                 await self._notification_sink.notify(
-                    Notification(title=alarm.label, body=alarm.time_of_day.strftime("%I:%M %p"))
+                    Notification(
+                        title=alarm.label,
+                        body=alarm.time_of_day.strftime("%I:%M %p"),
+                        source="alarm",
+                    )
                 )
             except Exception:
                 logger.exception(

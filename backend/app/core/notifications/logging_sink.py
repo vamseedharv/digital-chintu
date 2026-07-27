@@ -1,10 +1,12 @@
-"""The only `NotificationSink` implementation until `029_Notifications`
-exists — logs at INFO level instead of actually surfacing a notification
-anywhere a user would see it. A deliberate, honest stand-in: visible in
-server logs (`backend/logs/`, see docs/architecture's logging setup), not
-a real user-facing delivery mechanism. See
-app/domain/notifications.py and docs/features/017_Reminders.md's
-"Notification delivery (stub for 029)"."""
+"""`017_Reminders`' original `NotificationSink` stand-in — logs at INFO
+level instead of actually surfacing a notification anywhere a user would
+see it. Superseded as the production sink by `029_Notifications`'
+`NotificationCenterSink` (app/core/notifications/notification_center_sink.py),
+which app/main.py now wires into `ReminderRuntime`/`AlarmRuntime` instead
+of this class. Kept around (not deleted) as a minimal, DB-free
+`NotificationSink` double — still useful wherever a test needs *a* sink
+without exercising the real one's persistence/broadcast side effects. See
+app/domain/notifications.py."""
 
 import logging
 

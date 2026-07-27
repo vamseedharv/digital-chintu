@@ -1,12 +1,13 @@
-"""An alarm-specific `NotificationSink` (018_Alarms): reuses the same
-Protocol `LoggingNotificationSink` implements (per this feature's own
-scope instruction — share the interface, don't duplicate it), but adds
-"louder/different delivery" on top: always logs (the same honest
-baseline every notification gets today, see logging_sink.py), and — if
-013's TtsRuntime is available — additionally synthesizes a short spoken
-announcement and plays it out loud via the new audio_output module.
+"""An alarm-specific `NotificationSink` (018_Alarms): decorates another
+`NotificationSink` (`029_Notifications`' real `NotificationCenterSink`,
+wired in app/main.py — originally `LoggingNotificationSink` before `029`
+existed) with "louder/different delivery" on top — always delegates to
+the wrapped sink first (so an alarm shows up in the in-app notification
+center exactly like any other notification), and — if 013's TtsRuntime is
+available — additionally synthesizes a short spoken announcement and
+plays it out loud via the audio_output module.
 
-Falls back to logging-only if TTS isn't enabled/available, or if audio
+Falls back to delegate-only if TTS isn't enabled/available, or if audio
 playback itself fails for any reason (missing sounddevice, no output
 device, unsupported format, etc.) — never crashes the scheduler sweep
 that calls it. See docs/features/018_Alarms.md's "Notification delivery"
@@ -22,7 +23,7 @@ from typing import Protocol
 
 from app.core.voice.audio_output import AudioOutputUnavailable, play_wav_bytes
 from app.core.voice.tts_engine import TtsUnavailable
-from app.domain.notifications import Notification
+from app.domain.notifications import Notification, NotificationSink
 
 logger = logging.getLogger(__name__)
 
@@ -47,12 +48,15 @@ class SpeechSynthesizer(Protocol):
 class AlarmNotificationSink:
     """Implements `app.domain.notifications.NotificationSink`."""
 
-    def __init__(self, *, tts_runtime: SpeechSynthesizer, audio_device: str = "") -> None:
+    def __init__(
+        self, *, sink: NotificationSink, tts_runtime: SpeechSynthesizer, audio_device: str = ""
+    ) -> None:
+        self._sink = sink
         self._tts_runtime = tts_runtime
         self._audio_device = audio_device
 
     async def notify(self, notification: Notification) -> None:
-        logger.info("Alarm: %s — %s", notification.title, notification.body)
+        await self._sink.notify(notification)
 
         if not self._tts_runtime.status.available:
             return

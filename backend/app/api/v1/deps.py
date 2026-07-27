@@ -8,6 +8,7 @@ from app.domain.secrets import Encryptor
 from app.repositories.alarm_repository import AlarmRepository
 from app.repositories.context_memory_repository import ContextMemoryRepository
 from app.repositories.note_repository import NoteRepository
+from app.repositories.notification_repository import NotificationRepository
 from app.repositories.reminder_repository import ReminderRepository
 from app.repositories.secrets_repository import SecretsRepository
 from app.repositories.settings_repository import SettingsRepository
@@ -16,6 +17,7 @@ from app.repositories.todo_repository import TodoRepository
 from app.services.alarm_service import AlarmService
 from app.services.context_memory_service import ContextMemoryService
 from app.services.note_service import NoteService
+from app.services.notification_service import NotificationService
 from app.services.reminder_service import ReminderService
 from app.services.secrets_service import SecretsService
 from app.services.settings_service import SettingsService
@@ -33,6 +35,10 @@ def get_context_memory_service(db: Session = Depends(get_db)) -> ContextMemorySe
 
 def get_reminder_service(db: Session = Depends(get_db)) -> ReminderService:
     return ReminderService(ReminderRepository(db))
+
+
+def get_notification_service(db: Session = Depends(get_db)) -> NotificationService:
+    return NotificationService(NotificationRepository(db))
 
 
 def get_alarm_service(db: Session = Depends(get_db)) -> AlarmService:

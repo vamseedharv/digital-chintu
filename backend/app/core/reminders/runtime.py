@@ -86,7 +86,11 @@ class ReminderRuntime:
         for reminder in fired:
             try:
                 await self._notification_sink.notify(
-                    Notification(title=reminder.title, body=reminder.description or "")
+                    Notification(
+                        title=reminder.title,
+                        body=reminder.description or "",
+                        source="reminder",
+                    )
                 )
             except Exception:
                 logger.exception(

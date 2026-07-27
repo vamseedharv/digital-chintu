@@ -1,9 +1,12 @@
-"""AlarmNotificationSink tests (018_Alarms). Uses a fake TTS runtime (no
-real piper-tts needed, same approach test_tts_runtime.py's own fake
-engine takes) and monkeypatches `play_wav_bytes` so no real audio
-playback happens — this suite only needs to prove the sink's own
-fail-soft wiring, not audio_output.py's internals (see
-test_audio_output.py for those)."""
+"""AlarmNotificationSink tests (018_Alarms, updated for 029_Notifications).
+Uses a fake TTS runtime (no real piper-tts needed, same approach
+test_tts_runtime.py's own fake engine takes), a fake wrapped
+`NotificationSink` (proving delegation instead of asserting on log
+output, now that the sink delegates to whatever real `NotificationSink`
+029_Notifications wires in rather than logging directly), and
+monkeypatches `play_wav_bytes` so no real audio playback happens — this
+suite only needs to prove the sink's own fail-soft wiring, not
+audio_output.py's internals (see test_audio_output.py for those)."""
 
 from dataclasses import dataclass
 
@@ -40,15 +43,23 @@ class _FakeTtsRuntime:
         return _WAV_BYTES
 
 
+class _FakeSink:
+    def __init__(self) -> None:
+        self.notifications: list[Notification] = []
+
+    async def notify(self, notification: Notification) -> None:
+        self.notifications.append(notification)
+
+
 @pytest.mark.asyncio
-async def test_always_logs_regardless_of_tts_availability(caplog: pytest.LogCaptureFixture) -> None:
-    sink = AlarmNotificationSink(tts_runtime=_FakeTtsRuntime(available=False))
+async def test_always_delegates_to_the_wrapped_sink_regardless_of_tts_availability() -> None:
+    wrapped = _FakeSink()
+    sink = AlarmNotificationSink(sink=wrapped, tts_runtime=_FakeTtsRuntime(available=False))
+    notification = Notification(title="Wake up", body="7:00 AM", source="alarm")
 
-    with caplog.at_level("INFO"):
-        await sink.notify(Notification(title="Wake up", body="7:00 AM"))
+    await sink.notify(notification)
 
-    assert "Wake up" in caplog.text
-    assert "7:00 AM" in caplog.text
+    assert wrapped.notifications == [notification]
 
 
 @pytest.mark.asyncio
@@ -59,7 +70,7 @@ async def test_does_not_attempt_playback_when_tts_unavailable(
     monkeypatch.setattr(
         alarm_sink_module, "play_wav_bytes", lambda audio, device: play_calls.append(audio)
     )
-    sink = AlarmNotificationSink(tts_runtime=_FakeTtsRuntime(available=False))
+    sink = AlarmNotificationSink(sink=_FakeSink(), tts_runtime=_FakeTtsRuntime(available=False))
 
     await sink.notify(Notification(title="Wake up", body="7:00 AM"))
 
@@ -75,7 +86,7 @@ async def test_synthesizes_and_plays_when_tts_available(monkeypatch: pytest.Monk
         lambda audio, device: play_calls.append((audio, device)),
     )
     runtime = _FakeTtsRuntime(available=True)
-    sink = AlarmNotificationSink(tts_runtime=runtime, audio_device="2")
+    sink = AlarmNotificationSink(sink=_FakeSink(), tts_runtime=runtime, audio_device="2")
 
     await sink.notify(Notification(title="Wake up", body="7:00 AM"))
 
@@ -84,28 +95,30 @@ async def test_synthesizes_and_plays_when_tts_available(monkeypatch: pytest.Monk
 
 
 @pytest.mark.asyncio
-async def test_falls_back_to_logging_when_tts_synthesis_is_unavailable(
+async def test_falls_back_to_delegate_only_when_tts_synthesis_is_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     play_calls: list[object] = []
     monkeypatch.setattr(alarm_sink_module, "play_wav_bytes", lambda *a, **k: play_calls.append(a))
     runtime = _FakeTtsRuntime(available=True, synthesize_error=TtsUnavailable("no voice loaded"))
-    sink = AlarmNotificationSink(tts_runtime=runtime)
+    wrapped = _FakeSink()
+    sink = AlarmNotificationSink(sink=wrapped, tts_runtime=runtime)
 
     await sink.notify(Notification(title="Wake up", body="7:00 AM"))  # must not raise
 
     assert play_calls == []
+    assert len(wrapped.notifications) == 1
 
 
 @pytest.mark.asyncio
-async def test_falls_back_to_logging_when_playback_is_unavailable(
+async def test_falls_back_to_delegate_only_when_playback_is_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def _raise(*args: object, **kwargs: object) -> None:
         raise AudioOutputUnavailable("no output device")
 
     monkeypatch.setattr(alarm_sink_module, "play_wav_bytes", _raise)
-    sink = AlarmNotificationSink(tts_runtime=_FakeTtsRuntime(available=True))
+    sink = AlarmNotificationSink(sink=_FakeSink(), tts_runtime=_FakeTtsRuntime(available=True))
 
     await sink.notify(Notification(title="Wake up", body="7:00 AM"))  # must not raise
 
@@ -118,7 +131,7 @@ async def test_an_unexpected_playback_error_does_not_propagate(
         raise RuntimeError("something else broke")
 
     monkeypatch.setattr(alarm_sink_module, "play_wav_bytes", _raise)
-    sink = AlarmNotificationSink(tts_runtime=_FakeTtsRuntime(available=True))
+    sink = AlarmNotificationSink(sink=_FakeSink(), tts_runtime=_FakeTtsRuntime(available=True))
 
     await sink.notify(Notification(title="Wake up", body="7:00 AM"))  # must not raise
 
@@ -129,8 +142,33 @@ async def test_an_empty_title_still_announces_generically(
 ) -> None:
     runtime = _FakeTtsRuntime(available=True)
     monkeypatch.setattr(alarm_sink_module, "play_wav_bytes", lambda *a, **k: None)
-    sink = AlarmNotificationSink(tts_runtime=runtime)
+    sink = AlarmNotificationSink(sink=_FakeSink(), tts_runtime=runtime)
 
     await sink.notify(Notification(title="", body=""))
 
     assert runtime.received_text == ["Alarm"]
+
+
+@pytest.mark.asyncio
+async def test_wrapped_sink_failure_propagates_before_any_tts_attempt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The wrapped sink is called first — if it raises, this decorator
+    doesn't swallow it (unlike TTS/playback failures, which are
+    intentionally fail-soft, see the module docstring); the scheduler
+    sweep calling this sink is itself responsible for catching per-
+    notification failures, same as ReminderRuntime/AlarmRuntime already
+    do around every notify() call."""
+
+    class _RaisingSink:
+        async def notify(self, notification: Notification) -> None:
+            raise RuntimeError("delivery failed")
+
+    play_calls: list[object] = []
+    monkeypatch.setattr(alarm_sink_module, "play_wav_bytes", lambda *a, **k: play_calls.append(a))
+    sink = AlarmNotificationSink(sink=_RaisingSink(), tts_runtime=_FakeTtsRuntime(available=True))
+
+    with pytest.raises(RuntimeError, match="delivery failed"):
+        await sink.notify(Notification(title="Wake up", body="7:00 AM"))
+
+    assert play_calls == []

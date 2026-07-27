@@ -195,6 +195,17 @@ class Settings(BaseSettings):
     alarm_check_interval_seconds: float = Field(default=15.0, ge=1.0, le=3600.0)
     alarm_grace_period_seconds: float = Field(default=300.0, ge=1.0, le=3600.0)
 
+    # In-app notification center (docs/features/029_Notifications.md) — the
+    # real `NotificationSink` implementation `017`/`018` originally
+    # stubbed an interface for. Unlike reminders/todos/etc. (small "by
+    # household scale" alone), notification history accumulates over time
+    # with no natural cap, so this bounds it directly: the oldest
+    # notifications beyond this count are pruned on every new write (see
+    # app/services/notification_service.py). Env-only deployment knob,
+    # same tier as youtube_max_results/news_max_headlines above — not a
+    # per-user preference.
+    notification_history_limit: int = Field(default=200, ge=10, le=2000)
+
     # Plugin extension point (docs/architecture/05_PLUGIN_SDK.md). Relative
     # paths resolve against the process's working directory, same as log_dir
     # — the default matches running `uvicorn` from `backend/` (native dev),

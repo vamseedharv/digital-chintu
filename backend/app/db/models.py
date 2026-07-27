@@ -216,6 +216,36 @@ class SecretModel(Base):
     )
 
 
+class NotificationModel(Base):
+    """A single delivered notification (029_Notifications) — the ninth
+    real table, reusing the surrogate integer primary key convention
+    `reminders`/`alarms`/`todos`/`shopping_items`/`notes` already
+    established. `source` is a free-text provenance tag (e.g. "reminder",
+    "alarm", "system"), same "arbitrary string, never interpreted by the
+    app itself" shape as `ContextFactModel.source`. `read_at` is nullable
+    — `None` means unread; independent of `created_at`, the same "system
+    timestamp vs. user action" split `ReminderModel`'s `fired_at`/
+    `completed` already established. No `updated_at` — a notification
+    record is never edited after creation, only marked read or deleted,
+    unlike every other table above. History is bounded by
+    `NOTIFICATION_HISTORY_LIMIT` (see app/services/notification_service.py)
+    rather than an index — same "small table, prune instead of paginate"
+    reasoning that keeps every table in this app fast without extra
+    indexing.
+    """
+
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(String(64), nullable=False, default="system")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=lambda: datetime.now(UTC)
+    )
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class ContextFactModel(Base):
     """A single durable, named fact (033_Context_Memory) — user preferences
     learned over time or recurring patterns, meant to survive a restart

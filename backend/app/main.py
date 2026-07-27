@@ -17,7 +17,8 @@ from app.core.intent.runtime import IntentRouterRuntime
 from app.core.logging import configure_logging
 from app.core.news.rss_provider import RssNewsProvider
 from app.core.notifications.alarm_sink import AlarmNotificationSink
-from app.core.notifications.logging_sink import LoggingNotificationSink
+from app.core.notifications.broadcaster import NotificationBroadcaster
+from app.core.notifications.notification_center_sink import NotificationCenterSink
 from app.core.photos.local_directory_provider import LocalDirectoryPhotoProvider
 from app.core.plugins import DiscoveredPlugin, discover_plugins, register_plugins
 from app.core.reminders.runtime import ReminderRuntime
@@ -460,6 +461,23 @@ def create_app() -> FastAPI:
     app.state.intent_router_service = intent_router_service
     app.state.intent_router_runtime = IntentRouterRuntime(service=intent_router_service)
 
+    # In-app notification center (029_Notifications) — the real
+    # NotificationSink implementation reminders/alarms below now use
+    # instead of their original LoggingNotificationSink stand-in.
+    # `notification_broadcaster` is a stateful singleton (holds the set of
+    # currently-connected /ws/notifications clients, same reasoning
+    # app.state.conversation_runtime already established for its own
+    # connection set) — stored on app.state so
+    # app/api/v1/endpoints/notifications.py's WebSocket route can reach
+    # it too, not just the sink below.
+    notification_broadcaster = NotificationBroadcaster()
+    app.state.notification_broadcaster = notification_broadcaster
+    notification_center_sink = NotificationCenterSink(
+        get_db_session=_make_db_session_factory(app),
+        broadcaster=notification_broadcaster,
+        history_limit=settings.notification_history_limit,
+    )
+
     # Reminders (017_Reminders) — the scheduler's first real job. No DB
     # access here, same as every other runtime above; the due-check sweep
     # resolves a fresh session per tick via _make_db_session_factory, not
@@ -467,21 +485,25 @@ def create_app() -> FastAPI:
     app.state.reminder_runtime = ReminderRuntime(
         scheduler=scheduler,
         get_db_session=_make_db_session_factory(app),
-        notification_sink=LoggingNotificationSink(),
+        notification_sink=notification_center_sink,
         check_interval_seconds=settings.reminder_check_interval_seconds,
     )
 
     # Alarms (018_Alarms) — the scheduler's second recurring job, sharing
     # the same scheduler instance and NotificationSink interface as
     # reminders above (per this feature's own scope instruction), but
-    # with a dedicated, louder-delivery sink (AlarmNotificationSink) built
-    # on top of the already-constructed tts_runtime — see
+    # with a dedicated, louder-delivery sink (AlarmNotificationSink) that
+    # wraps notification_center_sink above (so an alarm still shows up in
+    # the in-app notification center) and adds a spoken announcement on
+    # top, built on the already-constructed tts_runtime — see
     # app/core/notifications/alarm_sink.py.
     app.state.alarm_runtime = AlarmRuntime(
         scheduler=scheduler,
         get_db_session=_make_db_session_factory(app),
         notification_sink=AlarmNotificationSink(
-            tts_runtime=app.state.tts_runtime, audio_device=settings.voice_audio_device
+            sink=notification_center_sink,
+            tts_runtime=app.state.tts_runtime,
+            audio_device=settings.voice_audio_device,
         ),
         check_interval_seconds=settings.alarm_check_interval_seconds,
         grace_period_seconds=settings.alarm_grace_period_seconds,
