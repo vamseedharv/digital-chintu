@@ -9,6 +9,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- In-app notification center (`backend/app/domain/notifications.py`
+  (extended), `backend/app/repositories/notification_repository.py`,
+  `backend/app/services/notification_service.py`,
+  `backend/app/core/notifications/{broadcaster,notification_center_sink}.py`,
+  `029_Notifications`) — the real notification delivery mechanism
+  `017_Reminders`/`018_Alarms` originally stubbed an interface for
+  (`NotificationSink`, shipped with a `LoggingNotificationSink` stand-in),
+  now implemented for real: every notification is persisted to a bounded
+  history (`notifications` table, the ninth, pruned to the most recent
+  `NOTIFICATION_HISTORY_LIMIT` on every write) and pushed live to every
+  connected client over a new `GET /api/v1/ws/notifications` WebSocket.
+  `ReminderRuntime`/`AlarmRuntime` (in `app/main.py`) now use the real
+  `NotificationCenterSink` instead of `LoggingNotificationSink` —
+  `AlarmNotificationSink` was refactored to delegate to an injected
+  `NotificationSink` (so an alarm still appears in the in-app center)
+  before adding its own louder TTS announcement on top, rather than
+  logging directly. First Phase 6 (UI Depth) feature.
+- New endpoints: `GET /api/v1/notifications`,
+  `PATCH /api/v1/notifications/{id}` (`{"read": true|false}`),
+  `POST /api/v1/notifications/read-all`,
+  `DELETE /api/v1/notifications/{id}`, `DELETE /api/v1/notifications`
+  (clear all), `GET /api/v1/ws/notifications`.
+- Frontend: `frontend-dashboard/src/notifications/` (`NotificationCenterContext`/
+  `NotificationCenterProvider`/`useNotificationCenterContext`, mounted once
+  at the app root alongside `MediaControllerProvider`), `src/api/notifications.ts`,
+  and `components/notifications/{Toast,ToastStack,NotificationBell,NotificationPanel}.tsx`
+  — a bell icon (with an unread badge) placed on every AppShell-child page
+  alongside the existing manual-navigation fallback, and an app-wide toast
+  stack mounted once in `AppShell.tsx`.
+- First extracted shared design tokens beyond `glass`
+  (`docs/architecture/09_UI_DESIGN_SYSTEM.md`): a `--shadow-elevated` token
+  and a `floating-surface` Tailwind utility (`glass` + real elevation),
+  used by both the toast stack and the notification bell's dropdown
+  history panel — the first UI feature needing the same "floats above the
+  page" surface in more than one place.
+- Backend tests: `test_notification_repository.py`,
+  `test_notification_service.py`, `test_notification_broadcaster.py`,
+  `test_notification_center_sink.py` (unit — 100% coverage on every new/
+  modified notification module, including the refactored
+  `AlarmNotificationSink`), `test_notifications_api.py` (integration,
+  including a real WebSocket push test) — 49 new tests, plus
+  `test_migrations.py` extended for revision `0009`. Frontend:
+  `NotificationCenterProvider.test.tsx`, `NotificationBell.test.tsx`,
+  `Toast.test.tsx`, `ToastStack.test.tsx` — 29 new tests, plus
+  `DashboardPage.test.tsx`/`ConversationPage.test.tsx`/
+  `SettingsPage.test.tsx`/`App.test.tsx` extended for the new bell/toast
+  wiring. E2E: `tests/e2e/notifications.spec.ts` (a fired reminder pushed
+  live to the bell/toast/history, through the real backend and a real
+  browser WebSocket connection).
 - Media Controller (`backend/app/domain/media.py`,
   `backend/app/services/media_controller_service.py`,
   `backend/app/core/media/spotify_media_source.py`,

@@ -34,6 +34,21 @@ Formalized as a Tailwind `@utility glass` class (translucent background +
 the `Sidebar`/`MobileNav` surfaces. Previously hand-typed inline per
 component; now there's exactly one definition to change.
 
+### Floating surfaces (`029_Notifications`)
+
+The first extraction beyond `glass` itself — a `--shadow-elevated` design
+token (a real drop shadow, absent from `Card`'s flat `shadow-sm`) plus a
+`@utility floating-surface` (`glass` + rounded corners + that shadow),
+used by both the toast stack (`components/notifications/Toast.tsx`) and
+the notification bell's dropdown history panel
+(`components/notifications/NotificationPanel.tsx`). Needed once
+`029_Notifications` became the first feature with two independent UI
+surfaces that both float *above* the page (rather than sit *in* it, like
+every dashboard widget's `Card` does) and need to read as the same kind
+of thing. Two matching z-index tokens (`--z-dropdown: 40`,
+`--z-toast: 50`, toasts always above any open dropdown) prevent each
+surface from picking its own ad hoc stacking value.
+
 ## Typography
 
 Two components (`components/ui/Heading.tsx`, `components/ui/Text.tsx`) wrap
@@ -144,6 +159,8 @@ actual screen reader — that still needs a human pass.
 No custom spacing scale (Tailwind's default is sufficient so far) — the
 Dashboard and Settings each needed a shared primitive (`WidgetCard`,
 `TextField`/`SelectField`) but nothing beyond Tailwind's existing spacing
-tokens. Extract further shared primitives once another real UI feature
-(Notifications, and later Settings itself as more managed settings arrive)
-needs them — see [ROADMAP.md](../../ROADMAP.md)'s Phase 6.
+tokens; `029_Notifications` needed exactly one more (`floating-surface`,
+see "Floating surfaces" above), not a whole spacing system. Extract
+further shared primitives once another real UI feature (Settings itself,
+as more managed settings arrive) needs them — see
+[ROADMAP.md](../../ROADMAP.md)'s Phase 6.

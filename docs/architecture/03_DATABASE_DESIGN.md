@@ -18,6 +18,8 @@ see [docs/features/033_Context_Memory.md](../features/033_Context_Memory.md).
 (groundwork resolved by `023_Weather`) is the eighth — see
 [docs/architecture/06_SECURITY.md](06_SECURITY.md)'s "Secrets management"
 section and [docs/features/023_Weather.md](../features/023_Weather.md).
+`notifications` (`029_Notifications`) is the ninth — see
+[docs/features/029_Notifications.md](../features/029_Notifications.md).
 
 ## Why the first model is `settings`, not a Phase 4 feature
 
@@ -262,6 +264,34 @@ same "small table" reasoning as every other table here — the number of
 distinct secrets a self-hosted household deployment needs is expected to
 stay in the single digits (one per configured integration).
 
+### `notifications`
+
+The ninth table (`029_Notifications`), reusing `reminders`'/`alarms`'/
+`todos`'/`shopping_items`'/`notes`' surrogate integer primary key
+convention. The real, persisted in-app notification center history
+`017_Reminders`/`018_Alarms` originally stubbed a delivery interface for
+(`NotificationSink`, `app/domain/notifications.py`) — see
+`docs/features/029_Notifications.md`'s "Precondition check":
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `INTEGER`, primary key, autoincrement | Surrogate key, same convention as every table since `reminders`. |
+| `title` | `VARCHAR(200)`, not null | Carried over as-is from whatever `Notification` a backend feature delivered — not independently re-validated (the delivering feature already validated its own title/label). |
+| `body` | `TEXT`, not null | May be an empty string (e.g. a reminder with no description) — a real, meaningful value, not `NULL`. |
+| `source` | `VARCHAR(64)`, not null, default `"system"` | Free-text provenance tag (e.g. `"reminder"`, `"alarm"`) — same "arbitrary string, never interpreted by the app itself" shape as `context_facts.source`. |
+| `created_at` | `DATETIME`, not null | Set on insert — UTC, same pattern as every other table. |
+| `read_at` | `DATETIME`, nullable | `NULL` means unread; set when a user marks it read (or via "mark all read") — independent of `created_at`, the same "system timestamp vs. user action" split `reminders.fired_at`/`completed` already established. |
+
+No `updated_at` — a notification record is created once and only ever
+marked read or deleted, never edited, unlike every table above. No
+foreign key to any other table. No indexes beyond the primary key: unlike
+every table above (all "small by household scale" alone), notification
+history has no such natural cap — it's bounded directly instead, by
+pruning the oldest rows beyond `NOTIFICATION_HISTORY_LIMIT` (default 200)
+on every write (`app/services/notification_service.py`'s
+`record_notification()`), so `get_all()`'s full-table scan stays cheap
+regardless of how long the app has been running.
+
 ## Migrations
 
 [Alembic](https://alembic.sqlalchemy.org/), `backend/alembic/` +
@@ -283,14 +313,14 @@ tests never invoke Alembic at all (see "Testing" below), and production
 startup order is simple and explicit.
 
 `0001_create_settings_table.py` through `0007_create_notes_table.py`,
-plus `0008_create_secrets_table.py`, are the eight revisions today, a
-straight-line chain (each revises the one before it). All directions are
-tested (`backend/tests/unit/test_migrations.py`, via the real `alembic`
-CLI against a throwaway SQLite file) — `upgrade head` creates all eight
-tables with the expected columns, `downgrade base` removes them,
-`downgrade 0001` through `downgrade 0007` each remove only the table(s)
-above that revision while leaving the rest intact (proving each
-migration is independently reversible, not just collectively), and
+plus `0008_create_secrets_table.py` and `0009_create_notifications_table.py`,
+are the nine revisions today, a straight-line chain (each revises the one
+before it). All directions are tested (`backend/tests/unit/test_migrations.py`,
+via the real `alembic` CLI against a throwaway SQLite file) — `upgrade
+head` creates all nine tables with the expected columns, `downgrade base`
+removes them, `downgrade 0001` through `downgrade 0008` each remove only
+the table(s) above that revision while leaving the rest intact (proving
+each migration is independently reversible, not just collectively), and
 `upgrade head` twice in a row is a safe no-op.
 
 ## Testing
@@ -312,19 +342,23 @@ convention today (see the comment on `make_test_client`), not tooling.
   [docs/features/008_Settings.md](../features/008_Settings.md)'s
   "Deliberately out of scope". `context_facts` (`033_Context_Memory`),
   `reminders` (`017_Reminders`), `alarms` (`018_Alarms`), `todos`
-  (`019_Todo`), `shopping_items` (`020_Shopping_List`), and `notes`
-  (`021_Notes`) all keep the same limitation: one household-wide
-  list/store, not per-user (`037_User_Profiles` is unstarted).
+  (`019_Todo`), `shopping_items` (`020_Shopping_List`), `notes`
+  (`021_Notes`), and `notifications` (`029_Notifications`) all keep the
+  same limitation: one household-wide list/store, not per-user
+  (`037_User_Profiles` is unstarted).
 - No composite indexes or foreign keys — `settings`, `context_facts`,
-  `reminders`, `alarms`, `todos`, `shopping_items`, `notes`, and `secrets`
-  remain eight independent tables; nothing has needed to relate them to
-  each other (in particular, a to-do item is not linked to a reminder, a
-  shopping item is deliberately not a shared model with a to-do item,
-  and a note is not linked to either — see
+  `reminders`, `alarms`, `todos`, `shopping_items`, `notes`, `secrets`,
+  and `notifications` remain nine independent tables; nothing has needed
+  to relate them to each other (in particular, a to-do item is not
+  linked to a reminder, a shopping item is deliberately not a shared
+  model with a to-do item, a note is not linked to either, and a
+  notification carries only a free-text `source` tag rather than a real
+  foreign key back to whatever reminder/alarm/etc. produced it — see
   `docs/features/019_Todo.md`'s "Non-goals", `020_Shopping_List.md`'s
-  "Precondition check", and `021_Notes.md`'s "Non-goals"), and Phase 4's
-  remaining new models are expected to be independent of all eight too,
-  not FK-linked, until an actual need for a join arises.
+  "Precondition check", `021_Notes.md`'s "Non-goals", and
+  `029_Notifications.md`'s "Non-goals"), and Phase 4's remaining new
+  models are expected to be independent of all nine too, not FK-linked,
+  until an actual need for a join arises.
 - No dedicated full-text-search index (`FTS5` or similar) for `notes` —
   a plain `LIKE` filter is sufficient at this table's expected scale;
   see `docs/features/021_Notes.md`'s "Non-goals".

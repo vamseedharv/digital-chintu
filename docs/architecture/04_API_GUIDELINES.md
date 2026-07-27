@@ -49,6 +49,12 @@ defined yet. FastAPI's generated OpenAPI schema does not document
 WebSocket routes — `/openapi.json` has no entry for this endpoint, which is
 expected, not a gap.
 
+`029_Notifications` added the app's second: `GET /api/v1/ws/notifications`
+(`backend/app/api/v1/endpoints/notifications.py`), same conventions —
+registered alongside its own REST routes, server -> client only (a
+`notification` message per newly recorded notification), no client ->
+server messages, no OpenAPI entry.
+
 ## Versioning
 
 Only `v1` exists. Breaking changes to a shipped endpoint should go in a new
