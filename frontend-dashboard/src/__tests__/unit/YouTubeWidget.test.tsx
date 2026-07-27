@@ -2,9 +2,22 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { YouTubeWidget } from '../../components/dashboard/YouTubeWidget'
+import { MediaControllerProvider } from '../../media/MediaControllerProvider'
 
 function jsonResponse(data: unknown, ok = true) {
   return { ok, status: ok ? 200 : 503, json: async () => data }
+}
+
+// YouTubeWidget reads/writes its "now playing" selection through
+// MediaControllerContext (028_Media_Controller), not local state — see
+// that component's own docstring — so every render needs a real
+// provider, not just a bare render.
+function renderWidget() {
+  return render(
+    <MediaControllerProvider>
+      <YouTubeWidget />
+    </MediaControllerProvider>,
+  )
 }
 
 describe('YouTubeWidget', () => {
@@ -15,7 +28,7 @@ describe('YouTubeWidget', () => {
   it('renders a search box', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ available: true })))
 
-    render(<YouTubeWidget />)
+    renderWidget()
 
     expect(screen.getByRole('heading', { level: 2, name: 'YouTube' })).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Search YouTube…')).toBeInTheDocument()
@@ -24,7 +37,7 @@ describe('YouTubeWidget', () => {
   it('shows an unavailable hint upfront when not configured', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ available: false })))
 
-    render(<YouTubeWidget />)
+    renderWidget()
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(/isn't connected yet/)
@@ -52,7 +65,7 @@ describe('YouTubeWidget', () => {
       )
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<YouTubeWidget />)
+    renderWidget()
 
     await user.type(screen.getByPlaceholderText('Search YouTube…'), 'space cats')
     await user.click(screen.getByRole('button', { name: 'Search' }))
@@ -71,7 +84,7 @@ describe('YouTubeWidget', () => {
       .mockResolvedValueOnce(jsonResponse({ query: 'asdkfjh', results: [] }))
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<YouTubeWidget />)
+    renderWidget()
 
     await user.type(screen.getByPlaceholderText('Search YouTube…'), 'asdkfjh')
     await user.click(screen.getByRole('button', { name: 'Search' }))
@@ -89,7 +102,7 @@ describe('YouTubeWidget', () => {
       .mockResolvedValueOnce(jsonResponse({ detail: 'not configured' }, false))
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<YouTubeWidget />)
+    renderWidget()
 
     await user.type(screen.getByPlaceholderText('Search YouTube…'), 'space cats')
     await user.click(screen.getByRole('button', { name: 'Search' }))
@@ -103,7 +116,7 @@ describe('YouTubeWidget', () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ available: true }))
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<YouTubeWidget />)
+    renderWidget()
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
     expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled()
@@ -130,7 +143,7 @@ describe('YouTubeWidget', () => {
       )
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<YouTubeWidget />)
+    renderWidget()
 
     await user.type(screen.getByPlaceholderText('Search YouTube…'), 'space cats')
     await user.click(screen.getByRole('button', { name: 'Search' }))

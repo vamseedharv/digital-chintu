@@ -3,6 +3,7 @@ import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardPage } from '../../routes/DashboardPage'
 import type { AppShellContext } from '../../app/AppShell'
+import { MediaControllerProvider } from '../../media/MediaControllerProvider'
 
 function ParentWithContext({ appName = 'Chintu' }: { appName?: string }) {
   const health: AppShellContext['health'] = {
@@ -21,7 +22,11 @@ function renderDashboard(appName?: string) {
     },
   ])
 
-  return render(<RouterProvider router={router} />)
+  return render(
+    <MediaControllerProvider>
+      <RouterProvider router={router} />
+    </MediaControllerProvider>,
+  )
 }
 
 function stubFetch(
@@ -53,6 +58,7 @@ function stubFetch(
     ok: true,
     body: { photos: [] },
   },
+  nowPlayingBody: { ok: boolean; status?: number; body: unknown } = { ok: true, body: null },
 ) {
   vi.stubGlobal(
     'fetch',
@@ -115,6 +121,13 @@ function stubFetch(
           ok: photosBody.ok,
           status: photosBody.status ?? (photosBody.ok ? 200 : 503),
           json: async () => photosBody.body,
+        })
+      }
+      if (url.includes('/api/v1/media/now-playing')) {
+        return Promise.resolve({
+          ok: nowPlayingBody.ok,
+          status: nowPlayingBody.status ?? (nowPlayingBody.ok ? 200 : 503),
+          json: async () => nowPlayingBody.body,
         })
       }
       if (url.includes('/api/v1/settings')) {

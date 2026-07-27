@@ -114,6 +114,13 @@ export const en = {
   'dashboard.nowPlaying.placeholderTrack': 'Nothing playing yet',
   'dashboard.nowPlaying.placeholderSub': 'Open the media view to connect a player.',
   'dashboard.nowPlaying.open': 'Open media view',
+  'dashboard.nowPlaying.loadingSrOnly': 'Checking what’s playing…',
+  'dashboard.nowPlaying.loadError': 'Could not load now playing.',
+  'dashboard.nowPlaying.play': 'Play',
+  'dashboard.nowPlaying.pause': 'Pause',
+  'dashboard.nowPlaying.next': 'Next',
+  'dashboard.nowPlaying.previous': 'Previous',
+  'dashboard.nowPlaying.stop': 'Stop',
   'dashboard.quickActions.title': 'Quick Actions',
   'dashboard.quickActions.hint1': '"Play the news"',
   'dashboard.quickActions.hint2': '"Dim the lights" · "Set a timer"',
@@ -349,10 +356,9 @@ export const en = {
   'conversation.sayToContinue': 'Say the wake word to continue the conversation',
 
   'media.title': 'Media',
-  'media.placeholder': 'Media player — embedded video/audio surface',
-  'media.voiceHints': 'Say "pause" · "close video" · "play on Spotify instead"',
-  'media.launchedFrom':
-    'Opened from the Now Playing tile — say "close" or use the button below to return.',
+  'media.nothingPlayingTitle': 'Nothing playing',
+  'media.nothingPlayingDescription':
+    'Start playback from the Spotify or YouTube widget on the Dashboard to see it here.',
   'media.backToDashboard': 'Back to dashboard',
 
   'photoFrame.title': 'Photo Frame',
@@ -485,6 +491,13 @@ export const es = {
   'dashboard.nowPlaying.placeholderTrack': 'Nada sonando todavía',
   'dashboard.nowPlaying.placeholderSub': 'Abre la vista de medios para conectar un reproductor.',
   'dashboard.nowPlaying.open': 'Abrir vista de medios',
+  'dashboard.nowPlaying.loadingSrOnly': 'Comprobando qué está sonando…',
+  'dashboard.nowPlaying.loadError': 'No se pudo cargar la reproducción actual.',
+  'dashboard.nowPlaying.play': 'Reproducir',
+  'dashboard.nowPlaying.pause': 'Pausar',
+  'dashboard.nowPlaying.next': 'Siguiente',
+  'dashboard.nowPlaying.previous': 'Anterior',
+  'dashboard.nowPlaying.stop': 'Detener',
   'dashboard.quickActions.title': 'Acciones rápidas',
   'dashboard.quickActions.hint1': '"Reproduce las noticias"',
   'dashboard.quickActions.hint2': '"Atenúa las luces" · "Pon un temporizador"',
@@ -725,10 +738,9 @@ export const es = {
   'conversation.sayToContinue': 'Di la palabra de activación para continuar la conversación',
 
   'media.title': 'Multimedia',
-  'media.placeholder': 'Reproductor multimedia — superficie de vídeo/audio incrustada',
-  'media.voiceHints': 'Di "pausa" · "cerrar vídeo" · "reproducir en Spotify en su lugar"',
-  'media.launchedFrom':
-    'Abierto desde el panel Reproduciendo — di "cerrar" o usa el botón de abajo para volver.',
+  'media.nothingPlayingTitle': 'Nada sonando',
+  'media.nothingPlayingDescription':
+    'Inicia la reproducción desde el panel de Spotify o YouTube en el panel principal para verlo aquí.',
   'media.backToDashboard': 'Volver al panel principal',
 
   'photoFrame.title': 'Marco de fotos',

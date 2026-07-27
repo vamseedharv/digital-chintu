@@ -4,6 +4,7 @@ import { Video, X } from 'lucide-react'
 import type { VideoResultItem } from '../../api/youtube'
 import { useYouTube } from '../../api/useYouTube'
 import { useTranslation } from '../../i18n/useTranslation'
+import { useMediaControllerContext } from '../../media/useMediaControllerContext'
 import { Button } from '../ui/Button'
 import { Text } from '../ui/Text'
 import { WidgetCard } from './WidgetCard'
@@ -12,17 +13,17 @@ import { WidgetCard } from './WidgetCard'
 // YouTube Data API v3-backed endpoint, playback via the official
 // YouTube IFrame Player API embedded directly in this tile. The player
 // needs no backend credential of any kind (see docs/features/
-// 026_YouTube.md's "Provider decision") — selecting a result just swaps
-// this component's own local state to show an <iframe> instead of the
-// results list, no extra network round trip. Deliberately its own tile,
-// not a repurposing of NowPlayingTile (a 028_Media_Controller
-// placeholder, out of this feature's scope — see that component's own
-// docstring).
+// 026_YouTube.md's "Provider decision"). "Selected" video state lives in
+// MediaControllerContext (028_Media_Controller), not local state —
+// there's no backend now-playing truth for YouTube at all, so this
+// shared context is the *only* place NowPlayingTile/MediaPage can learn
+// "a video is currently loaded here"; see that context's own docstring.
+// Deliberately its own tile, not a repurposing of NowPlayingTile.
 export function YouTubeWidget() {
   const { t } = useTranslation()
   const { status, queryState, runSearch } = useYouTube()
+  const { youtubeNowPlaying, setYoutubeNowPlaying } = useMediaControllerContext()
   const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState<VideoResultItem | null>(null)
 
   const knownUnavailable = status.kind === 'success' && !status.data.available
 
@@ -32,15 +33,23 @@ export function YouTubeWidget() {
     if (trimmed) void runSearch(trimmed)
   }
 
-  if (selected) {
+  function selectVideo(result: VideoResultItem) {
+    setYoutubeNowPlaying({
+      videoId: result.video_id,
+      title: result.title,
+      thumbnailUrl: result.thumbnail_url || null,
+    })
+  }
+
+  if (youtubeNowPlaying) {
     return (
       <WidgetCard icon={Video} title={t('dashboard.youtube.title')}>
         <div className="flex items-center justify-between gap-2">
-          <Text className="min-w-0 truncate font-medium">{selected.title}</Text>
+          <Text className="min-w-0 truncate font-medium">{youtubeNowPlaying.title}</Text>
           <button
             type="button"
             aria-label={t('dashboard.youtube.backToResults')}
-            onClick={() => setSelected(null)}
+            onClick={() => setYoutubeNowPlaying(null)}
             className="shrink-0 text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -49,8 +58,8 @@ export function YouTubeWidget() {
         <div className="mt-2 aspect-video w-full overflow-hidden rounded-lg">
           <iframe
             className="h-full w-full"
-            src={`https://www.youtube.com/embed/${selected.video_id}?autoplay=1`}
-            title={selected.title}
+            src={`https://www.youtube.com/embed/${youtubeNowPlaying.videoId}?autoplay=1`}
+            title={youtubeNowPlaying.title}
             allow="autoplay; encrypted-media; picture-in-picture"
             allowFullScreen
           />
@@ -119,7 +128,7 @@ export function YouTubeWidget() {
               <li key={result.video_id}>
                 <button
                   type="button"
-                  onClick={() => setSelected(result)}
+                  onClick={() => selectVideo(result)}
                   className="flex w-full items-center gap-2 rounded-lg text-left hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   {result.thumbnail_url ? (

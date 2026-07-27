@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/router'
 import { I18nProvider } from '../../i18n/I18nProvider'
+import { MediaControllerProvider } from '../../media/MediaControllerProvider'
 import { AppearanceProvider } from '../../theme/AppearanceProvider'
 import { ThemeProvider } from '../../theme/ThemeProvider'
 
@@ -36,8 +37,10 @@ class FakeWebSocket {
 // fully-unconfigured status body, /youtube/status (fetched by
 // YouTubeWidget itself, 026_YouTube) gets an unavailable body too, and
 // /photos/status (fetched by PhotoFrameSlideshow, 027_Photo_Frame) gets
-// an unavailable body as well — everything else (health, search status)
-// falls back to a health-shaped body, same as before this feature existed.
+// an unavailable body as well, and /media/now-playing (fetched by
+// useNowPlaying, 028_Media_Controller) gets `null` — everything else
+// (health, search status) falls back to a health-shaped body, same as
+// before this feature existed.
 function mockBackendFetch(settingsBody: Record<string, unknown>) {
   return vi.fn().mockImplementation((url: string) => {
     if (url.includes('/api/v1/settings')) {
@@ -97,6 +100,9 @@ function mockBackendFetch(settingsBody: Record<string, unknown>) {
         json: async () => ({ available: false, slide_seconds: 8 }),
       })
     }
+    if (url.includes('/api/v1/media/now-playing')) {
+      return Promise.resolve({ ok: true, json: async () => null })
+    }
     return Promise.resolve({
       ok: true,
       json: async () => ({ status: 'ok', app_name: 'Chintu', environment: 'test' }),
@@ -110,7 +116,9 @@ function renderApp(initialEntries: string[] = ['/']) {
     <ThemeProvider>
       <AppearanceProvider>
         <I18nProvider>
-          <RouterProvider router={router} />
+          <MediaControllerProvider>
+            <RouterProvider router={router} />
+          </MediaControllerProvider>
         </I18nProvider>
       </AppearanceProvider>
     </ThemeProvider>,
@@ -155,7 +163,12 @@ describe('App', () => {
   it('shows the backend health status once loaded', async () => {
     renderApp()
 
-    expect(screen.getByRole('status')).toHaveTextContent(/checking backend health/i)
+    // NowPlayingTile (028_Media_Controller) also renders its own,
+    // separate `role="status"` span while its now-playing fetch is in
+    // flight — disambiguate by text rather than assuming there's only
+    // one status region on the page.
+    const statuses = screen.getAllByRole('status')
+    expect(statuses.some((el) => /checking backend health/i.test(el.textContent ?? ''))).toBe(true)
 
     await waitFor(() => {
       expect(screen.getByText(/Chintu backend is ok/)).toBeInTheDocument()
