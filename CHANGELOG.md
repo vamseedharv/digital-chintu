@@ -9,6 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- YouTube search/playback (`backend/app/services/youtube_service.py`,
+  `backend/app/core/youtube/youtube_data_api_provider.py`,
+  `026_YouTube`) — a search/playback surface for YouTube content, the
+  fourth Phase 5 (Media & Info) feature, using the official YouTube
+  Data API v3 (search, a genuinely free/documented 10,000-unit/day
+  quota) plus the official YouTube IFrame Player API (playback,
+  entirely client-side, no credential needed at all). `youtube_api_key`
+  reuses `023_Weather`'s secrets storage exactly as its own precondition
+  asked — the simplest credential shape in this app, no OAuth needed. No
+  paired Setting at all, unlike `023`/`024` — a search query is
+  per-request input, not stored configuration. `yt-dlp` (stream
+  extraction) was considered and explicitly rejected after verifying
+  current terms: a 2026 federal lawsuit invokes the DMCA's
+  anti-circumvention provision specifically over `yt-dlp` usage, and
+  YouTube is actively countering extraction tools technically ("SABR"
+  blocking) — a materially worse legal/maintenance posture than the
+  official, stable Data API (see `026`'s own "Provider decision" for
+  the sourced writeup).
+- New endpoints: `GET /api/v1/youtube/status`,
+  `POST /api/v1/youtube/search`, `PUT`/`DELETE /api/v1/youtube/api-key`.
+- A real Dashboard `YouTubeWidget` (search box, results list, inline
+  embedded playback via the IFrame Player API) is a brand-new grid
+  tile, deliberately separate from the pre-existing `NowPlayingTile`
+  placeholder (reserved for `028_Media_Controller`). New Settings-page
+  YouTube Data API key field.
+- Backend tests: `test_youtube_data_api_provider.py`,
+  `test_youtube_service.py` (unit — 100% coverage on every new module),
+  `test_youtube_api.py` (integration) — 29 new tests. Frontend:
+  `YouTubeWidget.test.tsx`, extended
+  `DashboardPage.test.tsx`/`App.test.tsx`/`SettingsPage.test.tsx`.
 - Spotify playback control (`backend/app/services/spotify_service.py`,
   `backend/app/core/spotify/spotify_provider.py`, `025_Spotify`) —
   playback control/status via a user's own Spotify account (OAuth

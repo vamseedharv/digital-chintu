@@ -384,6 +384,30 @@ brand-new tile, deliberately separate from the pre-existing
 `NowPlayingTile` placeholder (reserved for a different, more general
 future feature, `028_Media_Controller`).
 
+`026_YouTube` is also ✅ Done (see
+[docs/features/026_YouTube.md](docs/features/026_YouTube.md)) — the
+fourth Phase 5 feature, and a search/playback surface built on the
+official YouTube Data API v3 (search) plus the official YouTube IFrame
+Player API (playback, entirely client-side, no credential of any kind).
+`youtube_api_key` reuses `023`'s secrets storage exactly as its own
+precondition anticipated — the simplest credential shape in this app,
+since search needs only a plain API key, no OAuth. Unlike `023`/`024`,
+there is no paired Setting at all: a search query is per-request input,
+not a stored household preference, so the key is this feature's entire
+configuration surface. The real design work was the brief's own
+"verify current terms and pick deliberately" instruction: `yt-dlp`
+(stream extraction) was considered and rejected after checking current
+(2026) reporting — a federal lawsuit invoking the DMCA's
+anti-circumvention provision (§ 1201) specifically over `yt-dlp` usage,
+plus YouTube's own active technical countermeasures ("SABR" blocking)
+against extraction tools — a materially worse legal/maintenance posture
+than the official Data API's stable, versioned, quota-documented
+surface, which needed no such trade-off at all. A real Dashboard
+`YouTubeWidget` (search box, results list, inline embedded playback
+replacing the results view on selection) is a brand-new tile,
+deliberately separate from `NowPlayingTile`/`028_Media_Controller` —
+the same reasoning `025_Spotify` already established for itself.
+
 ## Phase 6 — UI Depth
 
 `029_Notifications`, `030_Dynamic_UI`, `035_File_Manager`,
