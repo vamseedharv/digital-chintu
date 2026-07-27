@@ -438,6 +438,32 @@ is verified by a dedicated test. Reuses the already-existing
 introducing a new one — this feature makes what's underneath that
 toggle real.
 
+`028_Media_Controller` is also ✅ Done (see
+[docs/features/028_Media_Controller.md](docs/features/028_Media_Controller.md))
+— the sixth and final Phase 5 feature. **This closes Phase 5.** A
+single now-playing widget/control surface that adapts to whichever
+media source is active (Spotify or YouTube), without hardcoding an
+assumption that only one provider exists — composes entirely over
+`025_Spotify`'s and `026_YouTube`'s own already-existing capabilities,
+adding no new playback capability of its own, exactly as the brief's own
+precondition required. The "media-source abstraction" deliverable
+genuinely splits across two layers rather than being one shared
+interface pretending both sources are equivalent: a real backend
+`MediaSource` Protocol (`app/domain/media.py`) for backend-authoritative
+sources (today: Spotify, via a thin `SpotifyMediaSource` adapter over
+`SpotifyService` — not a second Spotify integration), and a
+frontend-only `NowPlayingInfo` shape (`frontend-dashboard/src/media/`)
+that both Spotify's backend response and YouTube's entirely client-side
+state (no backend truth exists for it at all — verified by reading
+`026_YouTube`'s own widget, not assumed) normalize into for
+`NowPlayingTile`/`MediaPage` to render identically. Whichever source was
+*most recently activated* wins when both are active, tracked via a
+React ref pattern chosen specifically so a just-started source takes
+over immediately rather than one render cycle later. No new Setting,
+Secret, database table, or WebSocket event — a pure composition layer,
+reusing `025_Spotify`'s existing three Secrets to decide whether it
+participates in backend aggregation at all.
+
 ## Phase 6 — UI Depth
 
 `029_Notifications`, `030_Dynamic_UI`, `035_File_Manager`,

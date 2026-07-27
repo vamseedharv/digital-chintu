@@ -9,6 +9,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Media Controller (`backend/app/domain/media.py`,
+  `backend/app/services/media_controller_service.py`,
+  `backend/app/core/media/spotify_media_source.py`,
+  `028_Media_Controller`) — a single now-playing widget/control surface
+  that adapts to whichever media source is active (Spotify or YouTube),
+  the sixth and final Phase 5 (Media & Info) feature. **This closes
+  Phase 5.** Composes entirely over `025_Spotify`'s and `026_YouTube`'s
+  own already-existing capabilities, adding no new playback capability
+  of its own. The abstraction genuinely splits across two layers rather
+  than one shared interface: a real backend `MediaSource` Protocol for
+  backend-authoritative sources (today: just Spotify, via a thin
+  `SpotifyMediaSource` adapter, not a second Spotify integration), and a
+  frontend-only `NowPlayingInfo` shape
+  (`frontend-dashboard/src/media/MediaControllerContext.ts`) that both
+  Spotify's backend response and YouTube's entirely client-side state
+  (verified to have no backend truth at all) normalize into. Whichever
+  source was most recently activated wins when both are active — tracked
+  via a React ref pattern so a just-started source takes over
+  immediately, not one render cycle later. No new Setting, Secret,
+  database table, or WebSocket event.
+- New endpoints: `GET /api/v1/media/now-playing`,
+  `POST /api/v1/media/{play,pause,next,previous}`.
+- `NowPlayingTile.tsx` (dashboard tile) and `MediaPage.tsx` (fullscreen
+  `/media` route) both become real, replacing their long-standing
+  placeholder content. `YouTubeWidget.tsx`'s "selected video" state
+  moved from local component state into the new shared
+  `MediaControllerContext`, since it's the only place that state can
+  live (no backend counterpart exists for it).
+- Backend tests: `test_spotify_media_source.py`,
+  `test_media_controller_service.py` (unit — 100% coverage on every new
+  module), `test_media_api.py` (integration) — 40 new tests. Frontend:
+  `useNowPlaying.test.tsx` (via `renderHook`), `NowPlayingTile.test.tsx`,
+  `MediaPage.test.tsx`, extended
+  `YouTubeWidget.test.tsx`/`DashboardPage.test.tsx`/`App.test.tsx`.
 - Photo Frame slideshow (`backend/app/services/photo_service.py`,
   `backend/app/core/photos/local_directory_provider.py`,
   `027_Photo_Frame`) — a slideshow/ambient display mode on the
