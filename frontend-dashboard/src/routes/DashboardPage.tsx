@@ -12,6 +12,7 @@ import { RemindersWidget } from '../components/dashboard/RemindersWidget'
 import { SearchWidget } from '../components/dashboard/SearchWidget'
 import { ShimmerClock } from '../components/dashboard/ShimmerClock'
 import { ShoppingListWidget } from '../components/dashboard/ShoppingListWidget'
+import { SpotifyWidget } from '../components/dashboard/SpotifyWidget'
 import { TodoWidget } from '../components/dashboard/TodoWidget'
 import { WeatherWidget } from '../components/dashboard/WeatherWidget'
 import { HealthStatus } from '../components/HealthStatus'
@@ -103,6 +104,7 @@ export function DashboardPage() {
             <NotesWidget />
             <CalendarWidget />
             <NewsWidget />
+            <SpotifyWidget />
             <NowPlayingTile />
             <QuickActionsTile />
           </div>

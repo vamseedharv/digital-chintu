@@ -36,6 +36,11 @@ function stubFetch(
     status: 503,
     body: { detail: 'not configured' },
   },
+  spotifyBody: { ok: boolean; status?: number; body: unknown } = {
+    ok: false,
+    status: 503,
+    body: { detail: 'not configured' },
+  },
 ) {
   vi.stubGlobal(
     'fetch',
@@ -70,6 +75,13 @@ function stubFetch(
           ok: newsBody.ok,
           status: newsBody.status ?? (newsBody.ok ? 200 : 503),
           json: async () => newsBody.body,
+        })
+      }
+      if (url.includes('/api/v1/spotify/playback')) {
+        return Promise.resolve({
+          ok: spotifyBody.ok,
+          status: spotifyBody.status ?? (spotifyBody.ok ? 200 : 503),
+          json: async () => spotifyBody.body,
         })
       }
       if (url.includes('/api/v1/settings')) {
@@ -134,6 +146,7 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Notes' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Calendar' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'News' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Spotify' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Now Playing' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Quick Actions' })).toBeInTheDocument()
   })
@@ -202,6 +215,26 @@ describe('DashboardPage', () => {
     renderDashboard()
 
     expect(await screen.findByRole('link', { name: 'Big news' })).toBeInTheDocument()
+  })
+
+  it('renders the real Spotify widget, not a placeholder', async () => {
+    stubFetch(undefined, undefined, undefined, {
+      ok: true,
+      body: {
+        is_playing: true,
+        track_name: 'Big Song',
+        artist_name: 'Big Artist',
+        album_name: 'Big Album',
+        album_art_url: null,
+        progress_ms: 1000,
+        duration_ms: 200000,
+        device_name: 'Kitchen speaker',
+      },
+    })
+
+    renderDashboard()
+
+    expect(await screen.findByText('Big Song')).toBeInTheDocument()
   })
 
   it('still shows the real backend health status alongside the widgets', () => {

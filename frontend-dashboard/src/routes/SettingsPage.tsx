@@ -2,6 +2,13 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useSettings } from '../api/useSettings'
 import type { SttModel, ThemePreference, WakeWordModel } from '../api/settings'
+import {
+  deleteSpotifyCredentials,
+  disconnectSpotify,
+  fetchSpotifyAuthorizeUrl,
+  setSpotifyCredentials,
+} from '../api/spotify'
+import { useSpotifyStatus } from '../api/useSpotify'
 import { deleteWeatherApiKey, setWeatherApiKey } from '../api/weather'
 import { AriaButton } from '../components/voice/AriaButton'
 import { FallbackNav } from '../components/voice/FallbackNav'
@@ -210,6 +217,191 @@ function WeatherApiKeyField() {
         </Text>
       )}
     </SettingsRow>
+  )
+}
+
+// Reads the one-shot `?spotify=connected|error` flag GET /api/v1/spotify/
+// callback's redirect leaves on the URL, then strips it — a lazy useState
+// initializer so it's captured exactly once from the page's initial load
+// (not re-read on every render), mirroring how a one-time query param is
+// meant to be consumed. Native URL/URLSearchParams rather than
+// react-router's useSearchParams: this is the only place in the app that
+// needs it, so adding a new dependency on the router's search-param state
+// (and its own re-render semantics) here would be more machinery than a
+// single strip-and-forget read needs.
+function useSpotifyCallbackFlag(): 'connected' | 'error' | null {
+  const [flag] = useState<'connected' | 'error' | null>(() => {
+    const value = new URLSearchParams(window.location.search).get('spotify')
+    return value === 'connected' || value === 'error' ? value : null
+  })
+
+  useEffect(() => {
+    if (!flag) return
+    const url = new URL(window.location.href)
+    url.searchParams.delete('spotify')
+    window.history.replaceState({}, '', url)
+  }, [flag])
+
+  return flag
+}
+
+// The Spotify app's client ID/secret (Secrets, same write-only shape as
+// WeatherApiKeyField above) plus the OAuth "Connect"/"Disconnect" action
+// itself — genuinely more than a single SettingsRow control, since this
+// feature has three distinct states (not configured / configured but not
+// connected / connected) rather than one value to edit. "Connect" is a
+// real full-page navigation (GET /api/v1/spotify/authorize's URL, then
+// Spotify's own consent screen, then back to this same page via
+// GET /api/v1/spotify/callback's redirect) — not an API call this
+// component can await, so it deliberately doesn't go through
+// useSettings' save flow at all.
+function SpotifySettingsSection() {
+  const { t } = useTranslation()
+  const { statusState, refetch } = useSpotifyStatus()
+  const callbackFlag = useSpotifyCallbackFlag()
+  const [clientId, setClientId] = useState('')
+  const [clientSecret, setClientSecret] = useState('')
+  const [credentialsState, setCredentialsState] = useState<ApiKeyFieldState>({ kind: 'idle' })
+  const [connecting, setConnecting] = useState(false)
+  const [connectError, setConnectError] = useState(false)
+
+  useEffect(() => {
+    if (!callbackFlag) return
+    setConnectError(callbackFlag === 'error')
+    refetch()
+  }, [callbackFlag, refetch])
+
+  async function handleSaveCredentials() {
+    setCredentialsState({ kind: 'saving' })
+    try {
+      await setSpotifyCredentials(clientId, clientSecret)
+      setClientId('')
+      setClientSecret('')
+      setCredentialsState({ kind: 'saved', action: 'set' })
+      refetch()
+    } catch {
+      setCredentialsState({ kind: 'error' })
+    }
+  }
+
+  async function handleClearCredentials() {
+    setCredentialsState({ kind: 'saving' })
+    try {
+      await deleteSpotifyCredentials()
+      setClientId('')
+      setClientSecret('')
+      setCredentialsState({ kind: 'saved', action: 'clear' })
+      refetch()
+    } catch {
+      setCredentialsState({ kind: 'error' })
+    }
+  }
+
+  async function handleConnect() {
+    setConnecting(true)
+    setConnectError(false)
+    try {
+      const { authorize_url: authorizeUrl } = await fetchSpotifyAuthorizeUrl()
+      window.location.href = authorizeUrl
+    } catch {
+      setConnecting(false)
+      setConnectError(true)
+    }
+  }
+
+  async function handleDisconnect() {
+    await disconnectSpotify()
+    refetch()
+  }
+
+  const status = statusState.kind === 'success' ? statusState.data : null
+
+  return (
+    <div
+      className="py-5"
+      style={{ borderBottom: '1px solid oklch(0.4 0.06 var(--aria-h1) / 0.25)' }}
+    >
+      <div className="mb-3">
+        <div className="text-base font-semibold" style={{ color: 'var(--aria-text0)' }}>
+          {t('settings.spotify.label')}
+        </div>
+        <div className="mt-0.5 text-[13px]" style={{ color: 'var(--aria-muted0)' }}>
+          {t('settings.spotify.description')}
+        </div>
+      </div>
+
+      {status && (
+        <Text variant="caption" className="mb-2">
+          {status.connected
+            ? t('settings.spotify.statusConnected')
+            : status.configured
+              ? t('settings.spotify.statusConfiguredNotConnected')
+              : t('settings.spotify.statusNotConfigured')}
+        </Text>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <ChipTextInput
+          ariaLabel={t('settings.spotify.clientIdLabel')}
+          value={clientId}
+          onChange={setClientId}
+          placeholder={t('settings.spotify.clientIdPlaceholder')}
+          maxLength={200}
+          required={false}
+        />
+        <ChipTextInput
+          ariaLabel={t('settings.spotify.clientSecretLabel')}
+          value={clientSecret}
+          onChange={setClientSecret}
+          placeholder={t('settings.spotify.clientSecretPlaceholder')}
+          maxLength={200}
+          required={false}
+        />
+        <AriaButton
+          type="button"
+          variant="ghost"
+          onClick={() => void handleSaveCredentials()}
+          loading={credentialsState.kind === 'saving'}
+          disabled={!clientId.trim() || !clientSecret.trim()}
+        >
+          {t('settings.spotify.saveCredentials')}
+        </AriaButton>
+        <AriaButton type="button" variant="ghost" onClick={() => void handleClearCredentials()}>
+          {t('settings.spotify.clearCredentials')}
+        </AriaButton>
+      </div>
+
+      {credentialsState.kind === 'saved' && (
+        <Text role="status" variant="caption" className="mt-1">
+          {credentialsState.action === 'set'
+            ? t('settings.spotify.credentialsSaved')
+            : t('settings.spotify.credentialsCleared')}
+        </Text>
+      )}
+      {credentialsState.kind === 'error' && (
+        <Text role="alert" variant="caption" className="mt-1 text-red-400">
+          {t('settings.spotify.credentialsError')}
+        </Text>
+      )}
+
+      <div className="mt-3 flex items-center gap-3">
+        {status?.configured && !status.connected && (
+          <AriaButton type="button" onClick={() => void handleConnect()} loading={connecting}>
+            {t('settings.spotify.connect')}
+          </AriaButton>
+        )}
+        {status?.connected && (
+          <AriaButton type="button" variant="ghost" onClick={() => void handleDisconnect()}>
+            {t('settings.spotify.disconnect')}
+          </AriaButton>
+        )}
+        {connectError && (
+          <Text role="alert" variant="caption" className="text-red-400">
+            {t('settings.spotify.connectError')}
+          </Text>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -544,6 +736,8 @@ export function SettingsPage() {
                 required={false}
               />
             </SettingsRow>
+
+            <SpotifySettingsSection />
 
             <SettingsRow
               label={t('settings.photoFrame.label')}

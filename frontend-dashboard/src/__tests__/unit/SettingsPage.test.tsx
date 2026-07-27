@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SettingsPage } from '../../routes/SettingsPage'
 import type { SettingsResponse } from '../../api/settings'
+import type { SpotifyStatusResponse } from '../../api/spotify'
 import { AppearanceProvider } from '../../theme/AppearanceProvider'
 import { ThemeProvider } from '../../theme/ThemeProvider'
 
@@ -41,13 +42,72 @@ const baseSettings: SettingsResponse = {
   news_feed_url: null,
 }
 
-function okResponse(data: SettingsResponse) {
+function okResponse(data: unknown) {
   return { ok: true, json: async () => data }
+}
+
+// SpotifySettingsSection (025_Spotify) fetches its own status on mount
+// once the form renders — independent of, and concurrent with, whatever
+// this test is exercising — so every test's fetch mock has to be
+// URL/method-aware rather than relying on call *order* (the same reason
+// the weather-api-key tests below already dispatch on
+// `init?.method`/`url`, not `mock.calls[N]`). `patchSettings` defaults to
+// `getSettings` so a save "succeeds" with the same shape unless a test
+// overrides it; `spotifyStatus` defaults to fully unconfigured.
+function stubSettingsFetch(
+  options: {
+    getSettings?: SettingsResponse
+    patchSettings?: SettingsResponse
+    spotifyStatus?: SpotifyStatusResponse
+    onOtherCall?: (
+      url: string,
+      init: RequestInit | undefined,
+    ) => { ok: boolean; status?: number; json: () => Promise<unknown> } | undefined
+  } = {},
+) {
+  const getSettings = options.getSettings ?? baseSettings
+  const patchSettings = options.patchSettings ?? getSettings
+  const spotifyStatus: SpotifyStatusResponse = options.spotifyStatus ?? {
+    configured: false,
+    connected: false,
+  }
+
+  const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+    if (url.includes('/api/v1/spotify/status')) {
+      return Promise.resolve(okResponse(spotifyStatus))
+    }
+    const custom = options.onOtherCall?.(url, init)
+    if (custom) return Promise.resolve(custom)
+    if (url.includes('/api/v1/settings') && init?.method === 'PATCH') {
+      return Promise.resolve(okResponse(patchSettings))
+    }
+    if (url.includes('/api/v1/settings')) {
+      return Promise.resolve(okResponse(getSettings))
+    }
+    return Promise.resolve(okResponse(getSettings))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function findCall(
+  fetchMock: ReturnType<typeof vi.fn>,
+  predicate: (url: string, init: RequestInit | undefined) => boolean,
+): [string, RequestInit] {
+  const call = fetchMock.mock.calls.find(([url, init]) =>
+    predicate(url as string, init as RequestInit | undefined),
+  )
+  if (!call) throw new Error('Expected call not found')
+  return call as [string, RequestInit]
+}
+
+function findPatchCall(fetchMock: ReturnType<typeof vi.fn>): [string, RequestInit] {
+  return findCall(fetchMock, (url, init) => url.includes('/api/v1/settings') && init?.method === 'PATCH')
 }
 
 describe('SettingsPage', () => {
   beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse(baseSettings)))
+    stubSettingsFetch()
   })
 
   afterEach(() => {
@@ -104,11 +164,7 @@ describe('SettingsPage', () => {
 
   it('saves an edited assistant name and shows confirmation', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okResponse(baseSettings))
-      .mockResolvedValueOnce(okResponse({ ...baseSettings, app_name: 'Jarvis' }))
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubSettingsFetch({ patchSettings: { ...baseSettings, app_name: 'Jarvis' } })
 
     renderPage()
 
@@ -125,9 +181,7 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    expect(fetchMock.mock.calls).toHaveLength(2)
-    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
-    expect(requestInit.method).toBe('PATCH')
+    const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toEqual({
       app_name: 'Jarvis',
       default_theme: 'system',
@@ -148,11 +202,9 @@ describe('SettingsPage', () => {
 
   it('saves an edited theme selection', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okResponse(baseSettings))
-      .mockResolvedValueOnce(okResponse({ ...baseSettings, default_theme: 'dark' }))
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubSettingsFetch({
+      patchSettings: { ...baseSettings, default_theme: 'dark' },
+    })
 
     renderPage()
 
@@ -167,17 +219,15 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({ default_theme: 'dark' })
   })
 
   it('saves a changed wake word selection', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okResponse(baseSettings))
-      .mockResolvedValueOnce(okResponse({ ...baseSettings, wake_word_model: 'alexa' }))
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubSettingsFetch({
+      patchSettings: { ...baseSettings, wake_word_model: 'alexa' },
+    })
 
     renderPage()
 
@@ -192,16 +242,14 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({ wake_word_model: 'alexa' })
   })
 
   it('saves an adjusted wake word sensitivity', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okResponse(baseSettings))
-      .mockResolvedValueOnce(okResponse({ ...baseSettings, wake_word_sensitivity: 0.8 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubSettingsFetch({
+      patchSettings: { ...baseSettings, wake_word_sensitivity: 0.8 },
+    })
 
     renderPage()
 
@@ -220,17 +268,15 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({ wake_word_sensitivity: 0.8 })
   })
 
   it('saves a switch to push-to-talk-only listening mode', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okResponse(baseSettings))
-      .mockResolvedValueOnce(okResponse({ ...baseSettings, wake_word_enabled: false }))
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubSettingsFetch({
+      patchSettings: { ...baseSettings, wake_word_enabled: false },
+    })
 
     renderPage()
 
@@ -245,19 +291,15 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({ wake_word_enabled: false })
   })
 
   it('saves a changed speech-to-text model and language', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okResponse(baseSettings))
-      .mockResolvedValueOnce(
-        okResponse({ ...baseSettings, stt_model: 'base', default_language: 'hi-IN' }),
-      )
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubSettingsFetch({
+      patchSettings: { ...baseSettings, stt_model: 'base', default_language: 'hi-IN' },
+    })
 
     renderPage()
 
@@ -275,7 +317,7 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({
       stt_model: 'base',
       default_language: 'hi-IN',
@@ -284,11 +326,9 @@ describe('SettingsPage', () => {
 
   it('saves a changed TTS voice', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okResponse(baseSettings))
-      .mockResolvedValueOnce(okResponse({ ...baseSettings, tts_voice: 'en_US-amy-medium' }))
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubSettingsFetch({
+      patchSettings: { ...baseSettings, tts_voice: 'en_US-amy-medium' },
+    })
 
     renderPage()
 
@@ -305,20 +345,17 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({ tts_voice: 'en_US-amy-medium' })
   })
 
   it('populates the calendar section with the fetched settings', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        okResponse({
-          ...baseSettings,
-          google_calendar_ics_url: 'https://calendar.google.com/calendar/ical/secret.ics',
-        }),
-      ),
-    )
+    stubSettingsFetch({
+      getSettings: {
+        ...baseSettings,
+        google_calendar_ics_url: 'https://calendar.google.com/calendar/ical/secret.ics',
+      },
+    })
 
     renderPage()
 
@@ -331,16 +368,12 @@ describe('SettingsPage', () => {
 
   it('saves a newly-entered calendar feed URL', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okResponse(baseSettings))
-      .mockResolvedValueOnce(
-        okResponse({
-          ...baseSettings,
-          google_calendar_ics_url: 'https://calendar.google.com/calendar/ical/secret.ics',
-        }),
-      )
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubSettingsFetch({
+      patchSettings: {
+        ...baseSettings,
+        google_calendar_ics_url: 'https://calendar.google.com/calendar/ical/secret.ics',
+      },
+    })
 
     renderPage()
 
@@ -358,7 +391,7 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({
       google_calendar_ics_url: 'https://calendar.google.com/calendar/ical/secret.ics',
     })
@@ -366,13 +399,10 @@ describe('SettingsPage', () => {
 
   it('clears the calendar feed URL by saving a blank field as null', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        okResponse({ ...baseSettings, google_calendar_ics_url: 'https://example.com/cal.ics' }),
-      )
-      .mockResolvedValueOnce(okResponse({ ...baseSettings, google_calendar_ics_url: null }))
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubSettingsFetch({
+      getSettings: { ...baseSettings, google_calendar_ics_url: 'https://example.com/cal.ics' },
+      patchSettings: { ...baseSettings, google_calendar_ics_url: null },
+    })
 
     renderPage()
 
@@ -389,17 +419,14 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({
       google_calendar_ics_url: null,
     })
   })
 
   it('populates the weather location field with the fetched settings', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(okResponse({ ...baseSettings, weather_location: 'London,GB' })),
-    )
+    stubSettingsFetch({ getSettings: { ...baseSettings, weather_location: 'London,GB' } })
 
     renderPage()
 
@@ -410,11 +437,9 @@ describe('SettingsPage', () => {
 
   it('saves a newly-entered weather location', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okResponse(baseSettings))
-      .mockResolvedValueOnce(okResponse({ ...baseSettings, weather_location: 'Paris,FR' }))
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubSettingsFetch({
+      patchSettings: { ...baseSettings, weather_location: 'Paris,FR' },
+    })
 
     renderPage()
 
@@ -429,7 +454,7 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({
       weather_location: 'Paris,FR',
     })
@@ -437,11 +462,10 @@ describe('SettingsPage', () => {
 
   it('clears the weather location by saving a blank field as null', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okResponse({ ...baseSettings, weather_location: 'London,GB' }))
-      .mockResolvedValueOnce(okResponse({ ...baseSettings, weather_location: null }))
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubSettingsFetch({
+      getSettings: { ...baseSettings, weather_location: 'London,GB' },
+      patchSettings: { ...baseSettings, weather_location: null },
+    })
 
     renderPage()
 
@@ -456,17 +480,12 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({ weather_location: null })
   })
 
   it('populates the news feed URL field with the fetched settings', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        okResponse({ ...baseSettings, news_feed_url: 'https://example.com/feed.xml' }),
-      ),
-    )
+    stubSettingsFetch({ getSettings: { ...baseSettings, news_feed_url: 'https://example.com/feed.xml' } })
 
     renderPage()
 
@@ -477,13 +496,9 @@ describe('SettingsPage', () => {
 
   it('saves a newly-entered news feed URL', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okResponse(baseSettings))
-      .mockResolvedValueOnce(
-        okResponse({ ...baseSettings, news_feed_url: 'https://example.com/feed.xml' }),
-      )
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubSettingsFetch({
+      patchSettings: { ...baseSettings, news_feed_url: 'https://example.com/feed.xml' },
+    })
 
     renderPage()
 
@@ -498,7 +513,7 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({
       news_feed_url: 'https://example.com/feed.xml',
     })
@@ -506,13 +521,10 @@ describe('SettingsPage', () => {
 
   it('clears the news feed URL by saving a blank field as null', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        okResponse({ ...baseSettings, news_feed_url: 'https://example.com/feed.xml' }),
-      )
-      .mockResolvedValueOnce(okResponse({ ...baseSettings, news_feed_url: null }))
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubSettingsFetch({
+      getSettings: { ...baseSettings, news_feed_url: 'https://example.com/feed.xml' },
+      patchSettings: { ...baseSettings, news_feed_url: null },
+    })
 
     renderPage()
 
@@ -527,19 +539,20 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({ news_feed_url: null })
   })
 
   it('saves a new OpenWeatherMap API key via its own endpoint, not the settings PATCH', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
-      if (url.includes('/api/v1/weather/api-key') && init?.method === 'PUT') {
-        return Promise.resolve({ ok: true, json: async () => ({ configured: true }) })
-      }
-      return Promise.resolve(okResponse(baseSettings))
+    const fetchMock = stubSettingsFetch({
+      onOtherCall: (url, init) => {
+        if (url.includes('/api/v1/weather/api-key') && init?.method === 'PUT') {
+          return { ok: true, json: async () => ({ configured: true }) }
+        }
+        return undefined
+      },
     })
-    vi.stubGlobal('fetch', fetchMock)
 
     renderPage()
 
@@ -554,10 +567,10 @@ describe('SettingsPage', () => {
       expect(screen.getByText('API key saved.')).toBeInTheDocument()
     })
 
-    const putCall = fetchMock.mock.calls.find(
-      ([, init]) => (init as RequestInit | undefined)?.method === 'PUT',
-    ) as [string, RequestInit]
-    expect(putCall[0]).toContain('/api/v1/weather/api-key')
+    const putCall = findCall(
+      fetchMock,
+      (url, init) => url.includes('/api/v1/weather/api-key') && init?.method === 'PUT',
+    )
     expect(JSON.parse(putCall[1].body as string)).toEqual({ api_key: 'super-secret-key' })
     // The typed key is cleared from the input immediately after saving —
     // there is nothing to redisplay, since GET /api/v1/settings never
@@ -567,13 +580,14 @@ describe('SettingsPage', () => {
 
   it('clears a configured OpenWeatherMap API key', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
-      if (url.includes('/api/v1/weather/api-key') && init?.method === 'DELETE') {
-        return Promise.resolve({ ok: true, json: async () => ({ configured: false }) })
-      }
-      return Promise.resolve(okResponse(baseSettings))
+    const fetchMock = stubSettingsFetch({
+      onOtherCall: (url, init) => {
+        if (url.includes('/api/v1/weather/api-key') && init?.method === 'DELETE') {
+          return { ok: true, json: async () => ({ configured: false }) }
+        }
+        return undefined
+      },
     })
-    vi.stubGlobal('fetch', fetchMock)
 
     renderPage()
 
@@ -587,21 +601,19 @@ describe('SettingsPage', () => {
       expect(screen.getByText('API key cleared.')).toBeInTheDocument()
     })
 
-    const deleteCall = fetchMock.mock.calls.find(
-      ([, init]) => (init as RequestInit | undefined)?.method === 'DELETE',
-    ) as [string, RequestInit]
-    expect(deleteCall[0]).toContain('/api/v1/weather/api-key')
+    findCall(fetchMock, (url, init) => url.includes('/api/v1/weather/api-key') && init?.method === 'DELETE')
   })
 
   it('shows an error message when saving the API key fails', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
-      if (url.includes('/api/v1/weather/api-key') && init?.method === 'PUT') {
-        return Promise.resolve({ ok: false, status: 503, json: async () => ({}) })
-      }
-      return Promise.resolve(okResponse(baseSettings))
+    stubSettingsFetch({
+      onOtherCall: (url, init) => {
+        if (url.includes('/api/v1/weather/api-key') && init?.method === 'PUT') {
+          return { ok: false, status: 503, json: async () => ({}) }
+        }
+        return undefined
+      },
     })
-    vi.stubGlobal('fetch', fetchMock)
 
     renderPage()
 
@@ -632,11 +644,9 @@ describe('SettingsPage', () => {
 
   it('saves a disabled Photo Frame panel setting', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okResponse(baseSettings))
-      .mockResolvedValueOnce(okResponse({ ...baseSettings, photo_frame_enabled: false }))
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubSettingsFetch({
+      patchSettings: { ...baseSettings, photo_frame_enabled: false },
+    })
 
     renderPage()
 
@@ -651,32 +661,45 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Saved.')).toBeInTheDocument()
     })
 
-    const [, requestInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({ photo_frame_enabled: false })
   })
 
   it('applies an appearance change immediately, without needing Save', async () => {
     const user = userEvent.setup()
+    const fetchMock = stubSettingsFetch()
 
     renderPage()
 
     await waitFor(() => {
       expect(screen.getByLabelText('Color theme')).toHaveValue('Aurora Violet')
     })
+    // The initial settings GET plus SpotifySettingsSection's own status
+    // GET (fired once the form renders) — both mount-time reads, neither
+    // triggered by the interaction below.
+    await waitFor(() => {
+      expect(fetchMock.mock.calls).toHaveLength(2)
+    })
 
     await user.selectOptions(screen.getByLabelText('Color theme'), 'Sunset Amber')
 
     expect(screen.getByLabelText('Color theme')).toHaveValue('Sunset Amber')
-    // No network call was made for a purely-local appearance preference.
-    expect(vi.mocked(fetch).mock.calls).toHaveLength(1)
+    // No additional network call was made for a purely-local appearance
+    // preference.
+    expect(fetchMock.mock.calls).toHaveLength(2)
   })
 
   it('shows an error message when saving fails, without losing the typed draft', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okResponse(baseSettings))
-      .mockRejectedValueOnce(new Error('network error'))
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.includes('/api/v1/spotify/status')) {
+        return Promise.resolve(okResponse({ configured: false, connected: false }))
+      }
+      if (url.includes('/api/v1/settings') && init?.method === 'PATCH') {
+        return Promise.reject(new Error('network error'))
+      }
+      return Promise.resolve(okResponse(baseSettings))
+    })
     vi.stubGlobal('fetch', fetchMock)
 
     renderPage()
@@ -691,5 +714,91 @@ describe('SettingsPage', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('Could not save settings')
     })
     expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+  })
+
+  it('shows the Spotify section reflecting an unconfigured integration', async () => {
+    stubSettingsFetch({ spotifyStatus: { configured: false, connected: false } })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByText('Not configured.')).toBeInTheDocument()
+    })
+    expect(screen.queryByRole('button', { name: 'Connect Spotify' })).not.toBeInTheDocument()
+  })
+
+  it('saves Spotify client credentials via their own endpoint, not the settings PATCH', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubSettingsFetch({
+      onOtherCall: (url, init) => {
+        if (url.includes('/api/v1/spotify/credentials') && init?.method === 'PUT') {
+          return { ok: true, json: async () => ({ configured: true }) }
+        }
+        return undefined
+      },
+    })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.type(screen.getByLabelText('Spotify client ID'), 'client-abc')
+    await user.type(screen.getByLabelText('Spotify client secret'), 'secret-xyz')
+    await user.click(screen.getByRole('button', { name: 'Save credentials' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Credentials saved.')).toBeInTheDocument()
+    })
+
+    const putCall = findCall(
+      fetchMock,
+      (url, init) => url.includes('/api/v1/spotify/credentials') && init?.method === 'PUT',
+    )
+    expect(JSON.parse(putCall[1].body as string)).toEqual({
+      client_id: 'client-abc',
+      client_secret: 'secret-xyz',
+    })
+    expect(screen.getByLabelText('Spotify client ID')).toHaveValue('')
+  })
+
+  it('shows a Connect button once Spotify credentials are configured', async () => {
+    stubSettingsFetch({ spotifyStatus: { configured: true, connected: false } })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByText('Configured — not connected yet.')).toBeInTheDocument()
+    })
+    expect(screen.getByRole('button', { name: 'Connect Spotify' })).toBeInTheDocument()
+  })
+
+  it('shows a Disconnect button once Spotify is connected', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubSettingsFetch({
+      spotifyStatus: { configured: true, connected: true },
+      onOtherCall: (url, init) => {
+        if (url.includes('/api/v1/spotify/disconnect') && init?.method === 'DELETE') {
+          return { ok: true, status: 204, json: async () => ({}) }
+        }
+        return undefined
+      },
+    })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByText('Connected.')).toBeInTheDocument()
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Disconnect Spotify' }))
+
+    await waitFor(() => {
+      findCall(
+        fetchMock,
+        (url, init) => url.includes('/api/v1/spotify/disconnect') && init?.method === 'DELETE',
+      )
+    })
   })
 })

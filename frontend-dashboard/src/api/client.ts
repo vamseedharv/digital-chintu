@@ -76,6 +76,17 @@ export async function apiDelete(path: string): Promise<void> {
   }
 }
 
+// For POST endpoints that return 204 No Content — a fire-and-forget
+// command (e.g. Spotify's playback/play) rather than a resource create,
+// so there's nothing to parse back, same reasoning as apiDelete above.
+export async function apiPostNoContent(path: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}${path}`, { method: 'POST' })
+
+  if (!response.ok) {
+    throw new ApiError(`Request to ${path} failed`, response.status)
+  }
+}
+
 // For endpoints that return raw bytes (e.g. audio/wav) instead of JSON.
 export async function apiPostForBlob(path: string, body: unknown): Promise<Blob> {
   const response = await fetch(`${API_BASE_URL}${path}`, {

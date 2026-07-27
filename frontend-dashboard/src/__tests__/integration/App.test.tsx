@@ -29,10 +29,13 @@ class FakeWebSocket {
 // 020_Shopping_List/021_Notes/022_Google_Calendar, fetch on mount — a
 // malformed body would crash their render, not just show stale data,
 // since each reads its own list key off whatever comes back), /weather/
-// current and /news/headlines each get a 503 unavailable
-// (WeatherWidget/NewsWidget, 023_Weather/024_News, same reasoning),
-// everything else (health, search status) falls back to a health-shaped
-// body, same as before this feature existed.
+// current, /news/headlines, and /spotify/playback each get a 503
+// unavailable (WeatherWidget/NewsWidget/SpotifyWidget, 023_Weather/
+// 024_News/025_Spotify, same reasoning) — /spotify/status (fetched by
+// SettingsPage's own SpotifySettingsSection, not the dashboard) gets a
+// fully-unconfigured status body — everything else (health, search
+// status) falls back to a health-shaped body, same as before this
+// feature existed.
 function mockBackendFetch(settingsBody: Record<string, unknown>) {
   return vi.fn().mockImplementation((url: string) => {
     if (url.includes('/api/v1/settings')) {
@@ -68,6 +71,19 @@ function mockBackendFetch(settingsBody: Record<string, unknown>) {
         ok: false,
         status: 503,
         json: async () => ({ detail: 'not configured' }),
+      })
+    }
+    if (url.includes('/api/v1/spotify/playback')) {
+      return Promise.resolve({
+        ok: false,
+        status: 503,
+        json: async () => ({ detail: 'not configured' }),
+      })
+    }
+    if (url.includes('/api/v1/spotify/status')) {
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ configured: false, connected: false }),
       })
     }
     return Promise.resolve({
