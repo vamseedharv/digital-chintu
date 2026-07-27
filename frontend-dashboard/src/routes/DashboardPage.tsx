@@ -15,6 +15,7 @@ import { ShoppingListWidget } from '../components/dashboard/ShoppingListWidget'
 import { SpotifyWidget } from '../components/dashboard/SpotifyWidget'
 import { TodoWidget } from '../components/dashboard/TodoWidget'
 import { WeatherWidget } from '../components/dashboard/WeatherWidget'
+import { YouTubeWidget } from '../components/dashboard/YouTubeWidget'
 import { HealthStatus } from '../components/HealthStatus'
 import { FallbackNav } from '../components/voice/FallbackNav'
 import { VoiceSurface } from '../components/voice/VoiceSurface'
@@ -105,6 +106,7 @@ export function DashboardPage() {
             <CalendarWidget />
             <NewsWidget />
             <SpotifyWidget />
+            <YouTubeWidget />
             <NowPlayingTile />
             <QuickActionsTile />
           </div>

@@ -41,6 +41,10 @@ function stubFetch(
     status: 503,
     body: { detail: 'not configured' },
   },
+  youtubeStatusBody: { ok: boolean; status?: number; body: unknown } = {
+    ok: true,
+    body: { available: false },
+  },
 ) {
   vi.stubGlobal(
     'fetch',
@@ -82,6 +86,13 @@ function stubFetch(
           ok: spotifyBody.ok,
           status: spotifyBody.status ?? (spotifyBody.ok ? 200 : 503),
           json: async () => spotifyBody.body,
+        })
+      }
+      if (url.includes('/api/v1/youtube/status')) {
+        return Promise.resolve({
+          ok: youtubeStatusBody.ok,
+          status: youtubeStatusBody.status ?? (youtubeStatusBody.ok ? 200 : 503),
+          json: async () => youtubeStatusBody.body,
         })
       }
       if (url.includes('/api/v1/settings')) {
@@ -147,6 +158,7 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Calendar' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'News' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Spotify' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'YouTube' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Now Playing' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Quick Actions' })).toBeInTheDocument()
   })
@@ -235,6 +247,15 @@ describe('DashboardPage', () => {
     renderDashboard()
 
     expect(await screen.findByText('Big Song')).toBeInTheDocument()
+  })
+
+  it('renders the real YouTube widget, not a placeholder', async () => {
+    renderDashboard()
+
+    // A PlaceholderWidget has no form controls, just a "Coming soon"
+    // label — the presence of the real search input proves this is the
+    // real widget, not the placeholder it replaced.
+    expect(await screen.findByPlaceholderText('Search YouTube…')).toBeInTheDocument()
   })
 
   it('still shows the real backend health status alongside the widgets', () => {

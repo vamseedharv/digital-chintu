@@ -10,6 +10,7 @@ import {
 } from '../api/spotify'
 import { useSpotifyStatus } from '../api/useSpotify'
 import { deleteWeatherApiKey, setWeatherApiKey } from '../api/weather'
+import { deleteYouTubeApiKey, setYouTubeApiKey } from '../api/youtube'
 import { AriaButton } from '../components/voice/AriaButton'
 import { FallbackNav } from '../components/voice/FallbackNav'
 import { VoiceSurface } from '../components/voice/VoiceSurface'
@@ -214,6 +215,80 @@ function WeatherApiKeyField() {
       {state.kind === 'error' && (
         <Text role="alert" variant="caption" className="mt-1 text-red-400">
           {t('settings.weatherApiKey.error')}
+        </Text>
+      )}
+    </SettingsRow>
+  )
+}
+
+// The YouTube Data API key is a Secret, same write-only shape as
+// WeatherApiKeyField above — no paired Setting exists for this feature
+// at all (a search query is per-request input, not a stored household
+// preference), so this is the feature's entire Settings-page footprint.
+function YouTubeApiKeyField() {
+  const { t } = useTranslation()
+  const [value, setValue] = useState('')
+  const [state, setState] = useState<ApiKeyFieldState>({ kind: 'idle' })
+
+  async function handleSave() {
+    setState({ kind: 'saving' })
+    try {
+      await setYouTubeApiKey(value)
+      setValue('')
+      setState({ kind: 'saved', action: 'set' })
+    } catch {
+      setState({ kind: 'error' })
+    }
+  }
+
+  async function handleClear() {
+    setState({ kind: 'saving' })
+    try {
+      await deleteYouTubeApiKey()
+      setValue('')
+      setState({ kind: 'saved', action: 'clear' })
+    } catch {
+      setState({ kind: 'error' })
+    }
+  }
+
+  return (
+    <SettingsRow
+      label={t('settings.youtubeApiKey.label')}
+      description={t('settings.youtubeApiKey.description')}
+    >
+      <div className="flex items-center gap-2">
+        <ChipTextInput
+          ariaLabel={t('settings.youtubeApiKey.label')}
+          value={value}
+          onChange={setValue}
+          placeholder={t('settings.youtubeApiKey.placeholder')}
+          maxLength={200}
+          required={false}
+        />
+        <AriaButton
+          type="button"
+          variant="ghost"
+          onClick={() => void handleSave()}
+          loading={state.kind === 'saving'}
+          disabled={!value.trim()}
+        >
+          {t('settings.youtubeApiKey.save')}
+        </AriaButton>
+        <AriaButton type="button" variant="ghost" onClick={() => void handleClear()}>
+          {t('settings.youtubeApiKey.clear')}
+        </AriaButton>
+      </div>
+      {state.kind === 'saved' && (
+        <Text role="status" variant="caption" className="mt-1">
+          {state.action === 'set'
+            ? t('settings.youtubeApiKey.saved')
+            : t('settings.youtubeApiKey.cleared')}
+        </Text>
+      )}
+      {state.kind === 'error' && (
+        <Text role="alert" variant="caption" className="mt-1 text-red-400">
+          {t('settings.youtubeApiKey.error')}
         </Text>
       )}
     </SettingsRow>
@@ -738,6 +813,8 @@ export function SettingsPage() {
             </SettingsRow>
 
             <SpotifySettingsSection />
+
+            <YouTubeApiKeyField />
 
             <SettingsRow
               label={t('settings.photoFrame.label')}

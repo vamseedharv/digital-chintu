@@ -102,7 +102,10 @@ function findCall(
 }
 
 function findPatchCall(fetchMock: ReturnType<typeof vi.fn>): [string, RequestInit] {
-  return findCall(fetchMock, (url, init) => url.includes('/api/v1/settings') && init?.method === 'PATCH')
+  return findCall(
+    fetchMock,
+    (url, init) => url.includes('/api/v1/settings') && init?.method === 'PATCH',
+  )
 }
 
 describe('SettingsPage', () => {
@@ -485,7 +488,9 @@ describe('SettingsPage', () => {
   })
 
   it('populates the news feed URL field with the fetched settings', async () => {
-    stubSettingsFetch({ getSettings: { ...baseSettings, news_feed_url: 'https://example.com/feed.xml' } })
+    stubSettingsFetch({
+      getSettings: { ...baseSettings, news_feed_url: 'https://example.com/feed.xml' },
+    })
 
     renderPage()
 
@@ -601,7 +606,10 @@ describe('SettingsPage', () => {
       expect(screen.getByText('API key cleared.')).toBeInTheDocument()
     })
 
-    findCall(fetchMock, (url, init) => url.includes('/api/v1/weather/api-key') && init?.method === 'DELETE')
+    findCall(
+      fetchMock,
+      (url, init) => url.includes('/api/v1/weather/api-key') && init?.method === 'DELETE',
+    )
   })
 
   it('shows an error message when saving the API key fails', async () => {
@@ -799,6 +807,92 @@ describe('SettingsPage', () => {
         fetchMock,
         (url, init) => url.includes('/api/v1/spotify/disconnect') && init?.method === 'DELETE',
       )
+    })
+  })
+
+  it('saves a new YouTube Data API key via its own endpoint, not the settings PATCH', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubSettingsFetch({
+      onOtherCall: (url, init) => {
+        if (url.includes('/api/v1/youtube/api-key') && init?.method === 'PUT') {
+          return { ok: true, json: async () => ({ configured: true }) }
+        }
+        return undefined
+      },
+    })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.type(screen.getByLabelText('YouTube Data API key'), 'super-secret-key')
+    await user.click(screen.getByRole('button', { name: 'Save YouTube key' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('API key saved.')).toBeInTheDocument()
+    })
+
+    const putCall = findCall(
+      fetchMock,
+      (url, init) => url.includes('/api/v1/youtube/api-key') && init?.method === 'PUT',
+    )
+    expect(JSON.parse(putCall[1].body as string)).toEqual({ api_key: 'super-secret-key' })
+    expect(screen.getByLabelText('YouTube Data API key')).toHaveValue('')
+  })
+
+  it('clears a configured YouTube Data API key', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubSettingsFetch({
+      onOtherCall: (url, init) => {
+        if (url.includes('/api/v1/youtube/api-key') && init?.method === 'DELETE') {
+          return { ok: true, json: async () => ({ configured: false }) }
+        }
+        return undefined
+      },
+    })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Clear YouTube key' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('API key cleared.')).toBeInTheDocument()
+    })
+
+    findCall(
+      fetchMock,
+      (url, init) => url.includes('/api/v1/youtube/api-key') && init?.method === 'DELETE',
+    )
+  })
+
+  it('shows an error message when saving the YouTube API key fails', async () => {
+    const user = userEvent.setup()
+    stubSettingsFetch({
+      onOtherCall: (url, init) => {
+        if (url.includes('/api/v1/youtube/api-key') && init?.method === 'PUT') {
+          return { ok: false, status: 503, json: async () => ({}) }
+        }
+        return undefined
+      },
+    })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.type(screen.getByLabelText('YouTube Data API key'), 'super-secret-key')
+    await user.click(screen.getByRole('button', { name: 'Save YouTube key' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Could not save the API key.')).toBeInTheDocument()
     })
   })
 })

@@ -151,6 +151,15 @@ export const en = {
   'dashboard.spotify.pause': 'Pause',
   'dashboard.spotify.next': 'Next track',
   'dashboard.spotify.previous': 'Previous track',
+  'dashboard.youtube.title': 'YouTube',
+  'dashboard.youtube.placeholder': 'Search YouTube…',
+  'dashboard.youtube.submit': 'Search',
+  'dashboard.youtube.loadingSrOnly': 'Searching…',
+  'dashboard.youtube.unavailable':
+    "YouTube isn't connected yet — add a YouTube Data API key in Settings.",
+  'dashboard.youtube.error': 'Something went wrong. Try again.',
+  'dashboard.youtube.noResults': 'No results for "{{query}}".',
+  'dashboard.youtube.backToResults': 'Back to results',
 
   'common.save': 'Save',
   'common.saved': 'Saved.',
@@ -254,6 +263,16 @@ export const en = {
   'settings.spotify.connect': 'Connect Spotify',
   'settings.spotify.disconnect': 'Disconnect Spotify',
   'settings.spotify.connectError': 'Could not connect to Spotify. Try again.',
+
+  'settings.youtubeApiKey.label': 'YouTube Data API key',
+  'settings.youtubeApiKey.description':
+    'Free at console.cloud.google.com (enable "YouTube Data API v3") — write-only, never shown again once saved.',
+  'settings.youtubeApiKey.placeholder': 'Paste your API key',
+  'settings.youtubeApiKey.save': 'Save YouTube key',
+  'settings.youtubeApiKey.clear': 'Clear YouTube key',
+  'settings.youtubeApiKey.saved': 'API key saved.',
+  'settings.youtubeApiKey.cleared': 'API key cleared.',
+  'settings.youtubeApiKey.error': 'Could not save the API key.',
 
   'settings.appearanceHeading': 'Appearance',
   'settings.colorTheme.label': 'Color theme',
@@ -502,6 +521,15 @@ export const es = {
   'dashboard.spotify.pause': 'Pausar',
   'dashboard.spotify.next': 'Siguiente canción',
   'dashboard.spotify.previous': 'Canción anterior',
+  'dashboard.youtube.title': 'YouTube',
+  'dashboard.youtube.placeholder': 'Buscar en YouTube…',
+  'dashboard.youtube.submit': 'Buscar',
+  'dashboard.youtube.loadingSrOnly': 'Buscando…',
+  'dashboard.youtube.unavailable':
+    'YouTube aún no está conectado — añade una clave de API de YouTube Data en Ajustes.',
+  'dashboard.youtube.error': 'Algo salió mal. Inténtalo de nuevo.',
+  'dashboard.youtube.noResults': 'Sin resultados para "{{query}}".',
+  'dashboard.youtube.backToResults': 'Volver a los resultados',
 
   'common.save': 'Guardar',
   'common.saved': 'Guardado.',
@@ -605,6 +633,16 @@ export const es = {
   'settings.spotify.connect': 'Conectar Spotify',
   'settings.spotify.disconnect': 'Desconectar Spotify',
   'settings.spotify.connectError': 'No se pudo conectar con Spotify. Inténtalo de nuevo.',
+
+  'settings.youtubeApiKey.label': 'Clave de API de YouTube Data',
+  'settings.youtubeApiKey.description':
+    'Gratis en console.cloud.google.com (activa "YouTube Data API v3") — solo escritura, nunca se muestra de nuevo tras guardarla.',
+  'settings.youtubeApiKey.placeholder': 'Pega tu clave de API',
+  'settings.youtubeApiKey.save': 'Guardar clave de YouTube',
+  'settings.youtubeApiKey.clear': 'Borrar clave de YouTube',
+  'settings.youtubeApiKey.saved': 'Clave de API guardada.',
+  'settings.youtubeApiKey.cleared': 'Clave de API borrada.',
+  'settings.youtubeApiKey.error': 'No se pudo guardar la clave de API.',
 
   'settings.appearanceHeading': 'Apariencia',
   'settings.colorTheme.label': 'Tema de color',
