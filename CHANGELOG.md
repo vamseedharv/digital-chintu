@@ -9,6 +9,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Spotify playback control (`backend/app/services/spotify_service.py`,
+  `backend/app/core/spotify/spotify_provider.py`, `025_Spotify`) —
+  playback control/status via a user's own Spotify account (OAuth
+  Authorization Code flow), the third Phase 5 (Media & Info) feature,
+  and the first to actually need `023_Weather`'s secrets storage for
+  what it was designed for: OAuth tokens. Three real Secrets
+  (`spotify_client_id`, `spotify_client_secret`, `spotify_refresh_token`)
+  — no new Setting at all, unlike `023`/`024`. `SpotifyService` is the
+  one stateful singleton among this phase's services, holding a single
+  short-lived, in-memory OAuth state nonce between the authorize and
+  callback endpoints. Optional and fully disableable — Digital Chintu
+  itself charges nothing and works fully with this feature unconfigured;
+  Spotify's own platform separately requires Premium both for playback
+  control and (as of a verified February 2026 policy change) for the
+  Developer Dashboard app's owner, capped at 5 allow-listed accounts in
+  Development Mode — a real, verified external constraint, not a Digital
+  Chintu charge (see `025`'s own "Provider decision" for the sourced
+  writeup).
+- New endpoints: `GET /api/v1/spotify/status`,
+  `PUT`/`DELETE /api/v1/spotify/credentials`,
+  `GET /api/v1/spotify/authorize`, `GET /api/v1/spotify/callback`
+  (redirect, not JSON), `DELETE /api/v1/spotify/disconnect`,
+  `GET /api/v1/spotify/playback`,
+  `POST /api/v1/spotify/playback/{play,pause,next,previous}`.
+- A real Dashboard `SpotifyWidget` (current track/artist/album art,
+  play/pause/skip controls) is a brand-new grid tile, deliberately
+  separate from the pre-existing `NowPlayingTile` placeholder (reserved
+  for `028_Media_Controller`). New Settings-page Spotify section
+  (client ID/secret fields, Connect/Disconnect).
+- Backend tests: `test_spotify_provider.py`, `test_spotify_service.py`
+  (unit — 100% coverage on every new module), `test_spotify_api.py`
+  (integration) — 63 new tests. Frontend: `SpotifyWidget.test.tsx`,
+  extended `DashboardPage.test.tsx`/`App.test.tsx`/`SettingsPage.test.tsx`.
 - News (`backend/app/services/news_service.py`,
   `backend/app/core/news/rss_provider.py`, `024_News`) — a headline feed
   on the Dashboard from a user-supplied RSS/Atom feed URL, the second

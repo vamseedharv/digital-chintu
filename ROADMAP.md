@@ -349,6 +349,41 @@ real Dashboard `NewsWidget` (headline list, each linking out to its
 source article in a new tab via `rel="noopener noreferrer"`) is a
 brand-new tile.
 
+`025_Spotify` is also ✅ Done (see
+[docs/features/025_Spotify.md](docs/features/025_Spotify.md)) — the
+third Phase 5 feature, and the first to actually *need* `023`'s secrets
+storage for what it was originally designed for: OAuth tokens. Playback
+control/status against a user's own Spotify account via the OAuth
+Authorization Code flow — three real Secrets (`spotify_client_id`,
+`spotify_client_secret`, `spotify_refresh_token`), no new Setting at all
+(unlike `023`/`024`, every piece of configuration here is either a
+Secret or an env-only deployment constant, since there's no
+non-sensitive per-household preference to represent). `app/services/
+spotify_service.py`'s `SpotifyService` is the one stateful singleton
+among this phase's services — it holds a single short-lived, in-memory
+OAuth `state` nonce between `GET /api/v1/spotify/authorize` and
+`GET /api/v1/spotify/callback`, mirroring `016_Session_Memory`'s own
+"in-memory, per-process, single default session" precedent. Two
+verified, current Spotify platform facts shaped this feature directly:
+playback *control* has always required the connected account to have
+Premium, and — as of a February 2026 Spotify policy change — a
+Developer Dashboard app's *owner* now also needs Premium, capped at 5
+allow-listed accounts in the only mode a self-hosted hobby project can
+use ("Development Mode"; "Extended Quota" now requires a registered
+business with 250k+ MAU). Checked directly against Spotify's own
+developer docs and a contemporaneous news report, not assumed — see
+`025`'s own "Provider decision" for the full writeup, including why this
+doesn't violate the "no paid services required" constraint (Digital
+Chintu itself still charges nothing and works fully unconfigured; the
+Premium requirement is Spotify's own platform terms for the user's own
+account/app, the same "bring your own credential" shape `023`'s
+OpenWeatherMap account and `024`'s RSS feed already established, just
+with a stricter upstream requirement). A real Dashboard `SpotifyWidget`
+(current track, artist, album art, play/pause/skip controls) is a
+brand-new tile, deliberately separate from the pre-existing
+`NowPlayingTile` placeholder (reserved for a different, more general
+future feature, `028_Media_Controller`).
+
 ## Phase 6 — UI Depth
 
 `029_Notifications`, `030_Dynamic_UI`, `035_File_Manager`,
