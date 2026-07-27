@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/router'
 import { I18nProvider } from '../../i18n/I18nProvider'
 import { MediaControllerProvider } from '../../media/MediaControllerProvider'
+import { NotificationCenterProvider } from '../../notifications/NotificationCenterProvider'
 import { AppearanceProvider } from '../../theme/AppearanceProvider'
 import { ThemeProvider } from '../../theme/ThemeProvider'
 
@@ -103,6 +104,12 @@ function mockBackendFetch(settingsBody: Record<string, unknown>) {
     if (url.includes('/api/v1/media/now-playing')) {
       return Promise.resolve({ ok: true, json: async () => null })
     }
+    if (url.includes('/api/v1/notifications')) {
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ notifications: [], unread_count: 0 }),
+      })
+    }
     return Promise.resolve({
       ok: true,
       json: async () => ({ status: 'ok', app_name: 'Chintu', environment: 'test' }),
@@ -116,9 +123,11 @@ function renderApp(initialEntries: string[] = ['/']) {
     <ThemeProvider>
       <AppearanceProvider>
         <I18nProvider>
-          <MediaControllerProvider>
-            <RouterProvider router={router} />
-          </MediaControllerProvider>
+          <NotificationCenterProvider>
+            <MediaControllerProvider>
+              <RouterProvider router={router} />
+            </MediaControllerProvider>
+          </NotificationCenterProvider>
         </I18nProvider>
       </AppearanceProvider>
     </ThemeProvider>,

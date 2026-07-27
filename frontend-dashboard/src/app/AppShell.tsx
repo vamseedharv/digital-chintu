@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from 'react-router'
 import { useHealth } from '../api/useHealth'
 import type { HealthState } from '../api/useHealth'
 import { useSettings } from '../api/useSettings'
+import { ToastStack } from '../components/notifications/ToastStack'
 import { useTranslation } from '../i18n/useTranslation'
 
 const DEFAULT_APP_NAME = 'Digital Chintu'
@@ -53,6 +54,11 @@ export function AppShell() {
       <main id="main-content" className="h-dvh w-dvw overflow-hidden">
         <Outlet context={{ health, appName } satisfies AppShellContext} />
       </main>
+      {/* App-wide toast overlay (029_Notifications) — independent of
+          whichever AppShell-child route is active, see ToastStack.tsx's
+          own docstring. Not shown on /onboarding, /media, /photo-frame —
+          those are siblings of AppShell, not children (see router.tsx). */}
+      <ToastStack />
     </>
   )
 }

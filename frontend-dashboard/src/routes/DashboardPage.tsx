@@ -17,6 +17,7 @@ import { TodoWidget } from '../components/dashboard/TodoWidget'
 import { WeatherWidget } from '../components/dashboard/WeatherWidget'
 import { YouTubeWidget } from '../components/dashboard/YouTubeWidget'
 import { HealthStatus } from '../components/HealthStatus'
+import { NotificationBell } from '../components/notifications/NotificationBell'
 import { FallbackNav } from '../components/voice/FallbackNav'
 import { VoiceSurface } from '../components/voice/VoiceSurface'
 import { useTranslation } from '../i18n/useTranslation'
@@ -82,6 +83,7 @@ export function DashboardPage() {
               </span>
             </div>
 
+            <NotificationBell />
             <FallbackNav />
           </div>
         </div>

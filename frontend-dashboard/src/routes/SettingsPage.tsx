@@ -11,6 +11,7 @@ import {
 import { useSpotifyStatus } from '../api/useSpotify'
 import { deleteWeatherApiKey, setWeatherApiKey } from '../api/weather'
 import { deleteYouTubeApiKey, setYouTubeApiKey } from '../api/youtube'
+import { NotificationBell } from '../components/notifications/NotificationBell'
 import { AriaButton } from '../components/voice/AriaButton'
 import { FallbackNav } from '../components/voice/FallbackNav'
 import { VoiceSurface } from '../components/voice/VoiceSurface'
@@ -616,7 +617,8 @@ export function SettingsPage() {
 
   return (
     <VoiceSurface>
-      <div className="absolute right-5 top-5 z-20">
+      <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
+        <NotificationBell />
         <FallbackNav />
       </div>
 

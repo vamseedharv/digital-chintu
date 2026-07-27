@@ -373,6 +373,19 @@ export const en = {
   'photoFrame.empty': 'No photos found in the configured folder.',
   'photoFrame.loadError': 'Could not load photos.',
   'photoFrame.imageAlt': 'Photo frame slideshow image',
+
+  'notifications.bell.label': 'Notifications',
+  'notifications.bell.labelWithUnread': 'Notifications ({{count}} unread)',
+  'notifications.panel.title': 'Notifications',
+  'notifications.panel.markAllRead': 'Mark all read',
+  'notifications.panel.clearAll': 'Clear all',
+  'notifications.panel.loading': 'Loading notifications…',
+  'notifications.panel.loadError': 'Could not load notifications.',
+  'notifications.panel.empty': 'No notifications yet.',
+  'notifications.panel.markRead': "Mark '{{title}}' as read",
+  'notifications.panel.delete': "Delete '{{title}}'",
+  'notifications.toast.dismiss': 'Dismiss notification',
+  'notifications.toast.regionLabel': 'Notifications',
 }
 
 export type TranslationKey = keyof typeof en
@@ -757,6 +770,19 @@ export const es = {
   'photoFrame.empty': 'No se encontraron fotos en la carpeta configurada.',
   'photoFrame.loadError': 'No se pudieron cargar las fotos.',
   'photoFrame.imageAlt': 'Imagen de la presentación del marco de fotos',
+
+  'notifications.bell.label': 'Notificaciones',
+  'notifications.bell.labelWithUnread': 'Notificaciones ({{count}} sin leer)',
+  'notifications.panel.title': 'Notificaciones',
+  'notifications.panel.markAllRead': 'Marcar todo como leído',
+  'notifications.panel.clearAll': 'Borrar todo',
+  'notifications.panel.loading': 'Cargando notificaciones…',
+  'notifications.panel.loadError': 'No se pudieron cargar las notificaciones.',
+  'notifications.panel.empty': 'Aún no hay notificaciones.',
+  'notifications.panel.markRead': "Marcar '{{title}}' como leída",
+  'notifications.panel.delete': "Eliminar '{{title}}'",
+  'notifications.toast.dismiss': 'Descartar notificación',
+  'notifications.toast.regionLabel': 'Notificaciones',
 } satisfies Record<TranslationKey, string>
 
 export type Locale = 'en' | 'es'

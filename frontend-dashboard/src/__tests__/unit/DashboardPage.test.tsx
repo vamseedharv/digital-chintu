@@ -4,6 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardPage } from '../../routes/DashboardPage'
 import type { AppShellContext } from '../../app/AppShell'
 import { MediaControllerProvider } from '../../media/MediaControllerProvider'
+import { NotificationCenterProvider } from '../../notifications/NotificationCenterProvider'
+
+// NotificationCenterProvider opens a real WebSocket on mount — stubbed to
+// a no-op so this suite never attempts a real connection, same reasoning
+// stubFetch below exists for HTTP.
+class NoopWebSocket {
+  onopen: (() => void) | null = null
+  onclose: (() => void) | null = null
+  onerror: (() => void) | null = null
+  onmessage: ((event: { data: string }) => void) | null = null
+  constructor(_url: string) {}
+  send(): void {}
+  close(): void {}
+}
 
 function ParentWithContext({ appName = 'Chintu' }: { appName?: string }) {
   const health: AppShellContext['health'] = {
@@ -23,9 +37,11 @@ function renderDashboard(appName?: string) {
   ])
 
   return render(
-    <MediaControllerProvider>
-      <RouterProvider router={router} />
-    </MediaControllerProvider>,
+    <NotificationCenterProvider>
+      <MediaControllerProvider>
+        <RouterProvider router={router} />
+      </MediaControllerProvider>
+    </NotificationCenterProvider>,
   )
 }
 
@@ -130,12 +146,19 @@ function stubFetch(
           json: async () => nowPlayingBody.body,
         })
       }
+      if (url.includes('/api/v1/notifications')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ notifications: [], unread_count: 0 }),
+        })
+      }
       if (url.includes('/api/v1/settings')) {
         return Promise.resolve({ ok: true, json: async () => settingsBody })
       }
       return Promise.resolve({ ok: true, json: async () => ({ available: false }) })
     }),
   )
+  vi.stubGlobal('WebSocket', NoopWebSocket)
 }
 
 describe('DashboardPage', () => {

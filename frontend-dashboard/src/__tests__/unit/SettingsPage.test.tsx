@@ -5,15 +5,32 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SettingsPage } from '../../routes/SettingsPage'
 import type { SettingsResponse } from '../../api/settings'
 import type { SpotifyStatusResponse } from '../../api/spotify'
+import { NotificationCenterProvider } from '../../notifications/NotificationCenterProvider'
 import { AppearanceProvider } from '../../theme/AppearanceProvider'
 import { ThemeProvider } from '../../theme/ThemeProvider'
+
+// NotificationBell (rendered by SettingsPage since 029_Notifications)
+// needs a NotificationCenterProvider ancestor, which itself opens a
+// WebSocket on mount — stubbed to a no-op so this suite never attempts a
+// real connection.
+class NoopWebSocket {
+  onopen: (() => void) | null = null
+  onclose: (() => void) | null = null
+  onerror: (() => void) | null = null
+  onmessage: ((event: { data: string }) => void) | null = null
+  constructor(_url: string) {}
+  send(): void {}
+  close(): void {}
+}
 
 function renderPage() {
   return render(
     <ThemeProvider>
       <AppearanceProvider>
         <MemoryRouter>
-          <SettingsPage />
+          <NotificationCenterProvider>
+            <SettingsPage />
+          </NotificationCenterProvider>
         </MemoryRouter>
       </AppearanceProvider>
     </ThemeProvider>,
@@ -76,6 +93,9 @@ function stubSettingsFetch(
     if (url.includes('/api/v1/spotify/status')) {
       return Promise.resolve(okResponse(spotifyStatus))
     }
+    if (url.includes('/api/v1/notifications')) {
+      return Promise.resolve(okResponse({ notifications: [], unread_count: 0 }))
+    }
     const custom = options.onOtherCall?.(url, init)
     if (custom) return Promise.resolve(custom)
     if (url.includes('/api/v1/settings') && init?.method === 'PATCH') {
@@ -111,6 +131,7 @@ function findPatchCall(fetchMock: ReturnType<typeof vi.fn>): [string, RequestIni
 describe('SettingsPage', () => {
   beforeEach(() => {
     stubSettingsFetch()
+    vi.stubGlobal('WebSocket', NoopWebSocket)
   })
 
   afterEach(() => {
@@ -682,11 +703,12 @@ describe('SettingsPage', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('Color theme')).toHaveValue('Aurora Violet')
     })
-    // The initial settings GET plus SpotifySettingsSection's own status
-    // GET (fired once the form renders) — both mount-time reads, neither
+    // The initial settings GET, SpotifySettingsSection's own status GET
+    // (fired once the form renders), and NotificationCenterProvider's own
+    // history GET (029_Notifications) — all mount-time reads, none
     // triggered by the interaction below.
     await waitFor(() => {
-      expect(fetchMock.mock.calls).toHaveLength(2)
+      expect(fetchMock.mock.calls).toHaveLength(3)
     })
 
     await user.selectOptions(screen.getByLabelText('Color theme'), 'Sunset Amber')
@@ -694,7 +716,7 @@ describe('SettingsPage', () => {
     expect(screen.getByLabelText('Color theme')).toHaveValue('Sunset Amber')
     // No additional network call was made for a purely-local appearance
     // preference.
-    expect(fetchMock.mock.calls).toHaveLength(2)
+    expect(fetchMock.mock.calls).toHaveLength(3)
   })
 
   it('shows an error message when saving fails, without losing the typed draft', async () => {
@@ -702,6 +724,9 @@ describe('SettingsPage', () => {
     const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
       if (url.includes('/api/v1/spotify/status')) {
         return Promise.resolve(okResponse({ configured: false, connected: false }))
+      }
+      if (url.includes('/api/v1/notifications')) {
+        return Promise.resolve(okResponse({ notifications: [], unread_count: 0 }))
       }
       if (url.includes('/api/v1/settings') && init?.method === 'PATCH') {
         return Promise.reject(new Error('network error'))

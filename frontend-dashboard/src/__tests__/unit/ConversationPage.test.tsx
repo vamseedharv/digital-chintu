@@ -1,13 +1,36 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConversationPage } from '../../routes/ConversationPage'
 import * as useConversationModule from '../../api/useConversation'
 import type { UseConversationResult } from '../../api/useConversation'
+import { NotificationCenterProvider } from '../../notifications/NotificationCenterProvider'
 
 vi.mock('../../api/useConversation', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/useConversation')>()
   return { ...actual, useConversation: vi.fn() }
 })
+
+// NotificationBell (rendered by ConversationPage since 029_Notifications)
+// needs a NotificationCenterProvider ancestor, which itself fetches
+// history and opens a WebSocket on mount — stubbed the same way
+// DashboardPage.test.tsx's own stubFetch/NoopWebSocket do.
+class NoopWebSocket {
+  onopen: (() => void) | null = null
+  onclose: (() => void) | null = null
+  onerror: (() => void) | null = null
+  onmessage: ((event: { data: string }) => void) | null = null
+  constructor(_url: string) {}
+  send(): void {}
+  close(): void {}
+}
+
+function renderPage() {
+  return render(
+    <NotificationCenterProvider>
+      <ConversationPage />
+    </NotificationCenterProvider>,
+  )
+}
 
 function mockResult(overrides: Partial<UseConversationResult> = {}): UseConversationResult {
   return {
@@ -23,10 +46,25 @@ function mockResult(overrides: Partial<UseConversationResult> = {}): UseConversa
 }
 
 describe('ConversationPage', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ notifications: [], unread_count: 0 }),
+      }),
+    )
+    vi.stubGlobal('WebSocket', NoopWebSocket)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   it('renders the heading, indicator, and push-to-talk control', () => {
     vi.mocked(useConversationModule.useConversation).mockReturnValue(mockResult())
 
-    render(<ConversationPage />)
+    renderPage()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Conversation' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start listening' })).toBeInTheDocument()
@@ -45,7 +83,7 @@ describe('ConversationPage', () => {
       }),
     )
 
-    render(<ConversationPage />)
+    renderPage()
 
     expect(screen.getByRole('note')).toHaveTextContent(/speech-to-text isn't available/i)
     expect(screen.getByRole('note')).toHaveTextContent(/not installed/i)
@@ -56,7 +94,7 @@ describe('ConversationPage', () => {
       mockResult({ speakUnavailable: true }),
     )
 
-    render(<ConversationPage />)
+    renderPage()
 
     expect(screen.getByRole('note')).toHaveTextContent(/spoken responses aren't available/i)
   })
@@ -68,7 +106,7 @@ describe('ConversationPage', () => {
       }),
     )
 
-    render(<ConversationPage />)
+    renderPage()
 
     expect(screen.getByText('hello')).toBeInTheDocument()
   })

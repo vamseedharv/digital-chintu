@@ -38,6 +38,26 @@
   @apply border border-slate-200 bg-white/70 backdrop-blur-md dark:border-slate-700 dark:bg-slate-800/50;
 }
 
+/* First extraction beyond `glass` (029_Notifications) — a floating
+   surface for content that sits *above* the page flow (toasts, the
+   notification bell's dropdown panel) rather than *in* it (Card's own
+   use). Builds on the same `glass` translucency/blur but adds elevation
+   (a real drop shadow, absent from Card's flat `shadow-sm`) since a
+   floating panel needs to visually separate from whatever's behind it,
+   not just from the page background. `--shadow-elevated` and the two
+   z-index tokens are this app's first tokens shared across more than one
+   UI surface — see docs/architecture/09_UI_DESIGN_SYSTEM.md. */
+@theme {
+  --shadow-elevated: 0 12px 32px -8px rgb(0 0 0 / 0.25), 0 4px 12px -4px rgb(0 0 0 / 0.15);
+  --z-dropdown: 40;
+  --z-toast: 50;
+}
+
+@utility floating-surface {
+  @apply glass rounded-2xl;
+  box-shadow: var(--shadow-elevated);
+}
+
 body {
   @apply bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100;
 }
