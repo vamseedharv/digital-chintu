@@ -306,6 +306,28 @@ class Settings(BaseSettings):
     spotify_frontend_redirect_url: str = "http://localhost:5173/settings"
     spotify_timeout_seconds: float = Field(default=10.0, ge=1.0, le=30.0)
 
+    # YouTube search (docs/features/026_YouTube.md) — a search/playback
+    # surface for YouTube content via the official YouTube Data API v3
+    # (search only) plus the official IFrame Player API (playback,
+    # entirely client-side, no credential of any kind). See that doc's
+    # "Provider decision" for why yt-dlp was considered and rejected:
+    # stream-extraction tools are under active technical countermeasures
+    # (YouTube's "SABR" blocking) and a 2026 federal lawsuit invoking the
+    # DMCA's anti-circumvention provision specifically over yt-dlp usage
+    # — a materially worse maintenance/legal posture than an official,
+    # documented, free-quota Google API. `youtube_api_key` itself is a
+    # Secret (SecretsService), not a Setting — see
+    # app/api/v1/endpoints/youtube.py; there is deliberately no env var
+    # for it here, same reasoning as `weather_api_key`. Unlike Weather,
+    # there is no paired Setting at all — a search query is per-request
+    # input, not a stored household preference, so the API key is this
+    # feature's entire configuration surface.
+    # `youtube_max_results`/`youtube_timeout_seconds` are env-only
+    # deployment knobs, the same tier as
+    # search_max_results/search_timeout_seconds above.
+    youtube_max_results: int = Field(default=10, ge=1, le=50)
+    youtube_timeout_seconds: float = Field(default=10.0, ge=1.0, le=30.0)
+
     plugins_dir: str = "../plugins"
     # Comma-separated allow-list of plugin slugs. Empty/unset means "every
     # discovered plugin is enabled" — deliberately not deny-by-default like

@@ -29,6 +29,7 @@ from app.core.voice.runtime import WakeWordRuntime
 from app.core.voice.stt_runtime import SttRuntime
 from app.core.voice.tts_runtime import TtsRuntime
 from app.core.weather.openweathermap_provider import OpenWeatherMapProvider
+from app.core.youtube.youtube_data_api_provider import YouTubeDataApiProvider
 from app.db.session import get_db
 from app.domain.secrets import EncryptionError, Encryptor
 from app.domain.shopping import ShoppingItem
@@ -44,6 +45,7 @@ from app.services.settings_service import SettingsService
 from app.services.shopping_list_service import ShoppingListService
 from app.services.spotify_service import SpotifyService
 from app.services.weather_service import WeatherService
+from app.services.youtube_service import YouTubeService
 
 logger = logging.getLogger(__name__)
 
@@ -405,6 +407,20 @@ def create_app() -> FastAPI:
         redirect_uri=settings.spotify_redirect_uri,
     )
     app.state.spotify_frontend_redirect_url = settings.spotify_frontend_redirect_url
+
+    # YouTube search (026_YouTube). Same "no lifecycle to start/stop"
+    # reasoning as weather_service/news_service above — a plain
+    # request/response HTTP fetch, no background task or event-bus
+    # subscription. The provider carries no API key of its own — it's a
+    # Secret, resolved fresh per request by
+    # app/api/v1/endpoints/youtube.py and passed into
+    # YouTubeService.search() at call time, mirroring WeatherService's
+    # own api_key split exactly. No paired Setting exists at all (unlike
+    # weather_location) — the query itself is per-request input.
+    app.state.youtube_service = YouTubeService(
+        YouTubeDataApiProvider(timeout_seconds=settings.youtube_timeout_seconds),
+        max_results=settings.youtube_max_results,
+    )
 
     # Registration only stores callables — no DB access happens here either,
     # just like the runtimes above. `get_app_name` is resolved fresh on each

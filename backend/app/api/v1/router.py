@@ -24,6 +24,7 @@ from app.api.v1.endpoints import (
     tts,
     wake_word,
     weather,
+    youtube,
 )
 
 api_router = APIRouter()
@@ -48,3 +49,4 @@ api_router.include_router(secrets.router, tags=["secrets"])
 api_router.include_router(weather.router, tags=["weather"])
 api_router.include_router(news.router, tags=["news"])
 api_router.include_router(spotify.router, tags=["spotify"])
+api_router.include_router(youtube.router, tags=["youtube"])
