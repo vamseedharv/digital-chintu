@@ -23,6 +23,7 @@ from app.core.reminders.runtime import ReminderRuntime
 from app.core.scheduler import scheduler
 from app.core.search.searxng_provider import SearxngSearchProvider
 from app.core.secrets.fernet_encryptor import FernetEncryptor
+from app.core.spotify.spotify_provider import SpotifyApiProvider
 from app.core.voice.conversation import ConversationRuntime
 from app.core.voice.runtime import WakeWordRuntime
 from app.core.voice.stt_runtime import SttRuntime
@@ -41,6 +42,7 @@ from app.services.search_service import SearchService
 from app.services.session_memory_service import SessionMemoryService
 from app.services.settings_service import SettingsService
 from app.services.shopping_list_service import ShoppingListService
+from app.services.spotify_service import SpotifyService
 from app.services.weather_service import WeatherService
 
 logger = logging.getLogger(__name__)
@@ -385,6 +387,24 @@ def create_app() -> FastAPI:
         RssNewsProvider(timeout_seconds=settings.news_timeout_seconds),
         max_headlines=settings.news_max_headlines,
     )
+
+    # Spotify playback control (025_Spotify) — the app's first OAuth
+    # integration. Unlike search_service/calendar_service/weather_service/
+    # news_service above, this *is* a stateful singleton (holds an
+    # in-memory, short-lived OAuth `state` nonce between
+    # /spotify/authorize and /spotify/callback — see
+    # app/services/spotify_service.py's own docstring for why that's
+    # safe as a per-process, single-household concern). All three
+    # credentials (client ID, client secret, refresh token) are Secrets,
+    # resolved fresh per request by app/api/v1/endpoints/spotify.py, not
+    # held here. `spotify_redirect_uri` is `None` unless an operator sets
+    # it — SpotifyService.get_authorize_url() reports "not configured"
+    # rather than building a broken redirect.
+    app.state.spotify_service = SpotifyService(
+        SpotifyApiProvider(timeout_seconds=settings.spotify_timeout_seconds),
+        redirect_uri=settings.spotify_redirect_uri,
+    )
+    app.state.spotify_frontend_redirect_url = settings.spotify_frontend_redirect_url
 
     # Registration only stores callables — no DB access happens here either,
     # just like the runtimes above. `get_app_name` is resolved fresh on each

@@ -18,6 +18,7 @@ from app.api.v1.endpoints import (
     secrets,
     settings,
     shopping,
+    spotify,
     stt,
     todos,
     tts,
@@ -46,3 +47,4 @@ api_router.include_router(calendar.router, tags=["calendar"])
 api_router.include_router(secrets.router, tags=["secrets"])
 api_router.include_router(weather.router, tags=["weather"])
 api_router.include_router(news.router, tags=["news"])
+api_router.include_router(spotify.router, tags=["spotify"])

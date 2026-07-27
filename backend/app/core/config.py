@@ -280,6 +280,32 @@ class Settings(BaseSettings):
     news_max_headlines: int = Field(default=10, ge=1, le=50)
     news_timeout_seconds: float = Field(default=10.0, ge=1.0, le=30.0)
 
+    # Spotify playback control (docs/features/025_Spotify.md) — the app's
+    # first OAuth (Authorization Code flow) integration, against a user's
+    # own Spotify account via their own Spotify Developer Dashboard app.
+    # All three credentials involved (client_id, client_secret,
+    # refresh_token) are Secrets (SecretsService), never Settings — see
+    # app/api/v1/endpoints/spotify.py; there's no plain-config field for
+    # any of them here, unlike weather_location/news_feed_url, since none
+    # of the three is a non-sensitive, per-household "preference".
+    #
+    # `spotify_redirect_uri` is env-only, deliberately not DB-overridable
+    # — it must exactly match the redirect URI registered in the user's
+    # Spotify Developer Dashboard app, which is a property of *how this
+    # backend is reachable* (deployment topology), not a household
+    # preference, the same tier as `cors_origins`. `None` (default) means
+    # the OAuth handshake can't start: GET /api/v1/spotify/authorize
+    # reports "not configured" rather than building a broken redirect.
+    # `spotify_frontend_redirect_url` is where the backend sends the
+    # user's browser back to once the handshake completes (success or
+    # error) — same env-only tier, defaults to the dashboard's own local
+    # dev Settings page. `spotify_timeout_seconds` is the same kind of
+    # env-only deployment knob as weather_timeout_seconds/
+    # news_timeout_seconds above.
+    spotify_redirect_uri: str | None = None
+    spotify_frontend_redirect_url: str = "http://localhost:5173/settings"
+    spotify_timeout_seconds: float = Field(default=10.0, ge=1.0, le=30.0)
+
     plugins_dir: str = "../plugins"
     # Comma-separated allow-list of plugin slugs. Empty/unset means "every
     # discovered plugin is enabled" — deliberately not deny-by-default like
@@ -332,6 +358,20 @@ class Settings(BaseSettings):
             if value is not None
             else None
         )
+
+    @field_validator("spotify_redirect_uri")
+    @classmethod
+    def _spotify_redirect_uri_not_blank_when_set(cls, value: str | None) -> str | None:
+        return (
+            validate_short_text(value, "spotify_redirect_uri", max_length=500)
+            if value is not None
+            else None
+        )
+
+    @field_validator("spotify_frontend_redirect_url")
+    @classmethod
+    def _spotify_frontend_redirect_url_not_blank(cls, value: str) -> str:
+        return validate_short_text(value, "spotify_frontend_redirect_url", max_length=500)
 
     @field_validator("secret_encryption_key")
     @classmethod
