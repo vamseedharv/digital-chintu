@@ -328,6 +328,39 @@ class Settings(BaseSettings):
     youtube_max_results: int = Field(default=10, ge=1, le=50)
     youtube_timeout_seconds: float = Field(default=10.0, ge=1.0, le=30.0)
 
+    # Photo Frame slideshow (docs/features/027_Photo_Frame.md) — an
+    # ambient slideshow sourced from a local directory of images an
+    # operator points this at. `photo_frame_directory` is env-only,
+    # deliberately not DB-overridable — same tier as `plugins_dir`
+    # below, not `weather_location`/`google_calendar_ics_url`: a
+    # filesystem path is a property of *this specific machine running
+    # the backend* (deployment topology), not a household preference
+    # entered through a web form, the same reasoning
+    # `spotify_redirect_uri` already established for itself. `None`
+    # (default) means the feature is disabled: GET /api/v1/photos/status
+    # reports that, GET /api/v1/photos returns 503 — the *separate*,
+    # already-existing `photo_frame_enabled` Setting
+    # (app/domain/settings.py) only controls whether the dashboard shows
+    # the panel/page at all, independent of whether a real photo source
+    # is actually configured underneath it, the same "two independent
+    # axes" split every other Phase 5 feature's Setting-vs-Secret (or
+    # here, Setting-vs-deployment-config) pairing already established.
+    # `photo_frame_slide_seconds` is how long each photo shows before
+    # advancing — reported via GET /api/v1/photos/status since the
+    # frontend's rotation timer needs it, the only Phase 5 feature that
+    # exposes an env-only numeric knob to a client this way.
+    # `photo_frame_max_photos` bounds the listing response, the same
+    # tier as `youtube_max_results`/`news_max_headlines` above. A remote
+    # photo source (e.g. Google Photos) was explicitly *not* built in
+    # this version — see the feature doc's "Provider decision" for why,
+    # verified rather than assumed: Google's own March 2025 Library API
+    # restriction now limits third-party apps to only their own
+    # app-created content, not the user's actual library, making it
+    # non-viable for this feature's obvious use case anyway.
+    photo_frame_directory: str | None = None
+    photo_frame_slide_seconds: float = Field(default=8.0, ge=1.0, le=300.0)
+    photo_frame_max_photos: int = Field(default=200, ge=1, le=1000)
+
     plugins_dir: str = "../plugins"
     # Comma-separated allow-list of plugin slugs. Empty/unset means "every
     # discovered plugin is enabled" — deliberately not deny-by-default like
@@ -394,6 +427,15 @@ class Settings(BaseSettings):
     @classmethod
     def _spotify_frontend_redirect_url_not_blank(cls, value: str) -> str:
         return validate_short_text(value, "spotify_frontend_redirect_url", max_length=500)
+
+    @field_validator("photo_frame_directory")
+    @classmethod
+    def _photo_frame_directory_not_blank_when_set(cls, value: str | None) -> str | None:
+        return (
+            validate_short_text(value, "photo_frame_directory", max_length=500)
+            if value is not None
+            else None
+        )
 
     @field_validator("secret_encryption_key")
     @classmethod

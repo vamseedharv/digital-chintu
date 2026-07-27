@@ -18,6 +18,7 @@ from app.core.logging import configure_logging
 from app.core.news.rss_provider import RssNewsProvider
 from app.core.notifications.alarm_sink import AlarmNotificationSink
 from app.core.notifications.logging_sink import LoggingNotificationSink
+from app.core.photos.local_directory_provider import LocalDirectoryPhotoProvider
 from app.core.plugins import DiscoveredPlugin, discover_plugins, register_plugins
 from app.core.reminders.runtime import ReminderRuntime
 from app.core.scheduler import scheduler
@@ -39,6 +40,7 @@ from app.services.builtin_intents import register_builtin_intents
 from app.services.calendar_service import CalendarService
 from app.services.intent_router_service import IntentRouterService
 from app.services.news_service import NewsService
+from app.services.photo_service import PhotoService
 from app.services.search_service import SearchService
 from app.services.session_memory_service import SessionMemoryService
 from app.services.settings_service import SettingsService
@@ -420,6 +422,25 @@ def create_app() -> FastAPI:
     app.state.youtube_service = YouTubeService(
         YouTubeDataApiProvider(timeout_seconds=settings.youtube_timeout_seconds),
         max_results=settings.youtube_max_results,
+    )
+
+    # Photo Frame slideshow (027_Photo_Frame). Same "no lifecycle to
+    # start/stop" reasoning as search_service/youtube_service above — a
+    # plain filesystem read, no background task or event-bus
+    # subscription. Unlike every other Phase 5 provider, the directory
+    # path is env-only (not DB/Secret-backed), so it's read once here
+    # rather than resolved fresh per request — the same reasoning
+    # SearxngSearchProvider's fixed base_url already established for
+    # itself. `None` (unset PHOTO_FRAME_DIRECTORY) means no provider is
+    # constructed at all; PhotoService.available reports that without
+    # touching the filesystem.
+    photo_provider = (
+        LocalDirectoryPhotoProvider(settings.photo_frame_directory)
+        if settings.photo_frame_directory
+        else None
+    )
+    app.state.photo_service = PhotoService(
+        photo_provider, max_photos=settings.photo_frame_max_photos
     )
 
     # Registration only stores callables — no DB access happens here either,
