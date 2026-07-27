@@ -9,6 +9,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Photo Frame slideshow (`backend/app/services/photo_service.py`,
+  `backend/app/core/photos/local_directory_provider.py`,
+  `027_Photo_Frame`) — a slideshow/ambient display mode on the
+  Dashboard, the fifth Phase 5 (Media & Info) feature (`028_Media_
+  Controller` remains open, so Phase 5 isn't fully closed yet), sourced
+  from a local directory of image files — no account, no OAuth, no
+  external API required at all for the core feature, the strongest "no
+  paid services" posture of any Phase 5 feature since nothing external
+  is involved in the happy path whatsoever. A remote source (Google
+  Photos) was considered and explicitly deferred after verification,
+  not just left out of scope: Google's own March 2025 Library API
+  restriction now limits third-party apps to only media items the app
+  itself created, making it functionally unable to read a user's actual
+  photo library — a hard dead end for this feature's obvious use case,
+  not a licensing/quota trade-off like `023`/`025`/`026`'s own provider
+  decisions. `app/domain/photos.py`'s `PhotoProvider` Protocol stays
+  generic enough for a real future remote source without a redesign.
+  `resolve_path()`'s path-traversal defense (handling both `../`
+  sequences and the classic `Path.__truediv__` absolute-path-join
+  gotcha) is verified by a dedicated test. Reuses the already-existing
+  `photo_frame_enabled` Setting for the on/off toggle — no new Setting
+  or Secret introduced.
+- New endpoints: `GET /api/v1/photos/status`, `GET /api/v1/photos`,
+  `GET /api/v1/photos/{photo_id}/image`.
+- `PhotoFrameSlideshow.tsx` is a new shared component (auto-advancing
+  rotation with a crossfade) used by both the dashboard's on-page
+  `PhotoFramePanel` and the fullscreen `PhotoFramePage`, replacing both
+  placeholders' decorative content with a real, working slideshow.
+- Backend tests: `test_local_directory_photo_provider.py`,
+  `test_photo_service.py` (unit — 100% coverage on every new module),
+  `test_photos_api.py` (integration, against real temp directories —
+  including a path-traversal-rejection test) — 33 new tests. Frontend:
+  `PhotoFrameSlideshow.test.tsx`, `PhotoFramePanel.test.tsx`, rewritten
+  `PhotoFramePage.test.tsx`, extended
+  `DashboardPage.test.tsx`/`App.test.tsx`.
 - YouTube search/playback (`backend/app/services/youtube_service.py`,
   `backend/app/core/youtube/youtube_data_api_provider.py`,
   `026_YouTube`) — a search/playback surface for YouTube content, the

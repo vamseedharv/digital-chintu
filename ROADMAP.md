@@ -408,6 +408,36 @@ replacing the results view on selection) is a brand-new tile,
 deliberately separate from `NowPlayingTile`/`028_Media_Controller` —
 the same reasoning `025_Spotify` already established for itself.
 
+`027_Photo_Frame` is also ✅ Done (see
+[docs/features/027_Photo_Frame.md](docs/features/027_Photo_Frame.md)) —
+the fifth Phase 5 feature — `028_Media_Controller` remains open, so
+this does not yet close the phase. A slideshow/ambient display mode
+sourced from a local directory of image
+files — no account, no OAuth, no external API required at all for the
+core feature, the strongest "no paid services" posture of any Phase 5
+feature since there's no external service involved in the happy path
+whatsoever. The brief's own precondition (Phase 5's secrets story, if
+pulling from a remote source) doesn't apply: no remote provider ships
+in this version. Google Photos was considered and explicitly deferred
+after verification, not just left out of scope — Google's own March
+2025 Library API restriction now limits third-party apps to only
+media items the app itself created, making it functionally unable to
+read a user's actual photo library at all, a hard dead end for this
+feature's obvious use case rather than a licensing/quota trade-off like
+`023`/`025`/`026`'s own provider decisions. `app/domain/photos.py`'s
+`PhotoProvider` Protocol stays generic enough for a future real remote
+source (e.g. a self-hosted server with an actual readable library API)
+without a redesign. `PhotoFrameSlideshow.tsx` is a new shared component
+— auto-advancing rotation with a crossfade — used by both the
+dashboard's on-page panel and the fullscreen page, replacing both
+placeholders' decorative content with a real, working slideshow;
+`resolve_path()`'s path-traversal defense (handling both `../`
+sequences and the classic `Path.__truediv__` absolute-path-join gotcha)
+is verified by a dedicated test. Reuses the already-existing
+`photo_frame_enabled` Setting for the on/off toggle rather than
+introducing a new one — this feature makes what's underneath that
+toggle real.
+
 ## Phase 6 — UI Depth
 
 `029_Notifications`, `030_Dynamic_UI`, `035_File_Manager`,
