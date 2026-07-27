@@ -10,6 +10,7 @@ from app.api.v1.endpoints import (
     conversation,
     health,
     intent,
+    media,
     news,
     notes,
     photos,
@@ -52,3 +53,4 @@ api_router.include_router(news.router, tags=["news"])
 api_router.include_router(spotify.router, tags=["spotify"])
 api_router.include_router(youtube.router, tags=["youtube"])
 api_router.include_router(photos.router, tags=["photos"])
+api_router.include_router(media.router, tags=["media"])
