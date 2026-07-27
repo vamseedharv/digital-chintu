@@ -1,13 +1,16 @@
 import { Maximize2 } from 'lucide-react'
 import { Link } from 'react-router'
+import { PhotoFrameSlideshow } from './PhotoFrameSlideshow'
 import { useTranslation } from '../../i18n/useTranslation'
 
 // The Home screen's on-page Photo Frame panel (40% width alongside the tile
 // grid, per the source design) — gated by the `photo_frame_enabled` setting
 // at the call site (routes/DashboardPage.tsx), not here. Expanding opens
-// routes/PhotoFramePage.tsx, the fullscreen slideshow. No real photo source
-// exists yet (027_Photo_Frame hasn't started — see CLAUDE.md), so this stays
-// a labeled placeholder surface rather than pretending to show photos.
+// routes/PhotoFramePage.tsx, the fullscreen slideshow. The gradient
+// background is a fallback surface only — PhotoFrameSlideshow (027_Photo_
+// Frame) fills this panel edge-to-edge once a real photo loads; the
+// gradient only shows through during loading/unavailable/empty/error
+// states, or at the crossfade's own transparent moment.
 export function PhotoFramePanel() {
   const { t } = useTranslation()
 
@@ -21,17 +24,10 @@ export function PhotoFramePanel() {
         boxShadow: '0 0 40px oklch(0.5 0.14 var(--aria-h1) / calc(var(--aria-glow-a) * 0.5))',
       }}
     >
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
-        <span
-          className="font-[family-name:var(--font-mono-aria)] text-xs uppercase tracking-wide"
-          style={{ color: 'oklch(0.65 0.03 var(--aria-h1))' }}
-        >
-          {t('dashboard.photoFrame.title')} — {t('dashboard.photoFrame.rotating')}
-        </span>
-        <span className="text-xs" style={{ color: 'var(--aria-muted0)' }}>
-          {t('dashboard.photoFrame.voiceHint')}
-        </span>
-      </div>
+      <h2 className="sr-only">{t('dashboard.photoFrame.title')}</h2>
+
+      <PhotoFrameSlideshow className="absolute inset-0 h-full w-full" />
+
       <Link
         to="/photo-frame"
         aria-label={t('dashboard.photoFrame.expand')}

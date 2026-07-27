@@ -33,10 +33,11 @@ class FakeWebSocket {
 // unavailable (WeatherWidget/NewsWidget/SpotifyWidget, 023_Weather/
 // 024_News/025_Spotify, same reasoning) — /spotify/status (fetched by
 // SettingsPage's own SpotifySettingsSection, not the dashboard) gets a
-// fully-unconfigured status body, and /youtube/status (fetched by
-// YouTubeWidget itself, 026_YouTube) gets an unavailable body too —
-// everything else (health, search status) falls back to a
-// health-shaped body, same as before this feature existed.
+// fully-unconfigured status body, /youtube/status (fetched by
+// YouTubeWidget itself, 026_YouTube) gets an unavailable body too, and
+// /photos/status (fetched by PhotoFrameSlideshow, 027_Photo_Frame) gets
+// an unavailable body as well — everything else (health, search status)
+// falls back to a health-shaped body, same as before this feature existed.
 function mockBackendFetch(settingsBody: Record<string, unknown>) {
   return vi.fn().mockImplementation((url: string) => {
     if (url.includes('/api/v1/settings')) {
@@ -89,6 +90,12 @@ function mockBackendFetch(settingsBody: Record<string, unknown>) {
     }
     if (url.includes('/api/v1/youtube/status')) {
       return Promise.resolve({ ok: true, json: async () => ({ available: false }) })
+    }
+    if (url.includes('/api/v1/photos/status')) {
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ available: false, slide_seconds: 8 }),
+      })
     }
     return Promise.resolve({
       ok: true,

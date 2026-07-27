@@ -45,6 +45,14 @@ function stubFetch(
     ok: true,
     body: { available: false },
   },
+  photoStatusBody: { ok: boolean; status?: number; body: unknown } = {
+    ok: true,
+    body: { available: false, slide_seconds: 8 },
+  },
+  photosBody: { ok: boolean; status?: number; body: unknown } = {
+    ok: true,
+    body: { photos: [] },
+  },
 ) {
   vi.stubGlobal(
     'fetch',
@@ -93,6 +101,20 @@ function stubFetch(
           ok: youtubeStatusBody.ok,
           status: youtubeStatusBody.status ?? (youtubeStatusBody.ok ? 200 : 503),
           json: async () => youtubeStatusBody.body,
+        })
+      }
+      if (url.includes('/api/v1/photos/status')) {
+        return Promise.resolve({
+          ok: photoStatusBody.ok,
+          status: photoStatusBody.status ?? (photoStatusBody.ok ? 200 : 503),
+          json: async () => photoStatusBody.body,
+        })
+      }
+      if (url.includes('/api/v1/photos')) {
+        return Promise.resolve({
+          ok: photosBody.ok,
+          status: photosBody.status ?? (photosBody.ok ? 200 : 503),
+          json: async () => photosBody.body,
         })
       }
       if (url.includes('/api/v1/settings')) {
@@ -270,5 +292,22 @@ describe('DashboardPage', () => {
     renderDashboard()
 
     expect(await screen.findByText(/Photo Frame/)).toBeInTheDocument()
+  })
+
+  it('renders a real photo in the Photo Frame panel once a source is configured', async () => {
+    stubFetch(
+      { photo_frame_enabled: true, wake_word_enabled: false },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { ok: true, body: { available: true, slide_seconds: 8 } },
+      { ok: true, body: { photos: [{ id: 'sunset.jpg' }] } },
+    )
+
+    renderDashboard()
+
+    const img = await screen.findByRole('img', { name: 'Photo frame slideshow image' })
+    expect(img).toHaveAttribute('src', expect.stringContaining('/api/v1/photos/sunset.jpg/image'))
   })
 })

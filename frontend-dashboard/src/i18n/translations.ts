@@ -19,7 +19,8 @@ export const en = {
   'dashboard.weather.unavailable':
     "Weather isn't connected yet — add your location and API key in Settings.",
   'dashboard.weather.loadError': 'Could not load the weather.',
-  'dashboard.weather.details': 'Feels like {{feelsLike}}° · Humidity {{humidity}}% · Wind {{wind}} m/s',
+  'dashboard.weather.details':
+    'Feels like {{feelsLike}}° · Humidity {{humidity}}% · Wind {{wind}} m/s',
   'dashboard.reminders.title': 'Reminders',
   'dashboard.reminders.formTitleLabel': 'Reminder title',
   'dashboard.reminders.titlePlaceholder': 'What do you want to be reminded of?',
@@ -117,8 +118,6 @@ export const en = {
   'dashboard.quickActions.hint1': '"Play the news"',
   'dashboard.quickActions.hint2': '"Dim the lights" · "Set a timer"',
   'dashboard.photoFrame.title': 'Photo Frame',
-  'dashboard.photoFrame.rotating': 'Rotating memories',
-  'dashboard.photoFrame.voiceHint': 'Say "show more photos"',
   'dashboard.photoFrame.expand': 'Expand photo frame',
   'dashboard.search.title': 'Search',
   'dashboard.search.placeholder': 'Search the web…',
@@ -137,8 +136,7 @@ export const en = {
   'dashboard.calendar.reminderSet': 'Reminder set',
   'dashboard.calendar.remindError': "Couldn't set a reminder.",
   'dashboard.news.title': 'News',
-  'dashboard.news.unavailable':
-    "News isn't connected yet — add an RSS/Atom feed URL in Settings.",
+  'dashboard.news.unavailable': "News isn't connected yet — add an RSS/Atom feed URL in Settings.",
   'dashboard.news.loadError': 'Could not load the news.',
   'dashboard.news.empty': 'No headlines right now.',
   'dashboard.spotify.title': 'Spotify',
@@ -358,13 +356,17 @@ export const en = {
   'media.backToDashboard': 'Back to dashboard',
 
   'photoFrame.title': 'Photo Frame',
-  'photoFrame.placeholder': 'Fullscreen slideshow',
   'photoFrame.voiceHints': 'Say "next photo" · "pause slideshow" · "exit photo frame"',
   'photoFrame.launchedFrom': 'Say "exit photo frame" or use the button below to return.',
   'photoFrame.disabledTitle': 'Photo Frame is turned off',
   'photoFrame.disabledDescription': 'Turn it back on from Settings to use this screen.',
   'photoFrame.backToSettings': 'Go to Settings',
   'photoFrame.backToDashboard': 'Back to dashboard',
+  'photoFrame.loadingSrOnly': 'Loading photos…',
+  'photoFrame.unavailable': 'No photos configured yet — set PHOTO_FRAME_DIRECTORY on the backend.',
+  'photoFrame.empty': 'No photos found in the configured folder.',
+  'photoFrame.loadError': 'Could not load photos.',
+  'photoFrame.imageAlt': 'Photo frame slideshow image',
 }
 
 export type TranslationKey = keyof typeof en
@@ -487,8 +489,6 @@ export const es = {
   'dashboard.quickActions.hint1': '"Reproduce las noticias"',
   'dashboard.quickActions.hint2': '"Atenúa las luces" · "Pon un temporizador"',
   'dashboard.photoFrame.title': 'Marco de fotos',
-  'dashboard.photoFrame.rotating': 'Recuerdos rotativos',
-  'dashboard.photoFrame.voiceHint': 'Di "muéstrame más fotos"',
   'dashboard.photoFrame.expand': 'Ampliar marco de fotos',
   'dashboard.search.title': 'Buscar',
   'dashboard.search.placeholder': 'Buscar en la web…',
@@ -591,7 +591,7 @@ export const es = {
   'settings.calendarHeading': 'Calendario',
   'settings.googleCalendarIcsUrl.label': 'Dirección iCal de Google Calendar',
   'settings.googleCalendarIcsUrl.description':
-    "La dirección secreta iCal de tu calendario (Ajustes de Google Calendar → Configuración de mis calendarios → Dirección secreta en formato iCal). Solo lectura y revocable — déjalo en blanco para desactivarlo.",
+    'La dirección secreta iCal de tu calendario (Ajustes de Google Calendar → Configuración de mis calendarios → Dirección secreta en formato iCal). Solo lectura y revocable — déjalo en blanco para desactivarlo.',
   'settings.googleCalendarIcsUrl.placeholder': 'https://calendar.google.com/calendar/ical/…',
 
   'settings.weatherHeading': 'Clima',
@@ -732,7 +732,6 @@ export const es = {
   'media.backToDashboard': 'Volver al panel principal',
 
   'photoFrame.title': 'Marco de fotos',
-  'photoFrame.placeholder': 'Presentación a pantalla completa',
   'photoFrame.voiceHints':
     'Di "siguiente foto" · "pausar presentación" · "salir del marco de fotos"',
   'photoFrame.launchedFrom': 'Di "salir del marco de fotos" o usa el botón de abajo para volver.',
@@ -740,6 +739,12 @@ export const es = {
   'photoFrame.disabledDescription': 'Actívalo de nuevo desde Ajustes para usar esta pantalla.',
   'photoFrame.backToSettings': 'Ir a Ajustes',
   'photoFrame.backToDashboard': 'Volver al panel principal',
+  'photoFrame.loadingSrOnly': 'Cargando fotos…',
+  'photoFrame.unavailable':
+    'Aún no hay fotos configuradas — define PHOTO_FRAME_DIRECTORY en el backend.',
+  'photoFrame.empty': 'No se encontraron fotos en la carpeta configurada.',
+  'photoFrame.loadError': 'No se pudieron cargar las fotos.',
+  'photoFrame.imageAlt': 'Imagen de la presentación del marco de fotos',
 } satisfies Record<TranslationKey, string>
 
 export type Locale = 'en' | 'es'

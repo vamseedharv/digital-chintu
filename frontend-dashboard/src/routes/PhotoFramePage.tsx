@@ -1,6 +1,7 @@
 import { ImageOff, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { useSettings } from '../api/useSettings'
+import { PhotoFrameSlideshow } from '../components/dashboard/PhotoFrameSlideshow'
 import { VoiceSurface } from '../components/voice/VoiceSurface'
 import { EmptyState } from '../components/ui/EmptyState'
 import { LinkButton } from '../components/ui/LinkButton'
@@ -12,9 +13,10 @@ import { useTranslation } from '../i18n/useTranslation'
 // `photo_frame_enabled` setting the panel is gated by: reaching this URL
 // directly while the feature is off (e.g. a stale bookmark, or a voice
 // command issued after disabling it) shows an explanatory EmptyState
-// instead of a slideshow, rather than silently ignoring the setting. No
-// 027_Photo_Frame backend exists yet (see CLAUDE.md), so the slideshow
-// itself is an honest placeholder — see MediaPage.tsx for the same pattern.
+// instead of a slideshow, rather than silently ignoring the setting.
+// PhotoFrameSlideshow (027_Photo_Frame) renders the real photo/status
+// content; this screen only supplies the fullscreen chrome around it,
+// same split PhotoFramePanel.tsx uses for its own smaller surface.
 export function PhotoFramePage() {
   const { t } = useTranslation()
   const { state } = useSettings()
@@ -62,7 +64,7 @@ export function PhotoFramePage() {
 
       <div className="relative z-10 flex flex-col items-center gap-6 text-center">
         <div
-          className="flex aspect-video w-[min(90vw,1500px)] items-center justify-center rounded-[20px]"
+          className="relative aspect-video w-[min(90vw,1500px)] overflow-hidden rounded-[20px]"
           style={{
             backgroundImage:
               'repeating-linear-gradient(135deg, oklch(0.22 0.02 265), oklch(0.22 0.02 265) 16px, oklch(0.17 0.02 265) 16px, oklch(0.17 0.02 265) 32px)',
@@ -70,12 +72,7 @@ export function PhotoFramePage() {
             boxShadow: '0 0 60px oklch(0.5 0.16 var(--aria-h1) / var(--aria-glow-a))',
           }}
         >
-          <span
-            className="font-[family-name:var(--font-mono-aria)] text-sm"
-            style={{ color: 'oklch(0.65 0.03 var(--aria-h1))' }}
-          >
-            {t('photoFrame.placeholder')}
-          </span>
+          <PhotoFrameSlideshow className="absolute inset-0 h-full w-full" />
         </div>
         <p style={{ color: 'var(--aria-muted0)' }}>{t('photoFrame.voiceHints')}</p>
         <p
