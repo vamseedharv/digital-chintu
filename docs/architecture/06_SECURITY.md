@@ -3,8 +3,11 @@
 Status: baseline decisions made during Project Setup; secrets management
 (encryption at rest for API keys/tokens) is now implemented — see "Secrets
 management" below. Path-traversal-safe sandboxed file access is now
-implemented — see "Sandboxed file access" below. No authentication/
-authorization exists yet (nothing today requires a user account).
+implemented — see "Sandboxed file access" below. A minimal, single-
+credential admin panel auth gate is now implemented — see "Admin panel
+authentication" below — but no repo-wide authentication/authorization
+exists yet (every other endpoint remains unauthenticated; nothing today
+requires a user account).
 
 ## Decisions made so far
 
@@ -283,16 +286,83 @@ provider's own unit level. See
 [docs/features/035_File_Manager.md](../features/035_File_Manager.md)'s
 own "Security design" section for the full writeup this summarizes.
 
+## Admin panel authentication (`048_Admin_Panel`)
+
+`048_Admin_Panel` is the first feature in this app requiring any
+authentication at all — flagged security-sensitive by its own brief,
+since an admin panel is exactly the "sensitive data or write
+operations" surface the item below already warned about. **Explicitly
+scoped to just this one surface, not a repo-wide fix** — see
+[docs/features/048_Admin_Panel.md](../features/048_Admin_Panel.md)'s
+own "Auth scope decision" for the full reasoning behind that choice
+(confirmed with the user before implementation, since it's an
+architecture-scope decision, not one to assume unilaterally) and for
+why repo-wide, multi-user authentication remains explicitly deferred
+to `037_User_Profiles`.
+
+### The design
+
+- **One shared credential, one role.** `ADMIN_PASSWORD` (env-only,
+  never DB-overridable — same tier as `SECRET_ENCRYPTION_KEY`: the
+  credential that gates a surface can't live somewhere that surface,
+  or a DB compromise, could read). Unset (default) disables the admin
+  panel entirely.
+- **In-memory sessions**, mirroring `016_Session_Memory`'s own
+  `SessionMemoryService` shape (injectable clock, lazy eviction, no
+  scheduled sweep). A backend restart clears every session — expected,
+  not a gap.
+- **Constant-time password comparison** (`hmac.compare_digest`) — a
+  naive `==` leaks timing information about how many leading
+  characters matched, letting an attacker recover the password
+  incrementally.
+- **Unguessable session ids** (`secrets.token_urlsafe(32)`, 256 bits
+  of CSPRNG entropy) carried in an `HttpOnly`, `SameSite=Lax` cookie
+  scoped to the `/api/v1/admin` path only.
+- **Identical failure responses regardless of cause**: a missing
+  cookie, an unknown session id, an expired one, and calling a
+  protected route when the panel isn't even configured all return the
+  same `401` — nothing leaks about *why*, the same "don't distinguish
+  a near-miss from a total miss" principle `035_File_Manager`'s own
+  path-traversal defense already established (a traversal attempt and
+  an unknown path both resolve to an identical `404`).
+
+### What this does not cover
+
+No rate limiting on login attempts, no account lockout, no audit log —
+documented honestly as accepted limitations for a first version (see
+the still-open items below), not silently absent. Every other
+`/api/v1` endpoint remains exactly as unauthenticated as before this
+feature; only `GET /api/v1/admin/overview` is gated.
+
+### Testing
+
+`tests/unit/test_admin_auth_service.py` covers login/logout/validate
+plus a full sliding-expiry matrix via an injectable fake clock.
+`tests/integration/test_admin_api.py` includes a dedicated auth-bypass
+suite exercised against the real HTTP layer: no cookie, a forged
+garbage cookie, a session id genuinely issued by a *different*
+`AdminAuthService` instance (simulating state from before a restart),
+and calling the protected route with any cookie while the panel isn't
+configured at all — all confirmed rejected with `401`.
+
 ## Not implemented yet
 
-- No authentication/authorization on any endpoint — everything under
-  `/api/v1` is unauthenticated. Add this before any feature exposes
-  sensitive data or write operations.
+- No repo-wide authentication/authorization — everything under
+  `/api/v1` remains unauthenticated **except** `048_Admin_Panel`'s own
+  `GET /api/v1/admin/overview` (see "Admin panel authentication"
+  above). Add this more broadly before any *other* feature exposes
+  sensitive data or write operations — `037_User_Profiles` is where
+  real multi-user accounts/roles are expected to land.
 - No rate limiting, no HTTPS termination (expected to be handled by
   whatever reverse proxy sits in front of this in a real deployment — not
   yet documented here since no deployment guide beyond Docker Compose exists).
+  This also means `048_Admin_Panel`'s login endpoint has no brute-force
+  protection yet — see that section's own "What this does not cover".
 - No dependency-vulnerability scanning wired into CI yet (see [BACKLOG.md](../../BACKLOG.md)).
 
 Revisit this document as soon as the first feature introduces user
 accounts (`037_User_Profiles`) — encryption at rest for API tokens/OAuth
-credentials is now handled (see "Secrets management" above).
+credentials is now handled (see "Secrets management" above), and a
+minimal single-credential gate exists for the admin surface (see
+"Admin panel authentication" above), but neither is a substitute for
+real multi-user authentication across the whole app.

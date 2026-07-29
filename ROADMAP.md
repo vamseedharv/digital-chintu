@@ -466,12 +466,14 @@ participates in backend aggregation at all.
 
 ## Phase 6 — UI Depth
 
-`029_Notifications`, `030_Dynamic_UI`, and `035_File_Manager` are done
-— see
+`029_Notifications`, `030_Dynamic_UI`, `035_File_Manager`, and
+`048_Admin_Panel` are done — see
 [docs/features/029_Notifications.md](docs/features/029_Notifications.md),
-[docs/features/030_Dynamic_UI.md](docs/features/030_Dynamic_UI.md), and
-[docs/features/035_File_Manager.md](docs/features/035_File_Manager.md).
-`048_Admin_Panel` is not started.
+[docs/features/030_Dynamic_UI.md](docs/features/030_Dynamic_UI.md),
+[docs/features/035_File_Manager.md](docs/features/035_File_Manager.md),
+and
+[docs/features/048_Admin_Panel.md](docs/features/048_Admin_Panel.md).
+**This closes Phase 6.**
 `029` is also where the UI Design System
 ([docs/architecture/09_UI_DESIGN_SYSTEM.md](docs/architecture/09_UI_DESIGN_SYSTEM.md))
 got its first shared-primitive extraction beyond `glass` itself (a
@@ -491,6 +493,23 @@ section ("Sandboxed file access") documenting the design at the same
 tier `023_Weather`'s secrets-management design got. `030`'s
 forward-compatible `DASHBOARD_WIDGET_IDS` reconciliation is exactly what
 let `035` add a new `"files"` dashboard widget with no migration.
+`048_Admin_Panel` is also flagged security-sensitive by its own brief —
+the first feature in this app requiring any authentication at all. Per
+an explicit scope check with the user before implementation (the brief
+itself asked for this), it ships a minimal, single-shared-credential
+gate (`app/services/admin_auth_service.py`'s `AdminAuthService`,
+mirroring `016_Session_Memory`'s own in-memory session-store shape)
+protecting only the new `/api/v1/admin/*` surface, not a repo-wide fix
+— real multi-user authentication/authorization remains explicitly
+deferred to `037_User_Profiles` (Phase 9, not started). See
+`docs/features/048_Admin_Panel.md`'s own "Auth scope decision" and the
+matching new "Admin panel authentication" section in
+[docs/architecture/06_SECURITY.md](docs/architecture/06_SECURITY.md).
+The admin UI itself reuses `010_Plugin_Framework`'s already-public
+`GET /api/v1/plugins` for its Plugins section, and has two clearly-
+labeled, backend-call-free extension-point placeholders (Users, Logs)
+for `037_User_Profiles`/`043_Logging`, both Phase 9 features that
+haven't started yet.
 
 ## Phase 7 — Clients
 

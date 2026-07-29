@@ -9,6 +9,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Admin panel (`backend/app/domain/admin_auth.py`,
+  `app/services/admin_auth_service.py`,
+  `app/api/v1/endpoints/admin.py`, `048_Admin_Panel`) — a system
+  overview (app identity, configured-feature status) and plugin
+  listing behind a minimal, single-shared-credential auth gate
+  (`ADMIN_PASSWORD`, env-only, unset/disabled by default). **The first
+  feature in this app requiring any authentication at all** —
+  explicitly scoped to just the new `/api/v1/admin/*` surface after
+  confirming with the user that repo-wide, multi-user authentication
+  should stay deferred to `037_User_Profiles`; every other endpoint
+  remains unauthenticated. Sessions are in-memory and single-process
+  (mirroring `016_Session_Memory`'s own design), carried in an
+  `HttpOnly`/`SameSite=Lax` cookie scoped to `/api/v1/admin`;
+  passwords are compared in constant time (`hmac.compare_digest`);
+  every auth failure (missing/forged/expired/unconfigured) returns an
+  identical `401`. **This closes Phase 6 (UI Depth).**
+- `GET /api/v1/admin/auth/status`, `POST /api/v1/admin/auth/login`,
+  `POST /api/v1/admin/auth/logout`, `GET /api/v1/admin/overview`
+  (protected) — new REST surface.
+- Frontend: `frontend-dashboard/src/api/admin.ts`/`api/plugins.ts`,
+  `admin/AdminAuthProvider.tsx` (scoped to the new `/admin` route
+  only), `routes/AdminPage.tsx` (login form, system overview, plugins
+  list, and two clearly-labeled extension-point placeholders for
+  user/profile management and logs, pending `037_User_Profiles`/
+  `043_Logging`). Reachable only via `components/voice/FallbackNav.tsx`'s
+  already-collapsed manual navigation menu — no Dashboard tile, since
+  this is an operator surface, not a household-facing one.
+- Backend tests: `test_admin_auth_service.py` (unit — full sliding-
+  expiry matrix via an injectable fake clock), `test_admin_api.py`
+  (integration — including a dedicated auth-bypass suite: no cookie, a
+  forged cookie, a session from a different service instance, and an
+  unconfigured panel, all rejected with `401`) — 31 new tests.
+  Frontend: `AdminAuthProvider.test.tsx`, `AdminPage.test.tsx` — 13 new
+  tests. No E2E — an opt-in, env-only-configured feature, same
+  convention as `027_Photo_Frame`/`034_Search`/`035_File_Manager`.
 - Sandboxed file manager (`backend/app/domain/files.py`,
   `app/core/files/local_directory_provider.py`,
   `app/services/file_manager_service.py`, `035_File_Manager`) — browse,

@@ -100,9 +100,16 @@ section; not dated commitments.
 
 ## Security
 
-- [ ] Add authentication/authorization before any endpoint exposes sensitive
-  data or write operations — everything under `/api/v1` is unauthenticated
-  today. See `docs/architecture/06_SECURITY.md`.
+- [ ] Add repo-wide authentication/authorization before any *other*
+  endpoint exposes sensitive data or write operations — everything under
+  `/api/v1` remains unauthenticated **except** `048_Admin_Panel`'s own
+  `GET /api/v1/admin/overview`, which now sits behind a minimal, single-
+  shared-credential session gate (`ADMIN_PASSWORD`,
+  `app/services/admin_auth_service.py`) — deliberately scoped to just
+  that one new surface, not a repo-wide fix; real multi-user auth remains
+  explicitly deferred to `037_User_Profiles`. See
+  `docs/architecture/06_SECURITY.md`'s "Admin panel authentication"
+  section and `docs/features/048_Admin_Panel.md`'s "Auth scope decision".
 - [ ] Add dependency-vulnerability scanning to CI (nothing currently checks
   `pip`/`npm` dependencies for known CVEs).
 - [x] Decide a secrets-management story before Phase 5 (Media & Info)
