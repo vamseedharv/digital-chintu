@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
+from starlette.middleware.gzip import GZipMiddleware
 
 from app.api.v1.router import api_router
 from app.core.alarms.runtime import AlarmRuntime
@@ -284,6 +285,17 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # 038_Mobile_API: transparent response compression — every existing
+    # client (the dashboard, and a future mobile one) already sends
+    # `Accept-Encoding: gzip` automatically and decodes it without any
+    # client-side code change; this is purely a "smaller payload over a
+    # constrained mobile connection" win. Added after CORSMiddleware
+    # (Starlette applies the most-recently-added middleware outermost),
+    # so the CORS headers CORSMiddleware sets are already present on the
+    # response by the time GZip compresses it. `minimum_size` skips
+    # compressing anything small enough that gzip's own overhead would
+    # make the response bigger, not smaller.
+    app.add_middleware(GZipMiddleware, minimum_size=500)
 
     app.include_router(api_router, prefix=settings.api_v1_prefix)
 

@@ -30,6 +30,14 @@ def _login(client: TestClient, password: str = "hunter2") -> None:
 
 
 def test_status_reports_unavailable_when_nothing_is_configured(client: TestClient) -> None:
+    # Explicitly installs an unconfigured service rather than relying on
+    # the bare `client` fixture's ambient default — a developer's own
+    # local .env setting ADMIN_PASSWORD (e.g. for their own manual QA)
+    # must never change what this test asserts, the same "hermetic,
+    # not-environment-dependent" fix `035_File_Manager` already needed
+    # for its own "unconfigured by default" tests.
+    _install_admin_auth(client, password=None)
+
     response = client.get("/api/v1/admin/auth/status")
 
     assert response.status_code == 200
@@ -57,6 +65,8 @@ def test_status_reports_authenticated_after_a_successful_login(client: TestClien
 
 
 def test_login_returns_503_when_not_configured(client: TestClient) -> None:
+    _install_admin_auth(client, password=None)
+
     response = client.post("/api/v1/admin/auth/login", json={"password": "anything"})
 
     assert response.status_code == 503
@@ -76,10 +86,25 @@ def test_login_sets_an_httponly_session_cookie_on_success(client: TestClient) ->
     response = client.post("/api/v1/admin/auth/login", json={"password": "hunter2"})
 
     assert response.status_code == 200
-    assert response.json() == {"authenticated": True}
+    body = response.json()
+    assert body["authenticated"] is True
+    assert isinstance(body["session_token"], str) and body["session_token"]
     set_cookie = response.headers.get("set-cookie", "")
     assert "chintu_admin_session=" in set_cookie
     assert "HttpOnly" in set_cookie
+
+
+def test_login_response_session_token_matches_the_cookie_value(client: TestClient) -> None:
+    # 038_Mobile_API: the body's session_token and the cookie must name
+    # the exact same session — a mobile client (body) and the dashboard
+    # (cookie) are two transports for one underlying AdminAuthService
+    # session, not two different sessions.
+    _install_admin_auth(client)
+
+    response = client.post("/api/v1/admin/auth/login", json={"password": "hunter2"})
+
+    session_token = response.json()["session_token"]
+    assert client.cookies.get("chintu_admin_session") == session_token
 
 
 # --- logout --------------------------------------------------------------
@@ -143,6 +168,7 @@ def test_overview_returns_401_for_a_session_from_a_different_admin_auth_instance
 def test_overview_returns_401_when_the_admin_panel_is_not_configured_at_all(
     client: TestClient,
 ) -> None:
+    _install_admin_auth(client, password=None)
     client.cookies.set("chintu_admin_session", "anything")
 
     response = client.get("/api/v1/admin/overview")
@@ -192,6 +218,78 @@ def test_overview_no_longer_accessible_after_logout(client: TestClient) -> None:
 
     response = client.get("/api/v1/admin/overview")
 
+    assert response.status_code == 401
+
+
+# --- bearer-token auth (038_Mobile_API's mobile-friendly alternative to the cookie) ---
+
+
+def test_overview_succeeds_with_a_bearer_token_and_no_cookie(client: TestClient) -> None:
+    _install_admin_auth(client)
+    login_response = client.post("/api/v1/admin/auth/login", json={"password": "hunter2"})
+    session_token = login_response.json()["session_token"]
+    client.cookies.clear()
+
+    response = client.get(
+        "/api/v1/admin/overview", headers={"Authorization": f"Bearer {session_token}"}
+    )
+
+    assert response.status_code == 200
+
+
+def test_status_reports_authenticated_via_bearer_token_alone(client: TestClient) -> None:
+    _install_admin_auth(client)
+    login_response = client.post("/api/v1/admin/auth/login", json={"password": "hunter2"})
+    session_token = login_response.json()["session_token"]
+    client.cookies.clear()
+
+    response = client.get(
+        "/api/v1/admin/auth/status", headers={"Authorization": f"Bearer {session_token}"}
+    )
+
+    assert response.json() == {"available": True, "authenticated": True}
+
+
+def test_overview_returns_401_for_an_invalid_bearer_token(client: TestClient) -> None:
+    _install_admin_auth(client)
+
+    response = client.get(
+        "/api/v1/admin/overview", headers={"Authorization": "Bearer totally-made-up-token"}
+    )
+
+    assert response.status_code == 401
+
+
+def test_overview_returns_401_for_a_malformed_authorization_header(client: TestClient) -> None:
+    _install_admin_auth(client)
+    login_response = client.post("/api/v1/admin/auth/login", json={"password": "hunter2"})
+    session_token = login_response.json()["session_token"]
+    client.cookies.clear()
+
+    # Right token, wrong scheme — must not be treated as a bearer token.
+    response = client.get(
+        "/api/v1/admin/overview", headers={"Authorization": f"Basic {session_token}"}
+    )
+
+    assert response.status_code == 401
+
+
+def test_logout_via_bearer_token_invalidates_the_session_for_both_transports(
+    client: TestClient,
+) -> None:
+    # A session is one thing regardless of which transport obtained or
+    # ends it — logging out via the header must invalidate the cookie
+    # too, not just the header's own copy.
+    _install_admin_auth(client)
+    login_response = client.post("/api/v1/admin/auth/login", json={"password": "hunter2"})
+    session_token = login_response.json()["session_token"]
+
+    logout_response = client.post(
+        "/api/v1/admin/auth/logout", headers={"Authorization": f"Bearer {session_token}"}
+    )
+    assert logout_response.status_code == 204
+
+    response = client.get("/api/v1/admin/overview")
     assert response.status_code == 401
 
 

@@ -271,3 +271,22 @@ class ContextFactModel(Base):
         default=lambda: datetime.now(UTC),
         onupdate=lambda: datetime.now(UTC),
     )
+
+
+class PushDeviceModel(Base):
+    """A registered mobile push-notification device (038_Mobile_API) —
+    the tenth real table. `push_token` is the primary key, same natural-
+    key shape `ContextFactModel.key`/`SettingModel.key` already
+    established — re-registering the same token upserts rather than
+    duplicating. Registry only: nothing in this app reads this table to
+    actually send a push yet (see app/domain/push_devices.py's own
+    docstring) — a future push-delivery feature is what would query it.
+    """
+
+    __tablename__ = "push_devices"
+
+    push_token: Mapped[str] = mapped_column(String(500), primary_key=True)
+    platform: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=lambda: datetime.now(UTC)
+    )

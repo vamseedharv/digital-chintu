@@ -16,12 +16,20 @@ new protected route — see the feature doc's own "Scope decision" for
 why: that data was already unauthenticated read-only metadata before
 this feature existed, so this feature adds no new exposure by
 building a nicer view over it.
+
+`038_Mobile_API` extended every auth check here to accept a session id
+from either the browser's own cookie *or* an `Authorization: Bearer`
+header — the same underlying `AdminAuthService` session either way, no
+second auth system. `POST /admin/auth/login` now also returns the raw
+session id in its JSON body (`session_token`) precisely so a client
+that can't rely on `HttpOnly` cookie persistence has something to
+store and replay.
 """
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from app.api.v1.deps import get_settings_service, require_admin_session
+from app.api.v1.deps import extract_bearer_token, get_settings_service, require_admin_session
 from app.core.config import Environment, get_settings
 from app.core.plugins import DiscoveredPlugin
 from app.domain.admin_auth import AdminAuthUnavailable, InvalidAdminCredentials
@@ -59,6 +67,18 @@ class AdminLoginRequest(BaseModel):
 
 class AdminLoginResponse(BaseModel):
     authenticated: bool
+    # Also present for the browser dashboard's own cookie-based flow —
+    # it simply never reads this field, still relying purely on the
+    # cookie exactly as before 038_Mobile_API. A client that can't rely
+    # on cookie persistence (a native mobile app) stores this instead
+    # and sends it back as `Authorization: Bearer <session_token>` (see
+    # app/api/v1/deps.py's `require_admin_session`). Documented security
+    # trade-off: this does put the raw session id somewhere first-party
+    # JS can read it (the fetch response), narrowing — but not
+    # eliminating — the protection an `HttpOnly`-only cookie would give
+    # against a *later* XSS payload reading `document.cookie`; see
+    # docs/features/038_Mobile_API.md's "Auth/session model" section.
+    session_token: str
 
 
 class AdminFeatureStatus(BaseModel):
@@ -104,9 +124,10 @@ def get_admin_auth_status(
     chintu_admin_session: str | None = Cookie(default=None),
 ) -> AdminAuthStatusResponse:
     service: AdminAuthService = request.app.state.admin_auth_service
+    session_id = chintu_admin_session or extract_bearer_token(request.headers.get("authorization"))
     return AdminAuthStatusResponse(
         available=service.available,
-        authenticated=service.validate(chintu_admin_session),
+        authenticated=service.validate(session_id),
     )
 
 
@@ -122,7 +143,7 @@ def admin_login(
     except InvalidAdminCredentials as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
     _set_session_cookie(response, session_id)
-    return AdminLoginResponse(authenticated=True)
+    return AdminLoginResponse(authenticated=True, session_token=session_id)
 
 
 @router.post("/admin/auth/logout", status_code=204, response_model=None)
@@ -132,8 +153,9 @@ def admin_logout(
     chintu_admin_session: str | None = Cookie(default=None),
 ) -> None:
     service: AdminAuthService = request.app.state.admin_auth_service
-    if chintu_admin_session is not None:
-        service.logout(chintu_admin_session)
+    session_id = chintu_admin_session or extract_bearer_token(request.headers.get("authorization"))
+    if session_id is not None:
+        service.logout(session_id)
     _clear_session_cookie(response)
 
 

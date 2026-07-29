@@ -6,6 +6,14 @@ routes under api/v1/" convention (the same one `014_Conversation_UI`
 established for its own WebSocket). No client -> server messages are
 expected on the socket — it only ever pushes, same as `/ws/conversation`.
 See docs/features/029_Notifications.md.
+
+`038_Mobile_API` added `/notifications/devices` — a mobile push-token
+registry, the "hook point" a future push-delivery feature would read
+from (see app/domain/push_devices.py's own docstring). Deliberately
+unauthenticated, same as every other endpoint in this router and the
+`/ws/notifications` socket above — a client registering its own push
+token is analogous to subscribing to the WebSocket, not a sensitive
+write operation.
 """
 
 import logging
@@ -13,10 +21,12 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
-from app.api.v1.deps import get_notification_service
+from app.api.v1.deps import get_notification_service, get_push_device_service
 from app.core.notifications.broadcaster import NotificationBroadcaster
 from app.domain.notifications import NotificationRecord
+from app.domain.push_devices import PushPlatform
 from app.services.notification_service import NotificationService
+from app.services.push_device_service import PushDeviceService
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +52,17 @@ class NotificationMarkReadRequest(BaseModel):
     read: bool = True
 
 
+class PushDeviceRegisterRequest(BaseModel):
+    push_token: str
+    platform: PushPlatform
+
+
+class PushDeviceResponse(BaseModel):
+    push_token: str
+    platform: PushPlatform
+    created_at: str
+
+
 def _to_response(record: NotificationRecord) -> NotificationResponse:
     return NotificationResponse(
         id=record.id,
@@ -65,6 +86,39 @@ def list_notifications(
     )
 
 
+@router.post("/notifications/devices", response_model=PushDeviceResponse, status_code=201)
+def register_push_device(
+    body: PushDeviceRegisterRequest,
+    service: PushDeviceService = Depends(get_push_device_service),
+) -> PushDeviceResponse:
+    try:
+        device = service.register(body.push_token, platform=body.platform)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return PushDeviceResponse(
+        push_token=device.push_token,
+        platform=device.platform,
+        created_at=device.created_at.isoformat(),
+    )
+
+
+@router.delete("/notifications/devices", status_code=204, response_model=None)
+def unregister_push_device(
+    push_token: str,
+    service: PushDeviceService = Depends(get_push_device_service),
+) -> None:
+    # Idempotent, same "always succeed regardless of prior state"
+    # posture app/api/v1/endpoints/admin.py's own logout endpoint
+    # already established — a mobile client unregistering on sign-out/
+    # uninstall shouldn't have to first check whether it's still
+    # registered.
+    service.unregister(push_token)
+
+
+# Registered *before* the /{notification_id} routes below — FastAPI
+# matches routes in registration order, and /notifications/devices
+# would otherwise be swallowed by /{notification_id} (with "devices"
+# failing to parse as an int) if it came after.
 @router.patch("/notifications/{notification_id}", response_model=NotificationResponse)
 def mark_notification_read(
     notification_id: int,

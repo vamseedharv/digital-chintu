@@ -9,6 +9,7 @@ from app.repositories.alarm_repository import AlarmRepository
 from app.repositories.context_memory_repository import ContextMemoryRepository
 from app.repositories.note_repository import NoteRepository
 from app.repositories.notification_repository import NotificationRepository
+from app.repositories.push_device_repository import PushDeviceRepository
 from app.repositories.reminder_repository import ReminderRepository
 from app.repositories.secrets_repository import SecretsRepository
 from app.repositories.settings_repository import SettingsRepository
@@ -19,6 +20,7 @@ from app.services.alarm_service import AlarmService
 from app.services.context_memory_service import ContextMemoryService
 from app.services.note_service import NoteService
 from app.services.notification_service import NotificationService
+from app.services.push_device_service import PushDeviceService
 from app.services.reminder_service import ReminderService
 from app.services.secrets_service import SecretsService
 from app.services.settings_service import SettingsService
@@ -58,6 +60,28 @@ def get_note_service(db: Session = Depends(get_db)) -> NoteService:
     return NoteService(NoteRepository(db))
 
 
+def get_push_device_service(db: Session = Depends(get_db)) -> PushDeviceService:
+    return PushDeviceService(PushDeviceRepository(db))
+
+
+def extract_bearer_token(authorization_header: str | None) -> str | None:
+    """`Authorization: Bearer <token>` — the mobile-friendly alternative
+    to the cookie (038_Mobile_API): a native client can't rely on an
+    `HttpOnly` cookie jar the way a browser does, so it stores the
+    session id returned in `POST /admin/auth/login`'s own response body
+    and sends it back as a header instead. Case-insensitive scheme name
+    per RFC 7235; anything else (missing header, wrong scheme, blank
+    token) returns `None` rather than raising, so the caller can fall
+    through to "unauthenticated" the same way a missing cookie already
+    does."""
+    if authorization_header is None:
+        return None
+    scheme, _, token = authorization_header.partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        return None
+    return token
+
+
 def require_admin_session(
     request: Request, chintu_admin_session: str | None = Cookie(default=None)
 ) -> None:
@@ -67,9 +91,20 @@ def require_admin_session(
     unauthenticated caller. Deliberately the only auth gate anywhere in
     this app today; see docs/features/048_Admin_Panel.md's "Auth scope
     decision" for why every other endpoint stays unauthenticated for
-    now."""
+    now.
+
+    Accepts a session id from either the cookie (the browser dashboard's
+    own flow, unchanged) or an `Authorization: Bearer` header
+    (038_Mobile_API's addition for clients that can't rely on cookie
+    persistence) — the cookie wins if a caller somehow sends both,
+    otherwise whichever is present is used. Both name-check against the
+    exact same `AdminAuthService.validate()`, so a session issued via one
+    transport works identically through the other."""
     service: AdminAuthService = request.app.state.admin_auth_service
-    if not service.validate(chintu_admin_session):
+    session_id = chintu_admin_session or extract_bearer_token(
+        request.headers.get("authorization")
+    )
+    if not service.validate(session_id):
         raise HTTPException(status_code=401, detail="Admin session required")
 
 
