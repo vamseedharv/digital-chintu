@@ -20,6 +20,7 @@ _DEFAULT_DASHBOARD_LAYOUT = [
     {"id": "youtube", "visible": True},
     {"id": "now_playing", "visible": True},
     {"id": "quick_actions", "visible": True},
+    {"id": "files", "visible": True},
 ]
 
 

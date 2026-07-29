@@ -13,6 +13,7 @@ from app.api.v1.router import api_router
 from app.core.alarms.runtime import AlarmRuntime
 from app.core.calendar.ics_provider import IcsCalendarProvider
 from app.core.config import get_settings
+from app.core.files.local_directory_provider import LocalDirectoryFileProvider
 from app.core.intent.runtime import IntentRouterRuntime
 from app.core.logging import configure_logging
 from app.core.news.rss_provider import RssNewsProvider
@@ -39,6 +40,7 @@ from app.repositories.settings_repository import SettingsRepository
 from app.repositories.shopping_item_repository import ShoppingItemRepository
 from app.services.builtin_intents import register_builtin_intents
 from app.services.calendar_service import CalendarService
+from app.services.file_manager_service import FileManagerService
 from app.services.intent_router_service import IntentRouterService
 from app.services.news_service import NewsService
 from app.services.photo_service import PhotoService
@@ -442,6 +444,22 @@ def create_app() -> FastAPI:
     )
     app.state.photo_service = PhotoService(
         photo_provider, max_photos=settings.photo_frame_max_photos
+    )
+
+    # Sandboxed file manager (035_File_Manager). Same "no lifecycle to
+    # start/stop, env-only directory read once here" reasoning as
+    # photo_service immediately above — `None` (unset FILE_MANAGER_ROOT)
+    # means no provider is constructed at all; FileManagerService.available
+    # reports that without touching the filesystem.
+    file_manager_provider = (
+        LocalDirectoryFileProvider(settings.file_manager_root)
+        if settings.file_manager_root
+        else None
+    )
+    app.state.file_manager_service = FileManagerService(
+        file_manager_provider,
+        max_upload_bytes=settings.file_manager_max_upload_bytes,
+        max_list_entries=settings.file_manager_max_list_entries,
     )
 
     # Registration only stores callables — no DB access happens here either,

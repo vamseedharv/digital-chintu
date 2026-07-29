@@ -47,6 +47,13 @@ dependencies = [
     # Python — same "always a base dependency" tier as httpx/icalendar.
     # Only app/core/news/rss_provider.py imports it directly.
     "feedparser>=6.0,<7.0",
+    # 035_File_Manager: FastAPI/Starlette require this to parse
+    # multipart/form-data requests at all — `POST /files/upload`'s
+    # `File(...)`/`Form(...)` parameters raise a runtime error without
+    # it. MIT-licensed (Kludex/python-multipart), the standard/only
+    # option FastAPI itself documents for this — same "always a base
+    # dependency" tier as httpx.
+    "python-multipart>=0.0.12,<1.0",
 ]
 
 [project.optional-dependencies]

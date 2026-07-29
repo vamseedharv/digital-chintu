@@ -16,7 +16,10 @@ from dataclasses import dataclass
 # panel is deliberately excluded — it's a side panel with its own
 # existing `photo_frame_enabled` toggle (008_Settings/023...), not a grid
 # tile, so it stays out of this feature's scope (see "Non-goals" in the
-# feature doc).
+# feature doc). "files" was appended by 035_File_Manager — the same
+# forward-compatible reconciliation `parse_dashboard_layout` already does
+# for any *future* addition to this tuple is exactly what made adding a
+# widget id after this feature had already shipped a no-migration change.
 DASHBOARD_WIDGET_IDS: tuple[str, ...] = (
     "health",
     "search",
@@ -32,6 +35,7 @@ DASHBOARD_WIDGET_IDS: tuple[str, ...] = (
     "youtube",
     "now_playing",
     "quick_actions",
+    "files",
 )
 
 _KNOWN_WIDGET_IDS = frozenset(DASHBOARD_WIDGET_IDS)

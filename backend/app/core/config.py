@@ -372,6 +372,26 @@ class Settings(BaseSettings):
     photo_frame_slide_seconds: float = Field(default=8.0, ge=1.0, le=300.0)
     photo_frame_max_photos: int = Field(default=200, ge=1, le=1000)
 
+    # Sandboxed file manager (docs/features/035_File_Manager.md) — browse/
+    # upload/delete files under a single operator-chosen directory.
+    # `file_manager_root` is env-only, deliberately not DB-overridable —
+    # same tier as `photo_frame_directory`: a filesystem path is a
+    # property of *this specific machine running the backend*
+    # (deployment topology), not a household preference entered through
+    # a web form. `None` (default) means the feature is disabled:
+    # GET /api/v1/files/status reports that, every other /api/v1/files
+    # route returns 503. `file_manager_max_upload_bytes` bounds a single
+    # upload (default 25 MiB — generous for household documents/photos,
+    # small enough that a Raspberry Pi's SD card can't be trivially
+    # filled by a handful of requests); `file_manager_max_list_entries`
+    # bounds a single directory listing response, the same tier as
+    # `photo_frame_max_photos`/`youtube_max_results`.
+    file_manager_root: str | None = None
+    file_manager_max_upload_bytes: int = Field(
+        default=25 * 1024 * 1024, ge=1, le=1024 * 1024 * 1024
+    )
+    file_manager_max_list_entries: int = Field(default=1000, ge=1, le=10000)
+
     plugins_dir: str = "../plugins"
     # Comma-separated allow-list of plugin slugs. Empty/unset means "every
     # discovered plugin is enabled" — deliberately not deny-by-default like
@@ -444,6 +464,15 @@ class Settings(BaseSettings):
     def _photo_frame_directory_not_blank_when_set(cls, value: str | None) -> str | None:
         return (
             validate_short_text(value, "photo_frame_directory", max_length=500)
+            if value is not None
+            else None
+        )
+
+    @field_validator("file_manager_root")
+    @classmethod
+    def _file_manager_root_not_blank_when_set(cls, value: str | None) -> str | None:
+        return (
+            validate_short_text(value, "file_manager_root", max_length=500)
             if value is not None
             else None
         )
