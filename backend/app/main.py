@@ -38,6 +38,7 @@ from app.domain.secrets import EncryptionError, Encryptor
 from app.domain.shopping import ShoppingItem
 from app.repositories.settings_repository import SettingsRepository
 from app.repositories.shopping_item_repository import ShoppingItemRepository
+from app.services.admin_auth_service import AdminAuthService
 from app.services.builtin_intents import register_builtin_intents
 from app.services.calendar_service import CalendarService
 from app.services.file_manager_service import FileManagerService
@@ -460,6 +461,16 @@ def create_app() -> FastAPI:
         file_manager_provider,
         max_upload_bytes=settings.file_manager_max_upload_bytes,
         max_list_entries=settings.file_manager_max_list_entries,
+    )
+
+    # Admin panel auth (048_Admin_Panel) — a single in-memory session
+    # store, same "no lifecycle to start/stop, cheap to construct once"
+    # reasoning as every other stateful singleton above. `admin_password`
+    # unset means `AdminAuthService.available` is `False` and the admin
+    # panel is entirely disabled — see that service's own docstring.
+    app.state.admin_auth_service = AdminAuthService(
+        settings.admin_password,
+        session_ttl_seconds=settings.admin_session_ttl_seconds,
     )
 
     # Registration only stores callables — no DB access happens here either,

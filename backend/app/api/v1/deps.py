@@ -1,6 +1,6 @@
 """Shared FastAPI dependency providers for the v1 API."""
 
-from fastapi import Depends, Request
+from fastapi import Cookie, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -14,6 +14,7 @@ from app.repositories.secrets_repository import SecretsRepository
 from app.repositories.settings_repository import SettingsRepository
 from app.repositories.shopping_item_repository import ShoppingItemRepository
 from app.repositories.todo_repository import TodoRepository
+from app.services.admin_auth_service import AdminAuthService
 from app.services.alarm_service import AlarmService
 from app.services.context_memory_service import ContextMemoryService
 from app.services.note_service import NoteService
@@ -55,6 +56,21 @@ def get_shopping_list_service(db: Session = Depends(get_db)) -> ShoppingListServ
 
 def get_note_service(db: Session = Depends(get_db)) -> NoteService:
     return NoteService(NoteRepository(db))
+
+
+def require_admin_session(
+    request: Request, chintu_admin_session: str | None = Cookie(default=None)
+) -> None:
+    """Gate for every protected `/api/v1/admin/*` route (048_Admin_Panel)
+    — `401` for a missing, unknown, or expired session, indistinguishable
+    from each other so nothing about *why* it failed is leaked to an
+    unauthenticated caller. Deliberately the only auth gate anywhere in
+    this app today; see docs/features/048_Admin_Panel.md's "Auth scope
+    decision" for why every other endpoint stays unauthenticated for
+    now."""
+    service: AdminAuthService = request.app.state.admin_auth_service
+    if not service.validate(chintu_admin_session):
+        raise HTTPException(status_code=401, detail="Admin session required")
 
 
 def get_secrets_service(request: Request, db: Session = Depends(get_db)) -> SecretsService:

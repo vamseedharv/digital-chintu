@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    admin,
     alarms,
     calendar,
     config,
@@ -58,3 +59,4 @@ api_router.include_router(photos.router, tags=["photos"])
 api_router.include_router(files.router, tags=["files"])
 api_router.include_router(media.router, tags=["media"])
 api_router.include_router(notifications.router, tags=["notifications"])
+api_router.include_router(admin.router, tags=["admin"])

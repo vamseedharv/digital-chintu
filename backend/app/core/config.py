@@ -392,6 +392,21 @@ class Settings(BaseSettings):
     )
     file_manager_max_list_entries: int = Field(default=1000, ge=1, le=10000)
 
+    # Admin panel (docs/features/048_Admin_Panel.md) — a minimal, single-
+    # shared-credential gate protecting only the new /api/v1/admin/*
+    # surface, not the whole app (see that doc's own "Auth scope
+    # decision"). `admin_password` is env-only, deliberately never DB-
+    # overridable — same tier as `secret_encryption_key`: the credential
+    # that protects an admin surface can't itself live in a place that
+    # surface would otherwise let an authenticated admin edit. `None`
+    # (default) means the admin panel is entirely disabled:
+    # GET /api/v1/admin/auth/status reports that, every other
+    # /api/v1/admin route fails soft (503/401). `admin_session_ttl_seconds`
+    # bounds how long a session survives (sliding expiry, extended on each
+    # authenticated request) before requiring the password again.
+    admin_password: str | None = None
+    admin_session_ttl_seconds: int = Field(default=43200, ge=60, le=604800)
+
     plugins_dir: str = "../plugins"
     # Comma-separated allow-list of plugin slugs. Empty/unset means "every
     # discovered plugin is enabled" — deliberately not deny-by-default like
@@ -473,6 +488,15 @@ class Settings(BaseSettings):
     def _file_manager_root_not_blank_when_set(cls, value: str | None) -> str | None:
         return (
             validate_short_text(value, "file_manager_root", max_length=500)
+            if value is not None
+            else None
+        )
+
+    @field_validator("admin_password")
+    @classmethod
+    def _admin_password_not_blank_when_set(cls, value: str | None) -> str | None:
+        return (
+            validate_short_text(value, "admin_password", max_length=200)
             if value is not None
             else None
         )
