@@ -466,15 +466,19 @@ participates in backend aggregation at all.
 
 ## Phase 6 — UI Depth
 
-`029_Notifications` is done — see
-[docs/features/029_Notifications.md](docs/features/029_Notifications.md).
-`030_Dynamic_UI`, `035_File_Manager`, `048_Admin_Panel` are not started.
+`029_Notifications` and `030_Dynamic_UI` are done — see
+[docs/features/029_Notifications.md](docs/features/029_Notifications.md)
+and
+[docs/features/030_Dynamic_UI.md](docs/features/030_Dynamic_UI.md).
+`035_File_Manager`, `048_Admin_Panel` are not started.
 `029` is also where the UI Design System
 ([docs/architecture/09_UI_DESIGN_SYSTEM.md](docs/architecture/09_UI_DESIGN_SYSTEM.md))
 got its first shared-primitive extraction beyond `glass` itself (a
 `--shadow-elevated` token + `floating-surface` utility, shared by the
-toast stack and the notification bell's dropdown panel) — extract further
-primitives as later Phase 6 features need them.
+toast stack and the notification bell's dropdown panel); `030` reasoned
+through the same question for its own UI (a settings-page list, not a
+floating overlay) and decided no new shared token was actually needed —
+extract further primitives as later Phase 6 features need them.
 
 ## Phase 7 — Clients
 

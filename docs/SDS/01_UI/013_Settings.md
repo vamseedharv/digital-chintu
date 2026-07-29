@@ -10,7 +10,16 @@ of Phase 4 — see
 `009_Assistant_Onboarding` later added a third managed key,
 `onboarding_complete`, to this same domain — see that feature's own doc;
 this page describes the domain as it stands today (three keys), not just
-the original two.
+the original two. Many more managed keys have been added since by later
+features (voice settings, calendar, weather, news, etc.) — see
+`app/domain/settings.py`'s `SettingKey` for the authoritative current
+list. `030_Dynamic_UI` is the most recent: `dashboard_layout`, a
+JSON-encoded ordered list of `{id, visible}` pairs rather than a plain
+string/bool/enum value like every earlier key — still the same generic
+key/value `settings` table underneath, just with the JSON encode/decode
+handled in `app/domain/dashboard_layout.py` rather than the repository
+(which stays "plain key/value, no business rules" for every setting,
+this one included).
 
 ## Purpose
 

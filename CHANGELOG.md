@@ -9,6 +9,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- User-configurable dashboard layout (`backend/app/domain/dashboard_layout.py`,
+  extended `backend/app/domain/settings.py`/`services/settings_service.py`/
+  `api/v1/endpoints/settings.py`, `030_Dynamic_UI`) — reorder, show, or
+  hide any of the Dashboard's 14 grid widgets, persisted via a new
+  `dashboard_layout` Setting on `008_Settings`' existing generic
+  key/value `settings` table (no new table, no migration). The stored
+  value is fail-soft (a corrupt/malformed row falls back to "every
+  widget, original order, all visible" rather than breaking
+  `GET /api/v1/settings`) and forward-compatible (a widget a future
+  feature adds is appended, visible by default, to a layout saved before
+  that widget existed). Second Phase 6 (UI Depth) feature.
+- `GET`/`PATCH /api/v1/settings` gained a `dashboard_layout` field
+  (`[{"id": str, "visible": bool}, ...]`) — no new endpoint.
+- Frontend: `frontend-dashboard/src/dashboard/widgetLayout.ts`,
+  `components/dashboard/DashboardLayoutSection.tsx` (a drag-to-reorder +
+  show/hide editor on the Settings page, using framer-motion's own
+  `Reorder.Group`/`Reorder.Item` — already a dependency, no new one
+  added). `DashboardPage.tsx` now renders its widget grid from the
+  fetched layout instead of a hardcoded sequence, falling back to the
+  original full/default order while settings are loading.
+- Backend tests: `test_dashboard_layout.py` (unit), extended
+  `test_settings_service.py`/`test_settings_api.py` — 100% coverage on
+  every new/modified module. Frontend: `DashboardLayoutSection.test.tsx`,
+  extended `DashboardPage.test.tsx`/`SettingsPage.test.tsx`/
+  `App.test.tsx`/`ConversationPage.test.tsx`. E2E:
+  `tests/e2e/dynamic-ui.spec.ts` (hide a widget through the real Settings
+  UI, confirm it's gone from the real dashboard, confirm it survives a
+  reload).
 - In-app notification center (`backend/app/domain/notifications.py`
   (extended), `backend/app/repositories/notification_repository.py`,
   `backend/app/services/notification_service.py`,

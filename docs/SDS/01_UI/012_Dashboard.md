@@ -7,6 +7,19 @@ the feature-level Definition of Done. This is the first real product
 screen — it replaces the diagnostic-only home page with a widget-hosting
 home screen, without depending on any feature that hasn't been built yet.
 
+**`030_Dynamic_UI` made the widget grid user-configurable** — see
+[docs/features/030_Dynamic_UI.md](../../features/030_Dynamic_UI.md). The
+"static, frontend-only definition" this document's own "Backend Design"
+section originally described (Functional Requirement #6, below) is now
+the *default* rather than the only option: `DashboardPage.tsx` renders
+its grid from a `dashboard_layout` Setting (order + per-widget
+visibility), falling back to that same original hardcoded order when
+nothing has been customized. Still one household-wide layout, not
+per-user — `030` resolved the "needs persistence and a notion of user"
+precondition this document originally deferred on via `008_Settings`'
+existing mechanism, not a new one, and deliberately without introducing
+per-user accounts.
+
 ## Purpose
 
 Give the assistant a real home screen: a time-aware greeting using the
@@ -61,7 +74,11 @@ existing endpoints already follow — no new endpoint was needed (see
    show a title, one-line description, and a "Coming soon" marker — no
    data, no broken links, no dependency on any unbuilt feature or API.
 6. The widget grid is a static, frontend-only definition (see "Backend
-   Design") — no per-user layout customization yet.
+   Design") — no per-user layout customization yet. **Superseded by
+   `030_Dynamic_UI`**: the grid now renders from a `dashboard_layout`
+   Setting (order + visibility per widget), defaulting to this same
+   original order/full-visibility when nothing has been customized —
+   still household-wide, not per-user.
 
 ## Non-functional Requirements
 
@@ -152,13 +169,27 @@ no database models, no auth, no `037_User_Profiles`. Building that now
 would be speculative; revisit once a real feature needs per-user
 customization, not before.
 
+**`030_Dynamic_UI` is that revisit** — see
+[docs/features/030_Dynamic_UI.md](../../features/030_Dynamic_UI.md).
+Persistence came from `008_Settings`' already-existing mechanism (a new
+`dashboard_layout` key in the same generic `settings` table), not a new
+one — "a notion of user" was deliberately *not* introduced: the layout
+remains one household-wide list, exactly as speculative-avoidance
+reasoning above anticipated it eventually would need to be revisited,
+just without pulling per-user accounts forward to do it.
+
 ## Database
 
-None. No models, no migrations — see "Backend Design" above for why.
+None at the time this document was first written. `030_Dynamic_UI` added
+`dashboard_layout` as a new row in the existing `settings` table — no new
+table, no migration; see that feature's own "Database" section.
 
 ## APIs
 
-None new. Reuses `GET /api/v1/config` (indirectly, via the already-fetched
+Originally none new. `030_Dynamic_UI` extended the existing
+`GET`/`PATCH /api/v1/settings` (see `013_Settings.md`) with a
+`dashboard_layout` field — still no dedicated Dashboard-specific
+endpoint. Reuses `GET /api/v1/config` (indirectly, via the already-fetched
 `app_name`) and `GET /api/v1/health`, both documented in
 `docs/architecture/04_API_GUIDELINES.md`.
 
