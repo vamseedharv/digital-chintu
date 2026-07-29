@@ -9,6 +9,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Mobile API review and extensions (`038_Mobile_API`) — the entire
+  existing REST/WebSocket surface reviewed specifically for a mobile
+  client's needs (auth/session model, push-notification hook point,
+  payload size for constrained connections) and extended, not forked.
+  Defines the contract `039_Android_App`/`040_Web_App` will consume;
+  deliberately does not resolve `039`'s own still-open native-vs-
+  React-Native framework decision.
+  - `048_Admin_Panel`'s cookie-based session auth
+    (`app/api/v1/deps.py`'s `require_admin_session`) now also accepts
+    an `Authorization: Bearer <token>` header — a native client can't
+    rely on `HttpOnly` cookie-jar persistence the way a browser does.
+    `POST /admin/auth/login`'s response body now also returns the raw
+    session id (`session_token`); the existing cookie flow is
+    unchanged.
+  - New push-notification device registry:
+    `POST`/`DELETE /api/v1/notifications/devices`
+    (`backend/app/domain/push_devices.py`, tenth DB table,
+    `push_devices`, migration `0010`). Registry only — no actual push
+    delivery exists yet (no FCM/APNs integration); a future
+    push-delivery feature would implement `NotificationSink` and read
+    from this table, the same "honest stub" discipline
+    `017_Reminders`'s `LoggingNotificationSink` established.
+  - `GZipMiddleware` (`backend/app/main.py`) transparently compresses
+    every response over 500 bytes — a real payload-size win for
+    constrained mobile connections, with zero client-side changes
+    needed anywhere (every client already sends
+    `Accept-Encoding: gzip`).
+  - **Resolved the long-standing `snake_case`-vs-generated-TypeScript-
+    client question** (`DEPENDENCY_GRAPH.md`,
+    `docs/architecture/02_REPOSITORY_STRUCTURE.md`, `BACKLOG.md`):
+    keep `snake_case`, no generated client yet — the real trigger is
+    `039`'s own framework choice (only pays off if React Native), and
+    every endpoint already has a real `response_model` so
+    `/openapi.json` is ready as a codegen source whenever that's
+    actually needed, with zero backend prep required.
+  - A real, unrelated bug caught and fixed during this pass: three
+    `048_Admin_Panel` integration tests silently assumed no
+    `ADMIN_PASSWORD` was configured in the ambient environment — made
+    hermetic, the same fix `035_File_Manager` needed for its own
+    "unconfigured by default" assumption.
+  - Backend tests: `test_deps.py`, `test_push_device_repository.py`,
+    `test_push_device_service.py` (unit), `test_push_devices_api.py`,
+    `test_gzip_compression.py`, extended `test_admin_api.py`
+    (integration, bearer-token auth including the same auth-bypass
+    rigor `048`'s own suite established) — 42 new tests. No frontend
+    changes — the dashboard client needed none and was verified still
+    fully functional.
 - Admin panel (`backend/app/domain/admin_auth.py`,
   `app/services/admin_auth_service.py`,
   `app/api/v1/endpoints/admin.py`, `048_Admin_Panel`) — a system

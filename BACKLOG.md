@@ -153,11 +153,17 @@ priority, not a prerequisite for Phase 2+.
 
 ## Code-level cleanups (low priority, explicitly deferred already)
 
-- [ ] Backend JSON responses are `snake_case`; the frontend hand-copies them
+- [x] Backend JSON responses are `snake_case`; the frontend hand-copies them
   verbatim into TypeScript interfaces instead of transforming to
-  `camelCase`. Revisit if/when an OpenAPI-generated client is introduced
-  (natural trigger: Phase 7, when a second client exists). See
-  `docs/architecture/02_REPOSITORY_STRUCTURE.md`.
+  `camelCase`. **Revisited by `038_Mobile_API`, decision: keep
+  `snake_case`, don't introduce a generated/transformed client yet** —
+  `039_Android_App`'s framework (native vs. React Native) is still
+  undecided, and a generated *TypeScript* client is only useful if `039`
+  turns out to be React Native. Every endpoint already has a real
+  `response_model`, so FastAPI's `/openapi.json` is ready to be a codegen
+  source the moment `039` actually needs one — no backend work is blocking
+  this. See `docs/features/038_Mobile_API.md`'s "Casing/client-generation
+  decision" and `DEPENDENCY_GRAPH.md`'s own updated note.
 - [ ] The backend's pip distribution name (`digital-chintu-backend`) wraps a
   generically-named `app` module — fine in its own venv, would collide if a
   second Python service ever shares one. Not urgent.

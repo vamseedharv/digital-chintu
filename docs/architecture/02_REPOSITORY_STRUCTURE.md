@@ -92,7 +92,13 @@ docker-compose.yml     runs backend + frontend-dashboard together
 One current inconsistency to be aware of: the backend's JSON responses use
 `snake_case` keys (e.g. `app_name`) and the frontend's hand-written TypeScript
 interfaces copy that verbatim, rather than transforming to `camelCase`. This
-is fine at today's scale (one endpoint) — see
-[08_TESTING_STRATEGY.md](08_TESTING_STRATEGY.md) and
-`docs/architecture/04_API_GUIDELINES.md` if introducing an OpenAPI-generated
-client later, which would be the natural point to reconsider it.
+was revisited (not just "fine at today's scale") by `038_Mobile_API`, now
+that a second client's own feature (`039_Android_App`) exists as a named
+future feature — decision: **keep `snake_case`, no generated/transformed
+client yet**. See `docs/features/038_Mobile_API.md`'s own "Casing/client-
+generation decision" for the full reasoning (short version: `039`'s
+framework, native vs. React Native, is still undecided, and a generated
+*TypeScript* client only pays off if `039` turns out to be React Native —
+every endpoint already has a real `response_model`, so FastAPI's
+`/openapi.json` is ready to be that codegen source the moment it's actually
+needed, with zero backend changes required to unblock it).

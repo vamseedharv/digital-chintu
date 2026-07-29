@@ -1,14 +1,16 @@
 # 04 API Guidelines
 
-Status: **eleven endpoint modules implemented** (`health`, `config`,
-`plugins`, `settings`, `wake_word`, `stt`, `tts`, `conversation`, `intent`,
-`context`, `search`) — conventions below are what they follow; apply the
-same conventions as new endpoints are added. `search.py` (`034_Search`)
-follows `wake_word.py`/`stt.py`/`tts.py`'s own status+action split
+Status: dozens of endpoint modules implemented since this doc's original
+"eleven modules" snapshot — conventions below are what they follow; apply
+the same conventions as new endpoints are added, and see each feature's own
+doc for anything module-specific. `search.py` (`034_Search`) follows
+`wake_word.py`/`stt.py`/`tts.py`'s own status+action split
 (`GET /search/status` reports configuration without a live probe;
 `POST /search` does the real work, `503` on failure — the same
 `TtsUnavailable`-style single-exception-to-`503` pattern `tts.py`'s
-`POST /speak` already established).
+`POST /speak` already established). `038_Mobile_API` is the first feature
+to review this whole surface specifically for a second (mobile) client's
+needs — see "Mobile-oriented conventions" below.
 
 ## REST
 
@@ -24,6 +26,9 @@ follows `wake_word.py`/`stt.py`/`tts.py`'s own status+action split
 - Responses are plain JSON with `snake_case` keys (matches Python/Pydantic
   convention; see `docs/architecture/02_REPOSITORY_STRUCTURE.md` for the
   naming-consistency note about the frontend consuming this as-is).
+  `038_Mobile_API` revisited and confirmed this choice — see that doc's
+  "Casing/client-generation decision" and "Mobile-oriented conventions"
+  below.
 - The health endpoint (`GET /api/v1/health`) returns a bare `dict[str, str]`
   rather than a Pydantic `response_model` — fine for an endpoint with no real
   schema to document. Every other endpoint has a real `response_model`
@@ -54,6 +59,39 @@ expected, not a gap.
 registered alongside its own REST routes, server -> client only (a
 `notification` message per newly recorded notification), no client ->
 server messages, no OpenAPI entry.
+
+## Mobile-oriented conventions (`038_Mobile_API`)
+
+The first feature to review this whole REST/WebSocket surface specifically
+for a second, non-browser client's needs, rather than extending it feature-
+by-feature without that lens. Extended existing infrastructure rather than
+forking a parallel mobile-specific API — see
+`docs/features/038_Mobile_API.md` for the full review and its "Scope
+decision" on what stayed out (real push delivery, pagination on the small
+household-scale list endpoints).
+
+- **Auth/session model**: `048_Admin_Panel`'s `AdminAuthService` session
+  (the only auth anywhere in this app) now accepts a session id from either
+  the browser's `HttpOnly` cookie *or* an `Authorization: Bearer <token>`
+  header — a native mobile client can't rely on cookie-jar persistence the
+  way a browser does, so `POST /admin/auth/login` now also returns the raw
+  session id in its JSON body for a client to store itself (e.g. in a
+  platform keychain). One underlying session, two transports — not two
+  auth systems. See `app/api/v1/deps.py`'s `require_admin_session`/
+  `extract_bearer_token`.
+- **Push-notification hook point**: `POST`/`DELETE /api/v1/notifications/devices`
+  — a device-token registry a future push-delivery feature would read from
+  (via the same `NotificationSink` Protocol `017_Reminders` already
+  defined). No actual push sending exists yet — this is a registry only,
+  the same "define the interface, ship an honest stub" discipline `017`
+  used for `LoggingNotificationSink`.
+- **Payload size for constrained connections**: `GZipMiddleware`
+  (`app/main.py`, `minimum_size=500`) transparently compresses every
+  response above the threshold — every existing client already sends
+  `Accept-Encoding: gzip` and decodes it automatically, so this needed no
+  client-side change anywhere, dashboard included.
+- Every other REST/WebSocket convention above and below is unchanged —
+  `038` extended, it did not fork.
 
 ## Versioning
 

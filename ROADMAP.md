@@ -513,11 +513,28 @@ haven't started yet.
 
 ## Phase 7 — Clients
 
-`038_Mobile_API`, `039_Android_App`, `040_Web_App`. `frontend-mobile/`'s
-framework (native vs. React Native) still needs to be decided — see its own
-`README.md`. This is also the natural point to revisit the backend's
-`snake_case` JSON vs. a generated/transformed TypeScript client (see
-[DEPENDENCY_GRAPH.md](DEPENDENCY_GRAPH.md)) now that a second client exists.
+`038_Mobile_API` is done — see
+[docs/features/038_Mobile_API.md](docs/features/038_Mobile_API.md).
+`039_Android_App`, `040_Web_App` are not started. `frontend-mobile/`'s
+framework (native vs. React Native) still needs to be decided by `039`
+itself — `038` deliberately did not resolve it, per that feature's own
+precondition. `038` reviewed the entire REST/WebSocket surface for
+mobile-specific needs and extended it: `048_Admin_Panel`'s session auth
+now also works over an `Authorization: Bearer` header (not just the
+cookie), a push-notification device registry exists
+(`POST`/`DELETE /api/v1/notifications/devices`, no actual push delivery
+yet — a registry only, mirroring `017_Reminders`'s own
+`LoggingNotificationSink` "honest stub" precedent), and `GZipMiddleware`
+transparently compresses every response for constrained connections.
+`038` is also where the backend's `snake_case` JSON vs. a generated/
+transformed TypeScript client question (see
+[DEPENDENCY_GRAPH.md](DEPENDENCY_GRAPH.md)) was formally revisited and
+resolved: **keep `snake_case`, no generated client yet** — `039`'s own
+framework choice is the actual trigger for reconsidering this (a
+generated *TypeScript* client only pays off if `039` turns out to be
+React Native), and every endpoint already has a real `response_model`
+so FastAPI's `/openapi.json` is ready to be that codegen source the
+moment it's genuinely needed, with zero backend prep work required.
 
 ## Phase 8 — Plugin Ecosystem
 

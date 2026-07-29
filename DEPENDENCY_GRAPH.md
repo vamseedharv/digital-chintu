@@ -139,9 +139,36 @@ Dev-only:
 `frontend-dashboard` and `backend` share **no code** today — `shared/` is
 reserved for this but empty. The only coupling is the REST contract itself
 (`GET /api/v1/health`'s JSON shape, hand-copied into
-`frontend-dashboard/src/api/health.ts`'s `HealthResponse` interface). See
-[BACKLOG.md](BACKLOG.md) for when to revisit this (OpenAPI-generated client,
-once a second client exists).
+`frontend-dashboard/src/api/health.ts`'s `HealthResponse` interface).
+
+### `snake_case` JSON vs. a generated/transformed TypeScript client — resolved by `038_Mobile_API`
+
+This item used to say "revisit once a second client exists." `038_Mobile_API`
+is that revisit — see docs/features/038_Mobile_API.md's own "Casing/client-
+generation decision" for the full writeup. Short version: **keep `snake_case`
+JSON, do not introduce a generated/transformed client yet.**
+
+- No second client exists *yet* — `039_Android_App`'s own framework (native
+  vs. React Native) is still explicitly undecided (see that feature's own
+  precondition, deliberately not resolved here — this feature defines the
+  API contract `039`/`040` will consume, not which framework consumes it).
+  An OpenAPI-generated **TypeScript** client is only useful if `039` turns
+  out to be React Native; if it's native (Swift/Kotlin), a TS client is
+  irrelevant to it and this codebase would have built tooling for nothing.
+- Every REST endpoint already has a real Pydantic `response_model` (see
+  `docs/architecture/04_API_GUIDELINES.md`), so FastAPI's auto-generated
+  `/openapi.json` is already a complete, accurate source a codegen tool
+  (e.g. `openapi-typescript`, `orval`) could consume the moment it's
+  actually needed — no new backend work would be required to unblock this
+  later, only a frontend-side tooling decision.
+- **The actual trigger, now made concrete**: adopt an OpenAPI-generated
+  TypeScript client only once `039_Android_App` is confirmed to use a
+  TypeScript-capable framework (React Native) — at that point `shared/`
+  finally gets real content (the generated client, consumed by both
+  `frontend-dashboard` and the mobile app), resolving this section's own
+  "reserved but empty" status in the same pass. If `039` goes native, this
+  item stays exactly as it is today (hand-copied `snake_case` interfaces,
+  fine at this scale — see `docs/architecture/02_REPOSITORY_STRUCTURE.md`).
 
 ## Not yet covered
 
