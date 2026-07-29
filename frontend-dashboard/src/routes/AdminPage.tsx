@@ -1,0 +1,317 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Lock, LogOut, Puzzle, ScrollText, Users, X } from 'lucide-react'
+import { Link } from 'react-router'
+import { fetchAdminOverview } from '../api/admin'
+import type { AdminOverviewResponse } from '../api/admin'
+import { fetchPlugins } from '../api/plugins'
+import type { PluginInfo } from '../api/plugins'
+import { useAdminAuthContext } from '../admin/useAdminAuthContext'
+import { Button } from '../components/ui/Button'
+import { Card } from '../components/ui/Card'
+import { EmptyState } from '../components/ui/EmptyState'
+import { Heading } from '../components/ui/Heading'
+import { Skeleton } from '../components/ui/Skeleton'
+import { Text } from '../components/ui/Text'
+import { VoiceSurface } from '../components/voice/VoiceSurface'
+import { useTranslation } from '../i18n/useTranslation'
+
+const CLOSE_BUTTON_CLASSES =
+  'absolute right-5 top-5 z-20 flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-md transition-colors hover:bg-white/10'
+const CLOSE_BUTTON_STYLE = {
+  border: '1px solid oklch(0.5 0.14 var(--aria-h1) / 0.5)',
+  background: 'oklch(0.15 0.02 265 / 0.5)',
+  color: 'var(--aria-text0)',
+}
+
+function AdminLoginForm() {
+  const { t } = useTranslation()
+  const { login } = useAdminAuthContext()
+  const [password, setPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState(false)
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setSubmitting(true)
+    setError(false)
+    login(password)
+      .catch(() => setError(true))
+      .finally(() => setSubmitting(false))
+  }
+
+  return (
+    <Card className="w-full max-w-sm">
+      <Heading level={2} className="mb-1">
+        {t('admin.login.title')}
+      </Heading>
+      <Text variant="muted" className="mb-4">
+        {t('admin.login.description')}
+      </Text>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+        <label htmlFor="admin-password" className="sr-only">
+          {t('admin.login.passwordLabel')}
+        </label>
+        <input
+          id="admin-password"
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          placeholder={t('admin.login.passwordLabel')}
+          autoComplete="current-password"
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-50"
+        />
+        {error && (
+          <Text role="alert" className="text-red-500 dark:text-red-400">
+            {t('admin.login.error')}
+          </Text>
+        )}
+        <Button type="submit" loading={submitting} disabled={!password.trim()}>
+          {t('admin.login.submit')}
+        </Button>
+      </form>
+    </Card>
+  )
+}
+
+function OverviewSection() {
+  const { t } = useTranslation()
+  const [overview, setOverview] = useState<AdminOverviewResponse | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchAdminOverview()
+      .then((data) => {
+        if (!cancelled) setOverview(data)
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  return (
+    <Card>
+      <Heading level={2} className="mb-3">
+        {t('admin.overview.title')}
+      </Heading>
+
+      {failed && <Text variant="muted">{t('admin.overview.loadError')}</Text>}
+
+      {!failed && !overview && (
+        <div className="space-y-2">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-4 w-56" />
+        </div>
+      )}
+
+      {overview && (
+        <>
+          <dl className="mb-4 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-sm">
+            <dt className="text-slate-500 dark:text-slate-400">{t('admin.overview.appName')}</dt>
+            <dd>{overview.app_name}</dd>
+            <dt className="text-slate-500 dark:text-slate-400">
+              {t('admin.overview.environment')}
+            </dt>
+            <dd>{overview.environment}</dd>
+            <dt className="text-slate-500 dark:text-slate-400">{t('admin.overview.debug')}</dt>
+            <dd>{overview.debug ? t('common.enabled') : t('common.disabled')}</dd>
+          </dl>
+          <Heading level={3} className="mb-2">
+            {t('admin.overview.featuresTitle')}
+          </Heading>
+          <ul className="space-y-1.5">
+            {overview.features.map((feature) => (
+              <li key={feature.name} className="flex items-center justify-between text-sm">
+                <span className="capitalize">{feature.name.replace(/_/g, ' ')}</span>
+                <span
+                  className={
+                    feature.available
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-slate-400 dark:text-slate-500'
+                  }
+                >
+                  {feature.available
+                    ? t('admin.overview.configured')
+                    : t('admin.overview.notConfigured')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Card>
+  )
+}
+
+function PluginsSection() {
+  const { t } = useTranslation()
+  const [plugins, setPlugins] = useState<PluginInfo[] | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchPlugins()
+      .then((data) => {
+        if (!cancelled) setPlugins(data)
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  return (
+    <Card>
+      <div className="mb-3 flex items-center gap-2">
+        <Puzzle className="h-4 w-4" aria-hidden="true" style={{ color: 'var(--aria-muted0)' }} />
+        <Heading level={2}>{t('admin.plugins.title')}</Heading>
+      </div>
+
+      {failed && <Text variant="muted">{t('admin.plugins.loadError')}</Text>}
+      {!failed && plugins && plugins.length === 0 && (
+        <Text variant="muted">{t('admin.plugins.empty')}</Text>
+      )}
+      {!failed && plugins && plugins.length > 0 && (
+        <ul className="space-y-1.5">
+          {plugins.map((plugin) => (
+            <li key={plugin.slug} className="flex items-center justify-between text-sm">
+              <span>
+                {plugin.name} <span className="text-slate-400">v{plugin.version}</span>
+              </span>
+              <span
+                className={
+                  plugin.enabled
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-slate-400 dark:text-slate-500'
+                }
+              >
+                {plugin.enabled ? t('common.enabled') : t('common.disabled')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+// A clearly-marked extension point — 037_User_Profiles/043_Logging don't
+// exist yet (see docs/features/048_Admin_Panel.md's own "Extension
+// points"), so this section deliberately has no backend call behind it,
+// unlike Overview/Plugins above.
+function ExtensionPointSection({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: typeof Users
+  title: string
+  description: string
+}) {
+  return (
+    <Card>
+      <div className="mb-1 flex items-center gap-2">
+        <Icon className="h-4 w-4" aria-hidden="true" style={{ color: 'var(--aria-muted0)' }} />
+        <Heading level={2}>{title}</Heading>
+      </div>
+      <Text variant="muted">{description}</Text>
+    </Card>
+  )
+}
+
+function AdminShell() {
+  const { t } = useTranslation()
+  const { logout } = useAdminAuthContext()
+  const [loggingOut, setLoggingOut] = useState(false)
+
+  const handleLogout = () => {
+    setLoggingOut(true)
+    logout().finally(() => setLoggingOut(false))
+  }
+
+  return (
+    <div className="grid w-full max-w-4xl gap-4 sm:grid-cols-2">
+      <div className="flex items-center justify-between sm:col-span-2">
+        <Heading level={1}>{t('admin.title')}</Heading>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          loading={loggingOut}
+          onClick={handleLogout}
+        >
+          <LogOut className="mr-1.5 h-4 w-4" aria-hidden="true" />
+          {t('admin.logout')}
+        </Button>
+      </div>
+      <OverviewSection />
+      <PluginsSection />
+      <ExtensionPointSection
+        icon={Users}
+        title={t('admin.users.title')}
+        description={t('admin.users.notYetAvailable')}
+      />
+      <ExtensionPointSection
+        icon={ScrollText}
+        title={t('admin.logs.title')}
+        description={t('admin.logs.notYetAvailable')}
+      />
+    </div>
+  )
+}
+
+// The admin panel (048_Admin_Panel) — a minimal, single-shared-credential
+// gate (AdminAuthProvider, mounted around this route in app/router.tsx)
+// protecting a system-overview + plugins view, with clearly-marked
+// extension points for user/profile management and logs once
+// 037_User_Profiles/043_Logging exist. See docs/features/048_Admin_Panel.md's
+// "Auth scope decision" for why this is admin-surface-only auth, not a
+// repo-wide authentication system.
+export function AdminPage() {
+  const { t } = useTranslation()
+  const { state } = useAdminAuthContext()
+
+  return (
+    <VoiceSurface className="items-center">
+      <h1 className="sr-only">{t('admin.title')}</h1>
+      <Link
+        to="/"
+        aria-label={t('admin.backToDashboard')}
+        className={CLOSE_BUTTON_CLASSES}
+        style={CLOSE_BUTTON_STYLE}
+      >
+        <X className="h-5 w-5" aria-hidden="true" />
+      </Link>
+
+      <div className="relative z-10 flex h-full w-full flex-col items-center justify-center overflow-y-auto px-6 py-16">
+        {state.kind === 'loading' && <Skeleton className="h-10 w-64" />}
+
+        {state.kind === 'unavailable' && (
+          <EmptyState
+            icon={Lock}
+            title={t('admin.unavailableTitle')}
+            description={t('admin.unavailableDescription')}
+          />
+        )}
+
+        {state.kind === 'error' && (
+          <EmptyState
+            icon={Lock}
+            title={t('admin.errorTitle')}
+            description={t('admin.errorDescription')}
+          />
+        )}
+
+        {state.kind === 'unauthenticated' && <AdminLoginForm />}
+
+        {state.kind === 'authenticated' && <AdminShell />}
+      </div>
+    </VoiceSurface>
+  )
+}

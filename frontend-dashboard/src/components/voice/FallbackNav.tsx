@@ -42,6 +42,11 @@ export function FallbackNav() {
     { to: '/', label: t('nav.home') },
     { to: '/conversation', label: t('nav.conversation') },
     { to: '/settings', label: t('nav.settings') },
+    // Deliberately last, same visual weight as the others but the least
+    // likely to be clicked by accident — 048_Admin_Panel is an operator
+    // surface, not a household-facing one, and this already-collapsed-
+    // by-default menu is the most unobtrusive place in the app to put it.
+    { to: '/admin', label: t('nav.admin') },
   ]
 
   return (
