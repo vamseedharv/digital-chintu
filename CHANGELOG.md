@@ -9,6 +9,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Sandboxed file manager (`backend/app/domain/files.py`,
+  `app/core/files/local_directory_provider.py`,
+  `app/services/file_manager_service.py`, `035_File_Manager`) — browse,
+  upload, download, and delete files under a single operator-configured
+  directory (`FILE_MANAGER_ROOT`, env-only, unset/disabled by default).
+  **Flagged security-sensitive**: every filesystem-touching operation
+  funnels through one path-traversal-safe containment check
+  (`_safe_join`), extending `027_Photo_Frame`'s own `resolve_path()`
+  pattern with null-byte rejection, cross-OS absolute-path pre-checks
+  (both POSIX and Windows conventions, regardless of host OS), and
+  backslash normalization — documented in depth in
+  `docs/architecture/06_SECURITY.md`'s new "Sandboxed file access"
+  section. Uploads are exclusive-create only (never silently overwrite)
+  and capped by actually counting bytes read, not by trusting
+  `Content-Length`.
+- `GET /api/v1/files/status`, `GET /api/v1/files`,
+  `POST /api/v1/files/upload` (multipart), `DELETE /api/v1/files`,
+  `GET /api/v1/files/content` — new REST surface. `python-multipart`
+  added as a base dependency (this app's first multipart/form-data
+  endpoint).
+- `backend/app/domain/dashboard_layout.py`'s `DASHBOARD_WIDGET_IDS`
+  gained a `"files"` entry, picked up automatically (visible by
+  default) by any existing user's saved dashboard layout via
+  `030_Dynamic_UI`'s own forward-compatible reconciliation — no
+  migration needed.
+- Frontend: `frontend-dashboard/src/api/files.ts`/`useFileManager.ts`,
+  a new `apiPostFormData` helper in `api/client.ts`,
+  `components/dashboard/FilesWidget.tsx` (compact dashboard tile) and
+  `routes/FileManagerPage.tsx` (full browser at `/files` — breadcrumb
+  navigation, upload, download, delete), i18n keys added (English +
+  Spanish).
+- Backend tests: `test_local_directory_file_provider.py`,
+  `test_file_manager_service.py` (unit — including a dedicated
+  parametrized path-traversal/absolute-path/null-byte/symlink attack-case
+  matrix), `test_files_api.py` (integration — the same attack cases
+  exercised through the real HTTP layer) — 151 new tests. Frontend:
+  `useFileManager.test.tsx`, `FilesWidget.test.tsx`,
+  `FileManagerPage.test.tsx` — 15 new tests. No E2E — an opt-in,
+  env-only-configured feature, same convention as `027_Photo_Frame`/
+  `034_Search`.
+
 - User-configurable dashboard layout (`backend/app/domain/dashboard_layout.py`,
   extended `backend/app/domain/settings.py`/`services/settings_service.py`/
   `api/v1/endpoints/settings.py`, `030_Dynamic_UI`) — reorder, show, or

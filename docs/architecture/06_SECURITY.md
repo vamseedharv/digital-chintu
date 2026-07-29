@@ -2,8 +2,9 @@
 
 Status: baseline decisions made during Project Setup; secrets management
 (encryption at rest for API keys/tokens) is now implemented — see "Secrets
-management" below. No authentication/authorization exists yet (nothing
-today requires a user account).
+management" below. Path-traversal-safe sandboxed file access is now
+implemented — see "Sandboxed file access" below. No authentication/
+authorization exists yet (nothing today requires a user account).
 
 ## Decisions made so far
 
@@ -182,6 +183,105 @@ in `SecretsService`'s own test suite. Integration tests install a real
 provider), since `tests/conftest.py`'s default `client` fixture has no
 `SECRET_ENCRYPTION_KEY` configured. See `test_fernet_encryptor.py`,
 `test_secrets_service.py`, `test_secrets_api.py`, and `test_weather_api.py`.
+
+## Sandboxed file access (`035_File_Manager`)
+
+`035_File_Manager` is the first feature that lets a caller name an
+arbitrary path and get filesystem read/write access back — a
+different risk class from every prior feature (which either touch no
+filesystem at all, or read a fixed, non-recursive directory like
+`027_Photo_Frame`'s photo folder). Flagged security-sensitive by its
+own brief; this section documents the containment design at the same
+tier `023_Weather`'s "Secrets management" section got, rather than
+leaving it only in the feature's own doc as `027_Photo_Frame`'s much
+narrower traversal defense did.
+
+### The threat
+
+A `path` (query/form parameter, used by list/upload-target/delete/
+content) and a `filename` (multipart upload field) are both
+attacker-controlled inputs: nothing about HTTP prevents a client from
+sending `../../etc/passwd`, `C:\Windows\System32`, a null-byte-
+embedded string, or a Windows-style `..\..\` sequence regardless of
+which OS the server actually runs on.
+
+### The chosen design: one containment choke point, checked before every filesystem call
+
+`app/core/files/local_directory_provider.py`'s `LocalDirectoryFileProvider`
+routes every public method (`list_dir`/`write_file`/`delete_file`/
+`resolve_file`) through one private `_safe_join`, which rejects, in
+order:
+
+1. **A null byte anywhere in the input** — some C-backed filesystem
+   APIs truncate at a null byte, letting a crafted suffix smuggle a
+   different meaning past a check that inspected the full string.
+2. **An absolute path, checked *before* ever joining** — both POSIX
+   (`/etc/passwd`) and Windows (`C:\Users`, `\\server\share`)
+   conventions, regardless of the host OS, via
+   `PurePosixPath(...).is_absolute()`/`PureWindowsPath(...).is_absolute()`.
+3. **A `..` component that would resolve outside the sandbox root**
+   (including through a symlink inside the sandbox pointing outside
+   it) — both the root and the candidate are resolved
+   (`Path.resolve()`, which follows symlinks), and the candidate must
+   be `relative_to` the resolved root; any `ValueError`/`OSError`
+   during that is treated as rejection.
+
+Backslashes are normalized to forward slashes **before** any of the
+above, so a Windows-style traversal attempt is caught identically on
+every host OS.
+
+### Why resolve-then-`relative_to`, not a string-prefix check
+
+A simpler "does the result start with the sandbox root's string"
+check was considered and rejected: it doesn't follow symlinks (one
+pointing outside the sandbox would pass a string check but genuinely
+resolve outside it), and it's vulnerable to `Path.__truediv__`
+silently *discarding* the base path when the right-hand operand is
+absolute (`Path("/sandbox") / "/etc/passwd" == Path("/etc/passwd")`,
+not an error) — the same gotcha `027_Photo_Frame`'s own
+`resolve_path()` already had to account for. `_safe_join` is a direct
+extension of that established precedent, not a new pattern.
+
+### Upload-specific defenses
+
+- **Filename validation is a separate, independent check from path
+  validation** (`FileManagerService._validate_filename`): rejects
+  blank, a null byte, any path separator, `.`/`..`, and anything over
+  255 characters — a filename must never itself introduce directory
+  structure.
+- **Exclusive-create, not check-then-write**: `write_file` opens with
+  `"xb"` mode, atomically failing if the target already exists —
+  avoiding a TOCTOU race between a separate existence check and a
+  later write.
+- **A hard upload-size cap enforced by counting actual bytes read**,
+  not by trusting the client-supplied `Content-Length` header
+  (`app/api/v1/endpoints/files.py`'s `_read_capped`, reading in fixed
+  chunks and aborting the moment the running total exceeds
+  `FILE_MANAGER_MAX_UPLOAD_BYTES`).
+
+### Fail-soft, information-non-leaking by design
+
+A traversal attempt, an absolute path, and a genuinely unknown path
+all resolve to the identical outcome (`404 Not Found`) — the API
+never distinguishes "doesn't exist" from "would have escaped the
+sandbox," so nothing is learned from the difference. A symlink inside
+the sandbox that resolves outside it is silently omitted from
+directory listings rather than shown with an error or its real
+target.
+
+### Testing
+
+`tests/unit/test_local_directory_file_provider.py` and
+`tests/integration/test_files_api.py` both include a dedicated,
+parametrized attack-case matrix (relative traversal at multiple
+depths and through a subdirectory, absolute paths in both POSIX and
+Windows conventions, backslash-based traversal, null bytes, a
+symlink escaping the sandbox) exercised against every public method
+and every REST endpoint — the integration suite proves the defense
+holds through FastAPI's own path/query decoding, not just at the
+provider's own unit level. See
+[docs/features/035_File_Manager.md](../features/035_File_Manager.md)'s
+own "Security design" section for the full writeup this summarizes.
 
 ## Not implemented yet
 

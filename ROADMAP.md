@@ -466,11 +466,12 @@ participates in backend aggregation at all.
 
 ## Phase 6 — UI Depth
 
-`029_Notifications` and `030_Dynamic_UI` are done — see
-[docs/features/029_Notifications.md](docs/features/029_Notifications.md)
-and
-[docs/features/030_Dynamic_UI.md](docs/features/030_Dynamic_UI.md).
-`035_File_Manager`, `048_Admin_Panel` are not started.
+`029_Notifications`, `030_Dynamic_UI`, and `035_File_Manager` are done
+— see
+[docs/features/029_Notifications.md](docs/features/029_Notifications.md),
+[docs/features/030_Dynamic_UI.md](docs/features/030_Dynamic_UI.md), and
+[docs/features/035_File_Manager.md](docs/features/035_File_Manager.md).
+`048_Admin_Panel` is not started.
 `029` is also where the UI Design System
 ([docs/architecture/09_UI_DESIGN_SYSTEM.md](docs/architecture/09_UI_DESIGN_SYSTEM.md))
 got its first shared-primitive extraction beyond `glass` itself (a
@@ -478,7 +479,18 @@ got its first shared-primitive extraction beyond `glass` itself (a
 toast stack and the notification bell's dropdown panel); `030` reasoned
 through the same question for its own UI (a settings-page list, not a
 floating overlay) and decided no new shared token was actually needed —
-extract further primitives as later Phase 6 features need them.
+extract further primitives as later Phase 6 features need them. `035`
+is flagged security-sensitive by its own brief — a sandboxed, path-
+traversal-safe file browser (`app/core/files/local_directory_provider.py`'s
+`LocalDirectoryFileProvider`, extending `027_Photo_Frame`'s own
+`resolve_path()` containment pattern with null-byte rejection, explicit
+cross-OS absolute-path pre-checks, and backslash normalization), with a
+dedicated attack-case test matrix and its own new
+[docs/architecture/06_SECURITY.md](docs/architecture/06_SECURITY.md)
+section ("Sandboxed file access") documenting the design at the same
+tier `023_Weather`'s secrets-management design got. `030`'s
+forward-compatible `DASHBOARD_WIDGET_IDS` reconciliation is exactly what
+let `035` add a new `"files"` dashboard widget with no migration.
 
 ## Phase 7 — Clients
 
