@@ -6,6 +6,7 @@ import type { TranslationKey } from '../i18n/translations'
 // that same fixed set, since the backend intentionally stays UI-copy-free
 // (it only ever hands back {id, visible} pairs, never a label). The Photo
 // Frame panel is deliberately excluded — see that module's own comment.
+// "files" was appended by 035_File_Manager.
 export const DASHBOARD_WIDGET_IDS = [
   'health',
   'search',
@@ -21,6 +22,7 @@ export const DASHBOARD_WIDGET_IDS = [
   'youtube',
   'now_playing',
   'quick_actions',
+  'files',
 ] as const
 
 export type DashboardWidgetId = (typeof DASHBOARD_WIDGET_IDS)[number]
@@ -53,6 +55,7 @@ export const WIDGET_TITLE_KEY: Record<DashboardWidgetId, TranslationKey> = {
   youtube: 'dashboard.youtube.title',
   now_playing: 'dashboard.nowPlaying.title',
   quick_actions: 'dashboard.quickActions.title',
+  files: 'dashboard.files.title',
 }
 
 export function isDashboardWidgetId(value: string): value is DashboardWidgetId {

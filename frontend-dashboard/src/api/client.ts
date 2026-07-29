@@ -87,6 +87,22 @@ export async function apiPostNoContent(path: string): Promise<void> {
   }
 }
 
+// For multipart/form-data uploads (035_File_Manager's file upload) —
+// deliberately omits a Content-Type header, unlike the JSON-body helpers
+// above, so the browser sets its own multipart boundary.
+export async function apiPostFormData<T>(path: string, formData: FormData): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    body: formData,
+  })
+
+  if (!response.ok) {
+    throw new ApiError(`Request to ${path} failed`, response.status)
+  }
+
+  return (await response.json()) as T
+}
+
 // For endpoints that return raw bytes (e.g. audio/wav) instead of JSON.
 export async function apiPostForBlob(path: string, body: unknown): Promise<Blob> {
   const response = await fetch(`${API_BASE_URL}${path}`, {

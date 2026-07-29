@@ -4,6 +4,7 @@ import type { AppShellContext } from '../app/AppShell'
 import { useSettings } from '../api/useSettings'
 import { AlarmsWidget } from '../components/dashboard/AlarmsWidget'
 import { CalendarWidget } from '../components/dashboard/CalendarWidget'
+import { FilesWidget } from '../components/dashboard/FilesWidget'
 import { NewsWidget } from '../components/dashboard/NewsWidget'
 import { NotesWidget } from '../components/dashboard/NotesWidget'
 import { NowPlayingTile } from '../components/dashboard/NowPlayingTile'
@@ -48,7 +49,9 @@ export function DashboardPage() {
   // or failed to load — the grid never renders empty just because the
   // one fetch that also drives the READY pill above hasn't resolved yet.
   const dashboardLayout =
-    settingsState.kind === 'success' ? settingsState.data.dashboard_layout : DEFAULT_DASHBOARD_LAYOUT
+    settingsState.kind === 'success'
+      ? settingsState.data.dashboard_layout
+      : DEFAULT_DASHBOARD_LAYOUT
 
   function renderWidget(id: DashboardWidgetId) {
     switch (id) {
@@ -80,6 +83,8 @@ export function DashboardPage() {
         return <NowPlayingTile />
       case 'quick_actions':
         return <QuickActionsTile />
+      case 'files':
+        return <FilesWidget />
     }
   }
 
@@ -122,7 +127,10 @@ export function DashboardPage() {
                 style={{ color: wakeWordEnabled ? 'oklch(0.9 0.05 155)' : 'var(--aria-muted0)' }}
               >
                 {wakeWordEnabled
-                  ? t('dashboard.assistantReady', { appName: health.kind === 'success' ? health.data.app_name : '', wakeWord })
+                  ? t('dashboard.assistantReady', {
+                      appName: health.kind === 'success' ? health.data.app_name : '',
+                      wakeWord,
+                    })
                   : t('dashboard.assistantPushToTalkOnly')}
               </span>
             </div>
@@ -144,9 +152,7 @@ export function DashboardPage() {
             {dashboardLayout
               .filter((item) => item.visible && isDashboardWidgetId(item.id))
               .map((item) => (
-                <Fragment key={item.id}>
-                  {renderWidget(item.id as DashboardWidgetId)}
-                </Fragment>
+                <Fragment key={item.id}>{renderWidget(item.id as DashboardWidgetId)}</Fragment>
               ))}
           </div>
 
