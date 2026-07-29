@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from app.core.config import SttModel, Theme, WakeWordModel
+from app.domain.dashboard_layout import DashboardWidgetLayoutItem
 
 
 class SettingKey(StrEnum):
@@ -50,6 +51,14 @@ class SettingKey(StrEnum):
     # established — needs no API key/Secret, unlike weather's, since a
     # feed URL alone is not a credential.
     NEWS_FEED_URL = "news_feed_url"
+    # 030_Dynamic_UI: the dashboard's user-configurable widget
+    # order/visibility — a JSON-encoded string (see
+    # app/domain/dashboard_layout.py's serialize_dashboard_layout), the
+    # same "generic key/value, no schema migration" shape every other
+    # setting here already uses. A genuine personal preference, the same
+    # tier as tts_voice/weather_location — no env-driven default exists
+    # (there's nothing to configure at deployment time, only per-user).
+    DASHBOARD_LAYOUT = "dashboard_layout"
 
 
 @dataclass(frozen=True)
@@ -102,7 +111,15 @@ class EffectiveSettings:
     exists, else the env default (always `None`). `None` means the news
     feature is disabled. Unlike `weather_location`, there is no paired
     Secret at all: an RSS/Atom feed URL is not a credential, so this is
-    the entire configuration surface for the feature."""
+    the entire configuration surface for the feature.
+
+    `dashboard_layout` (`030_Dynamic_UI`) has no env-driven default at
+    all (unlike every field above) — `app/services/settings_service.py`
+    resolves it via `app/domain/dashboard_layout.py`'s
+    `parse_dashboard_layout()`, which already returns
+    `default_dashboard_layout()`'s "every widget, original order, all
+    visible" shape when nothing is stored, so there's no separate
+    env-config concept to fall back to here."""
 
     app_name: str
     default_theme: Theme
@@ -120,3 +137,4 @@ class EffectiveSettings:
     photo_frame_enabled: bool
     weather_location: str | None
     news_feed_url: str | None
+    dashboard_layout: list[DashboardWidgetLayoutItem]

@@ -5,6 +5,12 @@ env-driven default) and validates new values before they're persisted.
 
 from app.core.config import SttModel, Theme, WakeWordModel, get_settings
 from app.core.validation import validate_language_tag, validate_short_text
+from app.domain.dashboard_layout import (
+    DashboardWidgetLayoutItem,
+    parse_dashboard_layout,
+    serialize_dashboard_layout,
+    validate_dashboard_layout,
+)
 from app.domain.settings import EffectiveSettings, SettingKey
 from app.repositories.settings_repository import SettingsRepository
 
@@ -58,6 +64,7 @@ class SettingsService:
         )
         weather_location = overrides.get(SettingKey.WEATHER_LOCATION, defaults.weather_location)
         news_feed_url = overrides.get(SettingKey.NEWS_FEED_URL, defaults.news_feed_url)
+        dashboard_layout = parse_dashboard_layout(overrides.get(SettingKey.DASHBOARD_LAYOUT))
 
         return EffectiveSettings(
             app_name=app_name,
@@ -76,6 +83,7 @@ class SettingsService:
             photo_frame_enabled=photo_frame_enabled,
             weather_location=weather_location,
             news_feed_url=news_feed_url,
+            dashboard_layout=dashboard_layout,
         )
 
     @staticmethod
@@ -157,3 +165,16 @@ class SettingsService:
             return
         validated = validate_short_text(value, "news_feed_url", max_length=500)
         self._repository.set(SettingKey.NEWS_FEED_URL, validated)
+
+    def update_dashboard_layout(self, value: list[DashboardWidgetLayoutItem]) -> None:
+        """Defense-in-depth re-validation (the API layer already validates
+        the same rules on `SettingsUpdate.dashboard_layout` — see
+        app/api/v1/endpoints/settings.py) so calling this service
+        directly, bypassing the API, still can't persist an unknown or
+        duplicated widget id. Deliberately not clearable to `None` like
+        `google_calendar_ics_url`/`weather_location`/`news_feed_url`
+        above — there's no "disabled" state for a layout, only "reset to
+        default," which a caller achieves by submitting
+        `default_dashboard_layout()` itself, not a special sentinel."""
+        validated = validate_dashboard_layout(value)
+        self._repository.set(SettingKey.DASHBOARD_LAYOUT, serialize_dashboard_layout(validated))

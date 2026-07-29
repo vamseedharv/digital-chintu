@@ -33,10 +33,25 @@ from pydantic import BaseModel, Field, field_validator
 from app.api.v1.deps import get_settings_service
 from app.core.config import SttModel, Theme, WakeWordModel
 from app.core.validation import validate_language_tag, validate_short_text
+from app.domain.dashboard_layout import DASHBOARD_WIDGET_IDS, DashboardWidgetLayoutItem
 from app.domain.settings import EffectiveSettings
 from app.services.settings_service import SettingsService
 
 router = APIRouter()
+
+
+class DashboardLayoutItemBody(BaseModel):
+    """Wire shape for one dashboard widget's order (its position in the
+    containing list) and visibility — see
+    app/domain/dashboard_layout.py's `DashboardWidgetLayoutItem`, which
+    this mirrors field-for-field (`id` here vs. `widget_id` there, purely
+    a naming convention: the domain layer prefers an unambiguous name
+    since `id` alone reads as "the primary key of *what*", while the API
+    layer's own `id` matches this app's existing snake_case-JSON,
+    caller-provides-a-string-key convention, e.g. `ContextFactUpsert.key`)."""
+
+    id: str
+    visible: bool
 
 
 class SettingsResponse(BaseModel):
@@ -61,6 +76,10 @@ class SettingsResponse(BaseModel):
     photo_frame_enabled: bool
     weather_location: str | None
     news_feed_url: str | None
+    # 030_Dynamic_UI: always the full, reconciled widget set (see
+    # app/domain/dashboard_layout.py's parse_dashboard_layout) — every
+    # known widget id appears exactly once, in display order.
+    dashboard_layout: list[DashboardLayoutItemBody]
 
 
 class SettingsUpdate(BaseModel):
@@ -84,6 +103,12 @@ class SettingsUpdate(BaseModel):
     photo_frame_enabled: bool | None = None
     weather_location: str | None = None
     news_feed_url: str | None = None
+    # Omitted means "leave the layout unchanged" (the normal case here
+    # too, same as every field above it) — there's no clearable-to-null
+    # meaning for a layout (see SettingsService.update_dashboard_layout's
+    # own docstring for why that's a deliberate difference from
+    # google_calendar_ics_url/weather_location/news_feed_url).
+    dashboard_layout: list[DashboardLayoutItemBody] | None = None
 
     @field_validator("app_name")
     @classmethod
@@ -127,6 +152,28 @@ class SettingsUpdate(BaseModel):
             else None
         )
 
+    @field_validator("dashboard_layout")
+    @classmethod
+    def _valid_dashboard_layout(
+        cls, value: list[DashboardLayoutItemBody] | None
+    ) -> list[DashboardLayoutItemBody] | None:
+        """API-layer half of the same two checks
+        app/domain/dashboard_layout.py's `validate_dashboard_layout`
+        re-runs server-side (defense in depth) — rejecting here means a
+        malformed request never even reaches the service layer. Doesn't
+        require every known widget id to be present; see that function's
+        own docstring for why."""
+        if value is None:
+            return None
+        seen: set[str] = set()
+        for item in value:
+            if item.id not in DASHBOARD_WIDGET_IDS:
+                raise ValueError(f"Unknown dashboard widget id: {item.id!r}")
+            if item.id in seen:
+                raise ValueError(f"Duplicate dashboard widget id: {item.id!r}")
+            seen.add(item.id)
+        return value
+
 
 def _google_calendar_ics_url_from_body(body: SettingsUpdate) -> tuple[str | None, bool]:
     provided = "google_calendar_ics_url" in body.model_fields_set
@@ -161,6 +208,10 @@ def _to_response(effective: EffectiveSettings) -> SettingsResponse:
         photo_frame_enabled=effective.photo_frame_enabled,
         weather_location=effective.weather_location,
         news_feed_url=effective.news_feed_url,
+        dashboard_layout=[
+            DashboardLayoutItemBody(id=item.widget_id, visible=item.visible)
+            for item in effective.dashboard_layout
+        ],
     )
 
 
@@ -209,5 +260,12 @@ def update_settings_endpoint(
     news_feed_url, news_feed_url_provided = _news_feed_url_from_body(update)
     if news_feed_url_provided:
         service.update_news_feed_url(news_feed_url)
+    if update.dashboard_layout is not None:
+        service.update_dashboard_layout(
+            [
+                DashboardWidgetLayoutItem(widget_id=item.id, visible=item.visible)
+                for item in update.dashboard_layout
+            ]
+        )
 
     return _to_response(service.get_effective_settings())

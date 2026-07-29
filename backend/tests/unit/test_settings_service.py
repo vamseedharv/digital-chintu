@@ -2,6 +2,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.core.config import SttModel, Theme, WakeWordModel, get_settings
+from app.domain.dashboard_layout import DASHBOARD_WIDGET_IDS, DashboardWidgetLayoutItem
 from app.repositories.settings_repository import SettingsRepository
 from app.services.settings_service import SettingsService
 
@@ -274,3 +275,81 @@ def test_update_news_feed_url_rejects_an_overly_long_value(db_session: Session) 
 
     with pytest.raises(ValueError, match="500 characters or fewer"):
         service.update_news_feed_url("https://example.com/" + "x" * 500)
+
+
+def test_effective_settings_default_dashboard_layout_to_every_widget_visible_in_order(
+    db_session: Session,
+) -> None:
+    service = _service(db_session)
+
+    layout = service.get_effective_settings().dashboard_layout
+
+    assert [item.widget_id for item in layout] == list(DASHBOARD_WIDGET_IDS)
+    assert all(item.visible for item in layout)
+
+
+def test_update_dashboard_layout_is_reflected_in_effective_settings(db_session: Session) -> None:
+    service = _service(db_session)
+
+    service.update_dashboard_layout(
+        [
+            DashboardWidgetLayoutItem(widget_id="weather", visible=False),
+            DashboardWidgetLayoutItem(widget_id="reminders", visible=True),
+        ]
+    )
+
+    layout = service.get_effective_settings().dashboard_layout
+    weather = next(item for item in layout if item.widget_id == "weather")
+    reminders = next(item for item in layout if item.widget_id == "reminders")
+    assert weather.visible is False
+    assert reminders.visible is True
+
+
+def test_update_dashboard_layout_reorders_widgets(db_session: Session) -> None:
+    service = _service(db_session)
+
+    service.update_dashboard_layout(
+        [
+            DashboardWidgetLayoutItem(widget_id="quick_actions", visible=True),
+            DashboardWidgetLayoutItem(widget_id="health", visible=True),
+        ]
+    )
+
+    layout = service.get_effective_settings().dashboard_layout
+    assert layout[0].widget_id == "quick_actions"
+    assert layout[1].widget_id == "health"
+
+
+def test_update_dashboard_layout_rejects_an_unknown_widget_id(db_session: Session) -> None:
+    service = _service(db_session)
+
+    with pytest.raises(ValueError, match="Unknown dashboard widget id"):
+        service.update_dashboard_layout(
+            [DashboardWidgetLayoutItem(widget_id="not-a-real-widget", visible=True)]
+        )
+
+
+def test_update_dashboard_layout_rejects_a_duplicate_widget_id(db_session: Session) -> None:
+    service = _service(db_session)
+
+    with pytest.raises(ValueError, match="Duplicate dashboard widget id"):
+        service.update_dashboard_layout(
+            [
+                DashboardWidgetLayoutItem(widget_id="reminders", visible=True),
+                DashboardWidgetLayoutItem(widget_id="reminders", visible=False),
+            ]
+        )
+
+
+def test_a_rejected_dashboard_layout_update_does_not_persist_anything(
+    db_session: Session,
+) -> None:
+    service = _service(db_session)
+
+    with pytest.raises(ValueError):
+        service.update_dashboard_layout(
+            [DashboardWidgetLayoutItem(widget_id="not-a-real-widget", visible=True)]
+        )
+
+    layout = service.get_effective_settings().dashboard_layout
+    assert [item.widget_id for item in layout] == list(DASHBOARD_WIDGET_IDS)

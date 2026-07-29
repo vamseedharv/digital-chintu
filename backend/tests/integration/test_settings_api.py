@@ -1,6 +1,27 @@
 import pytest
 from fastapi.testclient import TestClient
 
+# The reconciled default layout (030_Dynamic_UI) — every known widget, in
+# its original fixed order, all visible — what GET /api/v1/settings
+# returns for `dashboard_layout` whenever nothing has been saved yet.
+# Mirrors app/domain/dashboard_layout.py's DASHBOARD_WIDGET_IDS order.
+_DEFAULT_DASHBOARD_LAYOUT = [
+    {"id": "health", "visible": True},
+    {"id": "search", "visible": True},
+    {"id": "weather", "visible": True},
+    {"id": "reminders", "visible": True},
+    {"id": "alarms", "visible": True},
+    {"id": "todo", "visible": True},
+    {"id": "shopping", "visible": True},
+    {"id": "notes", "visible": True},
+    {"id": "calendar", "visible": True},
+    {"id": "news", "visible": True},
+    {"id": "spotify", "visible": True},
+    {"id": "youtube", "visible": True},
+    {"id": "now_playing", "visible": True},
+    {"id": "quick_actions", "visible": True},
+]
+
 
 def test_get_settings_returns_env_defaults_when_nothing_is_overridden(client: TestClient) -> None:
     response = client.get("/api/v1/settings")
@@ -24,6 +45,7 @@ def test_get_settings_returns_env_defaults_when_nothing_is_overridden(client: Te
         "photo_frame_enabled": True,
         "weather_location": None,
         "news_feed_url": None,
+        "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
 
@@ -49,6 +71,7 @@ def test_patch_updates_app_name_and_returns_the_new_value(client: TestClient) ->
         "photo_frame_enabled": True,
         "weather_location": None,
         "news_feed_url": None,
+        "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
 
@@ -73,6 +96,7 @@ def test_patch_updates_default_theme_and_returns_the_new_value(client: TestClien
         "photo_frame_enabled": True,
         "weather_location": None,
         "news_feed_url": None,
+        "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
 
@@ -106,6 +130,7 @@ def test_a_partial_update_leaves_the_other_field_unchanged(client: TestClient) -
         "photo_frame_enabled": True,
         "weather_location": None,
         "news_feed_url": None,
+        "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
 
@@ -130,6 +155,7 @@ def test_an_empty_update_is_a_no_op(client: TestClient) -> None:
         "photo_frame_enabled": True,
         "weather_location": None,
         "news_feed_url": None,
+        "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
 
@@ -212,6 +238,7 @@ def test_skipping_onboarding_does_not_touch_app_name_or_theme(client: TestClient
         "photo_frame_enabled": True,
         "weather_location": None,
         "news_feed_url": None,
+        "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
 
@@ -639,6 +666,123 @@ def test_patch_rejects_a_blank_news_feed_url(client: TestClient) -> None:
     response = client.patch("/api/v1/settings", json={"news_feed_url": "   "})
 
     assert response.status_code == 422
+
+
+def test_dashboard_layout_defaults_to_every_widget_visible_in_order(client: TestClient) -> None:
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["dashboard_layout"] == _DEFAULT_DASHBOARD_LAYOUT
+
+
+def test_patch_can_hide_a_widget(client: TestClient) -> None:
+    layout = [
+        {**item, "visible": False} if item["id"] == "weather" else item
+        for item in _DEFAULT_DASHBOARD_LAYOUT
+    ]
+
+    response = client.patch("/api/v1/settings", json={"dashboard_layout": layout})
+
+    assert response.status_code == 200
+    assert response.json()["dashboard_layout"] == layout
+
+
+def test_patch_can_reorder_widgets(client: TestClient) -> None:
+    reordered = [{"id": "quick_actions", "visible": True}, {"id": "health", "visible": True}]
+
+    response = client.patch("/api/v1/settings", json={"dashboard_layout": reordered})
+
+    assert response.status_code == 200
+    body_ids = [item["id"] for item in response.json()["dashboard_layout"]]
+    assert body_ids[0] == "quick_actions"
+    assert body_ids[1] == "health"
+
+
+def test_dashboard_layout_persists_across_requests(client: TestClient) -> None:
+    layout = [{"id": "weather", "visible": False}]
+    client.patch("/api/v1/settings", json={"dashboard_layout": layout})
+
+    response = client.get("/api/v1/settings")
+
+    weather = next(
+        item for item in response.json()["dashboard_layout"] if item["id"] == "weather"
+    )
+    assert weather["visible"] is False
+
+
+def test_omitting_dashboard_layout_leaves_it_unchanged(client: TestClient) -> None:
+    client.patch(
+        "/api/v1/settings", json={"dashboard_layout": [{"id": "weather", "visible": False}]}
+    )
+
+    response = client.patch("/api/v1/settings", json={"app_name": "Jarvis"})
+
+    weather = next(
+        item for item in response.json()["dashboard_layout"] if item["id"] == "weather"
+    )
+    assert weather["visible"] is False
+
+
+def test_a_partial_layout_is_completed_with_missing_widgets_marked_visible(
+    client: TestClient,
+) -> None:
+    response = client.patch(
+        "/api/v1/settings", json={"dashboard_layout": [{"id": "reminders", "visible": False}]}
+    )
+
+    assert response.status_code == 200
+    layout = response.json()["dashboard_layout"]
+    assert {item["id"] for item in layout} == {item["id"] for item in _DEFAULT_DASHBOARD_LAYOUT}
+    reminders = next(item for item in layout if item["id"] == "reminders")
+    assert reminders["visible"] is False
+
+
+def test_sending_dashboard_layout_as_null_leaves_it_unchanged(client: TestClient) -> None:
+    client.patch(
+        "/api/v1/settings", json={"dashboard_layout": [{"id": "weather", "visible": False}]}
+    )
+
+    response = client.patch("/api/v1/settings", json={"dashboard_layout": None})
+
+    weather = next(
+        item for item in response.json()["dashboard_layout"] if item["id"] == "weather"
+    )
+    assert weather["visible"] is False
+
+
+def test_patch_rejects_an_unknown_dashboard_widget_id(client: TestClient) -> None:
+    response = client.patch(
+        "/api/v1/settings",
+        json={"dashboard_layout": [{"id": "not-a-real-widget", "visible": True}]},
+    )
+
+    assert response.status_code == 422
+
+
+def test_patch_rejects_a_duplicate_dashboard_widget_id(client: TestClient) -> None:
+    response = client.patch(
+        "/api/v1/settings",
+        json={
+            "dashboard_layout": [
+                {"id": "reminders", "visible": True},
+                {"id": "reminders", "visible": False},
+            ]
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_a_rejected_dashboard_layout_update_does_not_persist_anything(
+    client: TestClient,
+) -> None:
+    client.patch(
+        "/api/v1/settings",
+        json={"dashboard_layout": [{"id": "not-a-real-widget", "visible": True}]},
+    )
+
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["dashboard_layout"] == _DEFAULT_DASHBOARD_LAYOUT
 
 
 def test_openapi_schema_documents_the_settings_endpoint(client: TestClient) -> None:
