@@ -3,6 +3,7 @@ import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardPage } from '../../routes/DashboardPage'
 import type { AppShellContext } from '../../app/AppShell'
+import { DEFAULT_DASHBOARD_LAYOUT } from '../../dashboard/widgetLayout'
 import { MediaControllerProvider } from '../../media/MediaControllerProvider'
 import { NotificationCenterProvider } from '../../notifications/NotificationCenterProvider'
 
@@ -153,7 +154,15 @@ function stubFetch(
         })
       }
       if (url.includes('/api/v1/settings')) {
-        return Promise.resolve({ ok: true, json: async () => settingsBody })
+        return Promise.resolve({
+          ok: true,
+          // DEFAULT_DASHBOARD_LAYOUT first so any test's own settingsBody
+          // can still override dashboard_layout explicitly — every test
+          // that doesn't care gets a real (non-undefined) value for free,
+          // same reasoning DashboardPage.tsx itself falls back to that
+          // constant while settings are loading.
+          json: async () => ({ dashboard_layout: DEFAULT_DASHBOARD_LAYOUT, ...settingsBody }),
+        })
       }
       return Promise.resolve({ ok: true, json: async () => ({ available: false }) })
     }),
@@ -345,5 +354,60 @@ describe('DashboardPage', () => {
 
     const img = await screen.findByRole('img', { name: 'Photo frame slideshow image' })
     expect(img).toHaveAttribute('src', expect.stringContaining('/api/v1/photos/sunset.jpg/image'))
+  })
+
+  it('hides a widget marked not visible in dashboard_layout', async () => {
+    stubFetch({
+      photo_frame_enabled: false,
+      wake_word_enabled: false,
+      dashboard_layout: DEFAULT_DASHBOARD_LAYOUT.map((item) =>
+        item.id === 'weather' ? { ...item, visible: false } : item,
+      ),
+    })
+
+    renderDashboard()
+
+    await screen.findByText(/backend is ok/i)
+    expect(screen.queryByRole('heading', { name: 'Weather' })).not.toBeInTheDocument()
+    // A sibling widget stays visible — hiding one doesn't hide the rest.
+    expect(screen.getByRole('heading', { name: 'Reminders' })).toBeInTheDocument()
+  })
+
+  it('renders widgets in the order given by dashboard_layout', async () => {
+    const health = DEFAULT_DASHBOARD_LAYOUT.find((item) => item.id === 'health')
+    if (!health) throw new Error('expected a "health" entry in DEFAULT_DASHBOARD_LAYOUT')
+    const reordered = [
+      ...DEFAULT_DASHBOARD_LAYOUT.filter((item) => item.id !== 'health'),
+      health,
+    ]
+    stubFetch({
+      photo_frame_enabled: false,
+      wake_word_enabled: false,
+      dashboard_layout: reordered,
+    })
+
+    renderDashboard()
+
+    // Waited for first: the Dashboard also renders every widget (in the
+    // default order) while settings are still loading (see
+    // DEFAULT_DASHBOARD_LAYOUT's own fallback role in DashboardPage.tsx)
+    // — an unqualified findAllByRole('heading') would happily resolve
+    // against *that* render instead of waiting for the real, reordered
+    // settings response.
+    await screen.findByText(/backend is ok/i)
+
+    const headings = screen.getAllByRole('heading', { level: 2 })
+    // "Backend connection" (health) was moved to the end of the layout —
+    // it should now render last, not first.
+    expect(headings[headings.length - 1]).toHaveTextContent('Backend connection')
+  })
+
+  it('falls back to the full default layout when settings fail to load', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network error')))
+
+    renderDashboard()
+
+    expect(await screen.findByRole('heading', { name: 'Weather' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Reminders' })).toBeInTheDocument()
   })
 })

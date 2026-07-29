@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/router'
+import { DEFAULT_DASHBOARD_LAYOUT } from '../../dashboard/widgetLayout'
 import { I18nProvider } from '../../i18n/I18nProvider'
 import { MediaControllerProvider } from '../../media/MediaControllerProvider'
 import { NotificationCenterProvider } from '../../notifications/NotificationCenterProvider'
@@ -45,7 +46,13 @@ class FakeWebSocket {
 function mockBackendFetch(settingsBody: Record<string, unknown>) {
   return vi.fn().mockImplementation((url: string) => {
     if (url.includes('/api/v1/settings')) {
-      return Promise.resolve({ ok: true, json: async () => settingsBody })
+      // DEFAULT_DASHBOARD_LAYOUT first so any test's own settingsBody can
+      // still override dashboard_layout explicitly — see
+      // DashboardPage.test.tsx's identical fallback for why.
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ dashboard_layout: DEFAULT_DASHBOARD_LAYOUT, ...settingsBody }),
+      })
     }
     if (url.includes('/api/v1/reminders')) {
       return Promise.resolve({ ok: true, json: async () => ({ reminders: [] }) })

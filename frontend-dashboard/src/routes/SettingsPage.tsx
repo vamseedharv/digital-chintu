@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useSettings } from '../api/useSettings'
-import type { SttModel, ThemePreference, WakeWordModel } from '../api/settings'
+import type { DashboardLayoutItem, SttModel, ThemePreference, WakeWordModel } from '../api/settings'
 import {
   deleteSpotifyCredentials,
   disconnectSpotify,
@@ -11,7 +11,9 @@ import {
 import { useSpotifyStatus } from '../api/useSpotify'
 import { deleteWeatherApiKey, setWeatherApiKey } from '../api/weather'
 import { deleteYouTubeApiKey, setYouTubeApiKey } from '../api/youtube'
+import { DashboardLayoutSection } from '../components/dashboard/DashboardLayoutSection'
 import { NotificationBell } from '../components/notifications/NotificationBell'
+import { DEFAULT_DASHBOARD_LAYOUT } from '../dashboard/widgetLayout'
 import { AriaButton } from '../components/voice/AriaButton'
 import { FallbackNav } from '../components/voice/FallbackNav'
 import { VoiceSurface } from '../components/voice/VoiceSurface'
@@ -500,6 +502,8 @@ export function SettingsPage() {
   const [photoFrameEnabledDraft, setPhotoFrameEnabledDraft] = useState(true)
   const [weatherLocationDraft, setWeatherLocationDraft] = useState('')
   const [newsFeedUrlDraft, setNewsFeedUrlDraft] = useState('')
+  const [dashboardLayoutDraft, setDashboardLayoutDraft] =
+    useState<DashboardLayoutItem[]>(DEFAULT_DASHBOARD_LAYOUT)
 
   useEffect(() => {
     if (state.kind === 'success') {
@@ -517,6 +521,7 @@ export function SettingsPage() {
       setPhotoFrameEnabledDraft(state.data.photo_frame_enabled)
       setWeatherLocationDraft(state.data.weather_location ?? '')
       setNewsFeedUrlDraft(state.data.news_feed_url ?? '')
+      setDashboardLayoutDraft(state.data.dashboard_layout)
     }
   }, [state])
 
@@ -542,6 +547,7 @@ export function SettingsPage() {
       photo_frame_enabled: photoFrameEnabledDraft,
       weather_location: trimmedWeatherLocation ? trimmedWeatherLocation : null,
       news_feed_url: trimmedNewsFeedUrl ? trimmedNewsFeedUrl : null,
+      dashboard_layout: dashboardLayoutDraft,
     })
   }
 
@@ -829,6 +835,11 @@ export function SettingsPage() {
                 onChange={(value) => setPhotoFrameEnabledDraft(value === 'true')}
               />
             </SettingsRow>
+
+            <DashboardLayoutSection
+              value={dashboardLayoutDraft}
+              onChange={setDashboardLayoutDraft}
+            />
 
             <SettingsRow
               label={t('settings.colorTheme.label')}

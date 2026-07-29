@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { useOutletContext } from 'react-router'
 import type { AppShellContext } from '../app/AppShell'
 import { useSettings } from '../api/useSettings'
@@ -18,6 +19,8 @@ import { WeatherWidget } from '../components/dashboard/WeatherWidget'
 import { YouTubeWidget } from '../components/dashboard/YouTubeWidget'
 import { HealthStatus } from '../components/HealthStatus'
 import { NotificationBell } from '../components/notifications/NotificationBell'
+import { DEFAULT_DASHBOARD_LAYOUT, isDashboardWidgetId } from '../dashboard/widgetLayout'
+import type { DashboardWidgetId } from '../dashboard/widgetLayout'
 import { FallbackNav } from '../components/voice/FallbackNav'
 import { VoiceSurface } from '../components/voice/VoiceSurface'
 import { useTranslation } from '../i18n/useTranslation'
@@ -38,6 +41,47 @@ export function DashboardPage() {
     settingsState.kind === 'success' ? settingsState.data.photo_frame_enabled : false
   const wakeWordEnabled = settingsState.kind === 'success' && settingsState.data.wake_word_enabled
   const wakeWord = settingsState.kind === 'success' ? settingsState.data.wake_word : ''
+
+  // Falls back to every widget, original order, all visible (the same
+  // shape backend/app/domain/dashboard_layout.py's own
+  // default_dashboard_layout() returns) while settings are still loading
+  // or failed to load — the grid never renders empty just because the
+  // one fetch that also drives the READY pill above hasn't resolved yet.
+  const dashboardLayout =
+    settingsState.kind === 'success' ? settingsState.data.dashboard_layout : DEFAULT_DASHBOARD_LAYOUT
+
+  function renderWidget(id: DashboardWidgetId) {
+    switch (id) {
+      case 'health':
+        return <HealthStatus health={health} />
+      case 'search':
+        return <SearchWidget />
+      case 'weather':
+        return <WeatherWidget />
+      case 'reminders':
+        return <RemindersWidget />
+      case 'alarms':
+        return <AlarmsWidget />
+      case 'todo':
+        return <TodoWidget />
+      case 'shopping':
+        return <ShoppingListWidget />
+      case 'notes':
+        return <NotesWidget />
+      case 'calendar':
+        return <CalendarWidget />
+      case 'news':
+        return <NewsWidget />
+      case 'spotify':
+        return <SpotifyWidget />
+      case 'youtube':
+        return <YouTubeWidget />
+      case 'now_playing':
+        return <NowPlayingTile />
+      case 'quick_actions':
+        return <QuickActionsTile />
+    }
+  }
 
   return (
     <VoiceSurface>
@@ -97,20 +141,13 @@ export function DashboardPage() {
               flex: photoFrameEnabled ? '1 1 60%' : '1 1 100%',
             }}
           >
-            <HealthStatus health={health} />
-            <SearchWidget />
-            <WeatherWidget />
-            <RemindersWidget />
-            <AlarmsWidget />
-            <TodoWidget />
-            <ShoppingListWidget />
-            <NotesWidget />
-            <CalendarWidget />
-            <NewsWidget />
-            <SpotifyWidget />
-            <YouTubeWidget />
-            <NowPlayingTile />
-            <QuickActionsTile />
+            {dashboardLayout
+              .filter((item) => item.visible && isDashboardWidgetId(item.id))
+              .map((item) => (
+                <Fragment key={item.id}>
+                  {renderWidget(item.id as DashboardWidgetId)}
+                </Fragment>
+              ))}
           </div>
 
           {photoFrameEnabled && <PhotoFramePanel />}

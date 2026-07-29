@@ -299,6 +299,12 @@ export const en = {
   'settings.motionEnergy.dynamic': 'Dynamic',
   'settings.photoFrame.label': 'Photo Frame panel',
   'settings.photoFrame.description': 'Show the rotating photo panel on the dashboard.',
+  'settings.dashboardLayout.label': 'Dashboard layout',
+  'settings.dashboardLayout.description':
+    'Drag to reorder, or hide/show widgets on the dashboard.',
+  'settings.dashboardLayout.dragHandle': 'Reorder {{title}}',
+  'settings.dashboardLayout.hide': 'Hide {{title}}',
+  'settings.dashboardLayout.show': 'Show {{title}}',
 
   'onboarding.title': 'Assistant Setup',
   'onboarding.loadingSrOnly': 'Loading current settings…',
@@ -691,6 +697,12 @@ export const es = {
   'settings.motionEnergy.dynamic': 'Dinámico',
   'settings.photoFrame.label': 'Panel de marco de fotos',
   'settings.photoFrame.description': 'Muestra el panel de fotos rotativo en el panel principal.',
+  'settings.dashboardLayout.label': 'Diseño del panel principal',
+  'settings.dashboardLayout.description':
+    'Arrastra para reordenar, u oculta/muestra paneles en el panel principal.',
+  'settings.dashboardLayout.dragHandle': 'Reordenar {{title}}',
+  'settings.dashboardLayout.hide': 'Ocultar {{title}}',
+  'settings.dashboardLayout.show': 'Mostrar {{title}}',
 
   'onboarding.title': 'Configuración del asistente',
   'onboarding.loadingSrOnly': 'Cargando los ajustes actuales…',

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SettingsPage } from '../../routes/SettingsPage'
 import type { SettingsResponse } from '../../api/settings'
 import type { SpotifyStatusResponse } from '../../api/spotify'
+import { DEFAULT_DASHBOARD_LAYOUT } from '../../dashboard/widgetLayout'
 import { NotificationCenterProvider } from '../../notifications/NotificationCenterProvider'
 import { AppearanceProvider } from '../../theme/AppearanceProvider'
 import { ThemeProvider } from '../../theme/ThemeProvider'
@@ -57,6 +58,7 @@ const baseSettings: SettingsResponse = {
   photo_frame_enabled: true,
   weather_location: null,
   news_feed_url: null,
+  dashboard_layout: DEFAULT_DASHBOARD_LAYOUT,
 }
 
 function okResponse(data: unknown) {
@@ -221,6 +223,7 @@ describe('SettingsPage', () => {
       photo_frame_enabled: true,
       weather_location: null,
       news_feed_url: null,
+      dashboard_layout: DEFAULT_DASHBOARD_LAYOUT,
     })
   })
 
@@ -919,5 +922,49 @@ describe('SettingsPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Could not save the API key.')).toBeInTheDocument()
     })
+  })
+
+  it('loads the fetched dashboard layout into the editor', async () => {
+    stubSettingsFetch({
+      getSettings: {
+        ...baseSettings,
+        dashboard_layout: DEFAULT_DASHBOARD_LAYOUT.map((item) =>
+          item.id === 'weather' ? { ...item, visible: false } : item,
+        ),
+      },
+    })
+
+    renderPage()
+
+    expect(await screen.findByRole('button', { name: 'Show Weather' })).toBeInTheDocument()
+  })
+
+  it('saves a toggled widget visibility as part of the normal save flow', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubSettingsFetch({
+      patchSettings: {
+        ...baseSettings,
+        dashboard_layout: DEFAULT_DASHBOARD_LAYOUT.map((item) =>
+          item.id === 'weather' ? { ...item, visible: false } : item,
+        ),
+      },
+    })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Hide Weather' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = findPatchCall(fetchMock)
+    const body = JSON.parse(requestInit.body as string) as { dashboard_layout: unknown[] }
+    expect(body.dashboard_layout).toContainEqual({ id: 'weather', visible: false })
   })
 })
