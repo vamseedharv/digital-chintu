@@ -196,6 +196,18 @@ export const en = {
   'settings.loadError': 'Could not load settings. Is the backend running?',
   'settings.saveError': 'Could not save settings.',
   'settings.runSetupAgain': 'Run setup again',
+  'settings.myProfile.title': "{{name}}'s profile",
+  'settings.myProfile.description':
+    'Personal overrides layered on top of the household settings above — theme, assistant voice, and language just for you.',
+  'settings.myProfile.useHouseholdDefault': 'Use household default',
+  'settings.myProfile.theme.label': 'My theme',
+  'settings.myProfile.theme.description': 'Overrides the household theme just for your profile.',
+  'settings.myProfile.ttsVoice.label': 'My assistant voice',
+  'settings.myProfile.ttsVoice.description':
+    'Overrides the household assistant voice just for your profile.',
+  'settings.myProfile.language.label': 'My language',
+  'settings.myProfile.language.description':
+    'Overrides the household language just for your profile, e.g. "en" or "es-ES".',
   'settings.assistantName.label': 'Assistant name',
   'settings.assistantName.description':
     'Shown throughout the app and used in voice/greeting features.',
@@ -477,6 +489,21 @@ export const en = {
   'notifications.panel.delete': "Delete '{{title}}'",
   'notifications.toast.dismiss': 'Dismiss notification',
   'notifications.toast.regionLabel': 'Notifications',
+
+  'profile.switcher.label': 'Switch profile',
+  'profile.panel.title': 'Profiles',
+  'profile.panel.active': 'Active',
+  'profile.panel.addProfile': 'Add profile',
+  'profile.panel.back': 'Back',
+  'profile.panel.passwordLabel': 'Password',
+  'profile.panel.usernameLabel': 'Username',
+  'profile.panel.displayNameLabel': 'Display name',
+  'profile.panel.signIn': 'Sign in',
+  'profile.panel.loginError': 'Incorrect password.',
+  'profile.panel.createAndSignIn': 'Create profile & sign in',
+  'profile.panel.createError': 'Could not create that profile — the username may already be taken.',
+  'profile.panel.chooseColor': 'Choose {{color}}',
+  'profile.panel.logOut': 'Log out',
 }
 
 export type TranslationKey = keyof typeof en
@@ -678,6 +705,19 @@ export const es = {
   'settings.loadError': 'No se pudieron cargar los ajustes. ¿Está el backend en ejecución?',
   'settings.saveError': 'No se pudieron guardar los ajustes.',
   'settings.runSetupAgain': 'Repetir la configuración',
+  'settings.myProfile.title': 'Perfil de {{name}}',
+  'settings.myProfile.description':
+    'Preferencias personales superpuestas a los ajustes del hogar de arriba — tema, voz del asistente e idioma solo para ti.',
+  'settings.myProfile.useHouseholdDefault': 'Usar valor predeterminado del hogar',
+  'settings.myProfile.theme.label': 'Mi tema',
+  'settings.myProfile.theme.description':
+    'Sobrescribe el tema del hogar solo para tu perfil.',
+  'settings.myProfile.ttsVoice.label': 'Mi voz del asistente',
+  'settings.myProfile.ttsVoice.description':
+    'Sobrescribe la voz del asistente del hogar solo para tu perfil.',
+  'settings.myProfile.language.label': 'Mi idioma',
+  'settings.myProfile.language.description':
+    'Sobrescribe el idioma del hogar solo para tu perfil, p. ej. "en" o "es-ES".',
   'settings.assistantName.label': 'Nombre del asistente',
   'settings.assistantName.description':
     'Se muestra en toda la aplicación y se usa en la voz y el saludo.',
@@ -967,6 +1007,22 @@ export const es = {
   'notifications.panel.delete': "Eliminar '{{title}}'",
   'notifications.toast.dismiss': 'Descartar notificación',
   'notifications.toast.regionLabel': 'Notificaciones',
+
+  'profile.switcher.label': 'Cambiar de perfil',
+  'profile.panel.title': 'Perfiles',
+  'profile.panel.active': 'Activo',
+  'profile.panel.addProfile': 'Añadir perfil',
+  'profile.panel.back': 'Atrás',
+  'profile.panel.passwordLabel': 'Contraseña',
+  'profile.panel.usernameLabel': 'Nombre de usuario',
+  'profile.panel.displayNameLabel': 'Nombre visible',
+  'profile.panel.signIn': 'Iniciar sesión',
+  'profile.panel.loginError': 'Contraseña incorrecta.',
+  'profile.panel.createAndSignIn': 'Crear perfil e iniciar sesión',
+  'profile.panel.createError':
+    'No se pudo crear ese perfil — es posible que el nombre de usuario ya esté en uso.',
+  'profile.panel.chooseColor': 'Elegir {{color}}',
+  'profile.panel.logOut': 'Cerrar sesión',
 } satisfies Record<TranslationKey, string>
 
 export type Locale = 'en' | 'es'

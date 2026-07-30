@@ -9,6 +9,7 @@ import { MediaControllerProvider } from '../../media/MediaControllerProvider'
 import { NotificationCenterProvider } from '../../notifications/NotificationCenterProvider'
 import { AppearanceProvider } from '../../theme/AppearanceProvider'
 import { ThemeProvider } from '../../theme/ThemeProvider'
+import { UserAuthProvider } from '../../users/UserAuthProvider'
 
 // Navigating to /conversation mounts useConversation, which opens a real
 // WebSocket — stub it so that never attempts an actual network connection
@@ -130,11 +131,13 @@ function renderApp(initialEntries: string[] = ['/']) {
     <ThemeProvider>
       <AppearanceProvider>
         <I18nProvider>
-          <NotificationCenterProvider>
-            <MediaControllerProvider>
-              <RouterProvider router={router} />
-            </MediaControllerProvider>
-          </NotificationCenterProvider>
+          <UserAuthProvider>
+            <NotificationCenterProvider>
+              <MediaControllerProvider>
+                <RouterProvider router={router} />
+              </MediaControllerProvider>
+            </NotificationCenterProvider>
+          </UserAuthProvider>
         </I18nProvider>
       </AppearanceProvider>
     </ThemeProvider>,

@@ -9,6 +9,7 @@ import { MediaControllerProvider } from './media/MediaControllerProvider.tsx'
 import { NotificationCenterProvider } from './notifications/NotificationCenterProvider.tsx'
 import { ThemeProvider } from './theme/ThemeProvider.tsx'
 import { AppearanceProvider } from './theme/AppearanceProvider.tsx'
+import { UserAuthProvider } from './users/UserAuthProvider.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -29,11 +30,17 @@ createRoot(document.getElementById('root')!).render(
                 need the same shared history/unread-count/live-connection
                 state regardless of which route is active, so this also
                 has to wrap the router rather than live inside AppShell. */}
-            <NotificationCenterProvider>
-              <MediaControllerProvider>
-                <RouterProvider router={router} />
-              </MediaControllerProvider>
-            </NotificationCenterProvider>
+            {/* 037_User_Profiles: the active household profile (and the
+                switcher UI that changes it) is meaningful on every
+                AppShell-child page, not one route — see
+                users/UserAuthProvider.tsx's own docstring. */}
+            <UserAuthProvider>
+              <NotificationCenterProvider>
+                <MediaControllerProvider>
+                  <RouterProvider router={router} />
+                </MediaControllerProvider>
+              </NotificationCenterProvider>
+            </UserAuthProvider>
           </I18nProvider>
         </AppearanceProvider>
       </ThemeProvider>

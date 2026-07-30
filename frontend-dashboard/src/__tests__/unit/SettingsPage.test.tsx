@@ -9,6 +9,7 @@ import { DEFAULT_DASHBOARD_LAYOUT } from '../../dashboard/widgetLayout'
 import { NotificationCenterProvider } from '../../notifications/NotificationCenterProvider'
 import { AppearanceProvider } from '../../theme/AppearanceProvider'
 import { ThemeProvider } from '../../theme/ThemeProvider'
+import { UserAuthProvider } from '../../users/UserAuthProvider'
 
 // NotificationBell (rendered by SettingsPage since 029_Notifications)
 // needs a NotificationCenterProvider ancestor, which itself opens a
@@ -29,9 +30,11 @@ function renderPage() {
     <ThemeProvider>
       <AppearanceProvider>
         <MemoryRouter>
-          <NotificationCenterProvider>
-            <SettingsPage />
-          </NotificationCenterProvider>
+          <UserAuthProvider>
+            <NotificationCenterProvider>
+              <SettingsPage />
+            </NotificationCenterProvider>
+          </UserAuthProvider>
         </MemoryRouter>
       </AppearanceProvider>
     </ThemeProvider>,
@@ -858,11 +861,12 @@ describe('SettingsPage', () => {
       expect(screen.getByLabelText('Color theme')).toHaveValue('Aurora Violet')
     })
     // The initial settings GET, SpotifySettingsSection's own status GET
-    // (fired once the form renders), and NotificationCenterProvider's own
-    // history GET (029_Notifications) — all mount-time reads, none
-    // triggered by the interaction below.
+    // (fired once the form renders), NotificationCenterProvider's own
+    // history GET (029_Notifications), and UserAuthProvider's own
+    // auth-status + user-list GETs (037_User_Profiles) — all mount-time
+    // reads, none triggered by the interaction below.
     await waitFor(() => {
-      expect(fetchMock.mock.calls).toHaveLength(3)
+      expect(fetchMock.mock.calls).toHaveLength(5)
     })
 
     await user.selectOptions(screen.getByLabelText('Color theme'), 'Sunset Amber')
@@ -870,7 +874,7 @@ describe('SettingsPage', () => {
     expect(screen.getByLabelText('Color theme')).toHaveValue('Sunset Amber')
     // No additional network call was made for a purely-local appearance
     // preference.
-    expect(fetchMock.mock.calls).toHaveLength(3)
+    expect(fetchMock.mock.calls).toHaveLength(5)
   })
 
   it('shows an error message when saving fails, without losing the typed draft', async () => {

@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { useSettings } from '../api/useSettings'
 import type { DashboardLayoutItem, SttModel, ThemePreference, WakeWordModel } from '../api/settings'
 import { deleteHomeAssistantToken, setHomeAssistantToken } from '../api/homeAssistant'
+import { fetchCurrentUserSettings, updateCurrentUserSettings } from '../api/users'
 import {
   deleteSpotifyCredentials,
   disconnectSpotify,
@@ -14,15 +15,18 @@ import { deleteWeatherApiKey, setWeatherApiKey } from '../api/weather'
 import { deleteYouTubeApiKey, setYouTubeApiKey } from '../api/youtube'
 import { DashboardLayoutSection } from '../components/dashboard/DashboardLayoutSection'
 import { NotificationBell } from '../components/notifications/NotificationBell'
+import { ProfileSwitcher } from '../components/profile/ProfileSwitcher'
 import { DEFAULT_DASHBOARD_LAYOUT } from '../dashboard/widgetLayout'
 import { AriaButton } from '../components/voice/AriaButton'
 import { FallbackNav } from '../components/voice/FallbackNav'
 import { VoiceSurface } from '../components/voice/VoiceSurface'
+import { Heading } from '../components/ui/Heading'
 import { LinkButton } from '../components/ui/LinkButton'
 import { Skeleton } from '../components/ui/Skeleton'
 import { Text } from '../components/ui/Text'
 import { useTranslation } from '../i18n/useTranslation'
 import { RECOMMENDED_TTS_VOICES } from '../i18n/translations'
+import { useUserAuthContext } from '../users/useUserAuthContext'
 import {
   COLOR_THEMES,
   GLOW_INTENSITIES,
@@ -559,6 +563,146 @@ function SpotifySettingsSection() {
   )
 }
 
+// The active household member's own personal overrides
+// (037_User_Profiles) — theme/TTS voice/language layered on top of the
+// household-wide settings the big form above manages. A separate save
+// action against PUT /api/v1/users/me/settings, not folded into
+// handleSubmit's own PATCH /api/v1/settings — the two write to
+// genuinely different places (see api/settings.ts's fetchSettings own
+// comment on the overlay). Renders nothing when nobody's logged in; the
+// ProfileSwitcher in the corner is how a household member gets here.
+function MyProfileSection() {
+  const { t } = useTranslation()
+  const { state: authState } = useUserAuthContext()
+  const [loaded, setLoaded] = useState(false)
+  const [themeDraft, setThemeDraft] = useState('')
+  const [ttsVoiceDraft, setTtsVoiceDraft] = useState('')
+  const [languageDraft, setLanguageDraft] = useState('')
+  const [saveState, setSaveState] = useState<ApiKeyFieldState>({ kind: 'idle' })
+
+  const authenticated = authState.kind === 'ready' && authState.authenticated
+  // The active user's id (not the whole object) is what should
+  // re-trigger the fetch below — switching profiles must reload, but a
+  // display_name/avatar_color edit elsewhere shouldn't refetch.
+  const activeUserId = authState.kind === 'ready' ? (authState.user?.id ?? null) : null
+
+  useEffect(() => {
+    if (!authenticated) return
+    setLoaded(false)
+    fetchCurrentUserSettings()
+      .then((data) => {
+        setThemeDraft(data.theme ?? '')
+        setTtsVoiceDraft(data.tts_voice ?? '')
+        setLanguageDraft(data.default_language ?? '')
+        setLoaded(true)
+      })
+      .catch(() => setSaveState({ kind: 'error' }))
+  }, [authenticated, activeUserId])
+
+  if (!authenticated) return null
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setSaveState({ kind: 'saving' })
+    const trimmedTtsVoice = ttsVoiceDraft.trim()
+    const trimmedLanguage = languageDraft.trim()
+    updateCurrentUserSettings({
+      theme: themeDraft ? (themeDraft as ThemePreference) : null,
+      tts_voice: trimmedTtsVoice ? trimmedTtsVoice : null,
+      default_language: trimmedLanguage ? trimmedLanguage : null,
+    })
+      .then(() => setSaveState({ kind: 'saved', action: 'set' }))
+      .catch(() => setSaveState({ kind: 'error' }))
+  }
+
+  const THEME_OVERRIDE_OPTIONS = [
+    { value: '', label: t('settings.myProfile.useHouseholdDefault') },
+    { value: 'system', label: t('common.theme.system') },
+    { value: 'light', label: t('common.theme.light') },
+    { value: 'dark', label: t('common.theme.dark') },
+  ]
+
+  return (
+    <div className="mt-10">
+      <Heading level={2} className="mb-1">
+        {t('settings.myProfile.title', {
+          name: authState.kind === 'ready' ? (authState.user?.display_name ?? '') : '',
+        })}
+      </Heading>
+      <Text variant="muted" className="mb-2">
+        {t('settings.myProfile.description')}
+      </Text>
+
+      {!loaded && (
+        <div className="space-y-3 py-4" role="status">
+          <span className="sr-only">{t('settings.loadingSrOnly')}</span>
+          <Skeleton className="h-9 w-full" />
+        </div>
+      )}
+
+      {loaded && (
+        <form onSubmit={handleSubmit}>
+          <SettingsRow
+            label={t('settings.myProfile.theme.label')}
+            description={t('settings.myProfile.theme.description')}
+          >
+            <ChipSelect
+              ariaLabel={t('settings.myProfile.theme.label')}
+              options={THEME_OVERRIDE_OPTIONS}
+              value={themeDraft}
+              onChange={setThemeDraft}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            label={t('settings.myProfile.ttsVoice.label')}
+            description={t('settings.myProfile.ttsVoice.description')}
+          >
+            <ChipTextInput
+              ariaLabel={t('settings.myProfile.ttsVoice.label')}
+              value={ttsVoiceDraft}
+              onChange={setTtsVoiceDraft}
+              maxLength={64}
+              placeholder={t('settings.myProfile.useHouseholdDefault')}
+              required={false}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            label={t('settings.myProfile.language.label')}
+            description={t('settings.myProfile.language.description')}
+          >
+            <ChipTextInput
+              ariaLabel={t('settings.myProfile.language.label')}
+              value={languageDraft}
+              onChange={setLanguageDraft}
+              maxLength={10}
+              placeholder={t('settings.myProfile.useHouseholdDefault')}
+              required={false}
+            />
+          </SettingsRow>
+
+          <div className="mt-6 flex items-center gap-3">
+            <AriaButton type="submit" loading={saveState.kind === 'saving'}>
+              {t('common.save')}
+            </AriaButton>
+            {saveState.kind === 'saved' && (
+              <Text role="status" style={{ color: 'var(--aria-muted0)' }}>
+                {t('common.saved')}
+              </Text>
+            )}
+            {saveState.kind === 'error' && (
+              <Text role="alert" className="text-red-400">
+                {t('settings.saveError')}
+              </Text>
+            )}
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}
+
 export function SettingsPage() {
   const { t } = useTranslation()
   const { state, saveState, save } = useSettings()
@@ -704,6 +848,7 @@ export function SettingsPage() {
   return (
     <VoiceSurface>
       <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
+        <ProfileSwitcher />
         <NotificationBell />
         <FallbackNav />
       </div>
@@ -991,6 +1136,8 @@ export function SettingsPage() {
             </div>
           </form>
         )}
+
+        <MyProfileSection />
 
         <div className="mt-4">
           <LinkButton to="/onboarding" variant="ghost" size="sm">

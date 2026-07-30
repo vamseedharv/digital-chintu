@@ -21,6 +21,7 @@ import { WeatherWidget } from '../components/dashboard/WeatherWidget'
 import { YouTubeWidget } from '../components/dashboard/YouTubeWidget'
 import { HealthStatus } from '../components/HealthStatus'
 import { NotificationBell } from '../components/notifications/NotificationBell'
+import { ProfileSwitcher } from '../components/profile/ProfileSwitcher'
 import { DEFAULT_DASHBOARD_LAYOUT, isDashboardWidgetId } from '../dashboard/widgetLayout'
 import type { DashboardWidgetId } from '../dashboard/widgetLayout'
 import { FallbackNav } from '../components/voice/FallbackNav'
@@ -138,6 +139,7 @@ export function DashboardPage() {
               </span>
             </div>
 
+            <ProfileSwitcher />
             <NotificationBell />
             <FallbackNav />
           </div>

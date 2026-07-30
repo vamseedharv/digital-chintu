@@ -1,4 +1,4 @@
-import { apiGet, apiPatch } from './client'
+import { API_BASE_URL, ApiError, apiPatch } from './client'
 
 export type ThemePreference = 'light' | 'dark' | 'system'
 
@@ -87,8 +87,20 @@ export interface SettingsUpdate {
   dashboard_layout?: DashboardLayoutItem[] | null
 }
 
-export function fetchSettings(): Promise<SettingsResponse> {
-  return apiGet<SettingsResponse>('/api/v1/settings')
+// Not the shared apiGet helper — 037_User_Profiles's GET /api/v1/settings
+// now optionally overlays the current household member's own personal
+// overrides (theme/tts_voice/default_language) on top of the household
+// defaults when a user session is present, so this request needs
+// `credentials: 'include'` to actually send that session cookie across
+// the frontend's :5173 <-> backend's :8000 origin split (same reasoning
+// api/admin.ts's own adminFetch already established). Harmless when no
+// one is logged in — there's simply no cookie to send.
+export async function fetchSettings(): Promise<SettingsResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/settings`, { credentials: 'include' })
+  if (!response.ok) {
+    throw new ApiError('Request to /api/v1/settings failed', response.status)
+  }
+  return (await response.json()) as SettingsResponse
 }
 
 export function updateSettings(update: SettingsUpdate): Promise<SettingsResponse> {

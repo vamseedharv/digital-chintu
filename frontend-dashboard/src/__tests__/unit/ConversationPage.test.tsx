@@ -4,6 +4,7 @@ import { ConversationPage } from '../../routes/ConversationPage'
 import * as useConversationModule from '../../api/useConversation'
 import type { UseConversationResult } from '../../api/useConversation'
 import { NotificationCenterProvider } from '../../notifications/NotificationCenterProvider'
+import { UserAuthProvider } from '../../users/UserAuthProvider'
 
 vi.mock('../../api/useConversation', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/useConversation')>()
@@ -26,9 +27,11 @@ class NoopWebSocket {
 
 function renderPage() {
   return render(
-    <NotificationCenterProvider>
-      <ConversationPage />
-    </NotificationCenterProvider>,
+    <UserAuthProvider>
+      <NotificationCenterProvider>
+        <ConversationPage />
+      </NotificationCenterProvider>
+    </UserAuthProvider>,
   )
 }
 

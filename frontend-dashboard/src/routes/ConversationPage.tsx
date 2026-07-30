@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useConversation } from '../api/useConversation'
 import { NotificationBell } from '../components/notifications/NotificationBell'
+import { ProfileSwitcher } from '../components/profile/ProfileSwitcher'
 import { BarVisualizer } from '../components/voice/BarVisualizer'
 import { FallbackNav } from '../components/voice/FallbackNav'
 import { OrbVisualizer } from '../components/voice/OrbVisualizer'
@@ -38,6 +39,7 @@ export function ConversationPage() {
     <VoiceSurface>
       <h1 className="sr-only">{t('conversation.title')}</h1>
       <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
+        <ProfileSwitcher />
         <NotificationBell />
         <FallbackNav />
       </div>

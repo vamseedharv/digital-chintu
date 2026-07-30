@@ -6,6 +6,7 @@ import type { AppShellContext } from '../../app/AppShell'
 import { DEFAULT_DASHBOARD_LAYOUT } from '../../dashboard/widgetLayout'
 import { MediaControllerProvider } from '../../media/MediaControllerProvider'
 import { NotificationCenterProvider } from '../../notifications/NotificationCenterProvider'
+import { UserAuthProvider } from '../../users/UserAuthProvider'
 
 // NotificationCenterProvider opens a real WebSocket on mount — stubbed to
 // a no-op so this suite never attempts a real connection, same reasoning
@@ -38,11 +39,13 @@ function renderDashboard(appName?: string) {
   ])
 
   return render(
-    <NotificationCenterProvider>
-      <MediaControllerProvider>
-        <RouterProvider router={router} />
-      </MediaControllerProvider>
-    </NotificationCenterProvider>,
+    <UserAuthProvider>
+      <NotificationCenterProvider>
+        <MediaControllerProvider>
+          <RouterProvider router={router} />
+        </MediaControllerProvider>
+      </NotificationCenterProvider>
+    </UserAuthProvider>,
   )
 }
 
