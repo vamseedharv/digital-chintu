@@ -45,6 +45,17 @@ export interface AdminLogsResponse {
   entries: LogEntry[]
 }
 
+export interface AdminMetricsResponse {
+  uptime_seconds: number
+  requests_total: number
+  requests_by_status_class: Record<string, number>
+  errors_total: number
+  error_rate: number
+  requests_per_minute: number
+  errors_per_minute: number
+  window_seconds: number
+}
+
 // A dedicated fetch wrapper, not api/client.ts's shared apiGet/apiPost
 // helpers — this is the only feature in the app whose requests need
 // `credentials: 'include'` (so the browser sends/accepts the admin
@@ -125,6 +136,10 @@ export function fetchAdminLogs(options?: {
   if (options?.limit) params.set('limit', String(options.limit))
   const query = params.toString()
   return adminFetch<AdminLogsResponse>(`/api/v1/admin/logs${query ? `?${query}` : ''}`)
+}
+
+export function fetchAdminMetrics(): Promise<AdminMetricsResponse> {
+  return adminFetch<AdminMetricsResponse>('/api/v1/admin/metrics')
 }
 
 export function updateAdminLogLevel(level: string): Promise<{ level: string }> {

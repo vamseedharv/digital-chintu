@@ -20,6 +20,41 @@ interface StubOptions {
     message: string
   }[]
   updateLogLevelSucceeds?: boolean
+  health?: {
+    status: string
+    checks: { name: string; healthy: boolean; detail: string | null }[]
+  }
+  healthFetchFails?: boolean
+  metrics?: {
+    uptime_seconds: number
+    requests_total: number
+    requests_by_status_class: Record<string, number>
+    errors_total: number
+    error_rate: number
+    requests_per_minute: number
+    errors_per_minute: number
+    window_seconds: number
+  }
+}
+
+const DEFAULT_HEALTH = {
+  status: 'ok',
+  checks: [
+    { name: 'database', healthy: true, detail: null },
+    { name: 'scheduler', healthy: true, detail: null },
+    { name: 'disk_space', healthy: true, detail: null },
+  ],
+}
+
+const DEFAULT_METRICS = {
+  uptime_seconds: 120,
+  requests_total: 10,
+  requests_by_status_class: { '2xx': 10 },
+  errors_total: 0,
+  error_rate: 0,
+  requests_per_minute: 2,
+  errors_per_minute: 0,
+  window_seconds: 60,
 }
 
 function stubFetch(options: StubOptions) {
@@ -127,6 +162,24 @@ function stubFetch(options: StubOptions) {
             level: logLevel,
             entries: options.logEntries ?? [],
           }),
+        })
+      }
+      if (url.includes('/api/v1/health/detailed')) {
+        if (options.healthFetchFails) {
+          return Promise.reject(new Error('network error'))
+        }
+        const health = options.health ?? DEFAULT_HEALTH
+        return Promise.resolve({
+          ok: health.status === 'ok',
+          status: health.status === 'ok' ? 200 : 503,
+          json: async () => health,
+        })
+      }
+      if (url.includes('/api/v1/admin/metrics')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => options.metrics ?? DEFAULT_METRICS,
         })
       }
       if (url.includes('/api/v1/plugins')) {
@@ -320,9 +373,7 @@ describe('AdminPage', () => {
       await user.upload(screen.getByLabelText('Restore from backup file'), file)
 
       await waitFor(() => {
-        expect(
-          screen.getByText('Could not restore that backup file.'),
-        ).toBeInTheDocument()
+        expect(screen.getByText('Could not restore that backup file.')).toBeInTheDocument()
       })
       confirmSpy.mockRestore()
     })
@@ -440,6 +491,96 @@ describe('AdminPage', () => {
           expect.anything(),
         )
       })
+    })
+  })
+
+  describe('monitoring', () => {
+    it('shows every dependency check as healthy by default', async () => {
+      stubFetch({ available: true, authenticated: true })
+
+      renderAdminPage()
+
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: 'Monitoring' })).toBeInTheDocument()
+      })
+      const healthyLabels = await screen.findAllByText('Healthy')
+      expect(healthyLabels).toHaveLength(3)
+    })
+
+    it('shows an unhealthy check with its own detail message', async () => {
+      stubFetch({
+        available: true,
+        authenticated: true,
+        health: {
+          status: 'degraded',
+          checks: [
+            { name: 'database', healthy: true, detail: null },
+            { name: 'scheduler', healthy: false, detail: 'Scheduler is not running' },
+            { name: 'disk_space', healthy: true, detail: null },
+          ],
+        },
+      })
+
+      renderAdminPage()
+
+      await waitFor(() => {
+        expect(screen.getByText('Scheduler is not running')).toBeInTheDocument()
+      })
+    })
+
+    it('shows an error when loading health status fails', async () => {
+      stubFetch({ available: true, authenticated: true, healthFetchFails: true })
+
+      renderAdminPage()
+
+      await waitFor(() => {
+        expect(screen.getByText('Could not load health status.')).toBeInTheDocument()
+      })
+    })
+
+    it('renders request-rate metrics once loaded', async () => {
+      stubFetch({
+        available: true,
+        authenticated: true,
+        metrics: {
+          uptime_seconds: 3600,
+          requests_total: 42,
+          requests_by_status_class: { '2xx': 40, '4xx': 2 },
+          errors_total: 0,
+          error_rate: 0,
+          requests_per_minute: 5.5,
+          errors_per_minute: 0,
+          window_seconds: 60,
+        },
+      })
+
+      renderAdminPage()
+
+      await waitFor(() => {
+        expect(screen.getByText('42')).toBeInTheDocument()
+      })
+      expect(screen.getByText('5.5')).toBeInTheDocument()
+      expect(screen.getByText('0.0%')).toBeInTheDocument()
+    })
+
+    it('refresh status re-fetches both health and metrics', async () => {
+      const user = userEvent.setup()
+      stubFetch({ available: true, authenticated: true })
+
+      renderAdminPage()
+
+      await waitFor(() => screen.getByRole('button', { name: 'Refresh status' }))
+      const callsBefore = vi.mocked(fetch).mock.calls.length
+      await user.click(screen.getByRole('button', { name: 'Refresh status' }))
+
+      await waitFor(() => {
+        expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(callsBefore)
+      })
+      expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/v1/health/detailed'))
+      expect(fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/admin/metrics'),
+        expect.anything(),
+      )
     })
   })
 })

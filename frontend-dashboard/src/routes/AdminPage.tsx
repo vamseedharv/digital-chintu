@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { DatabaseBackup, Lock, LogOut, Puzzle, ScrollText, Users, X } from 'lucide-react'
+import { Activity, DatabaseBackup, Lock, LogOut, Puzzle, ScrollText, Users, X } from 'lucide-react'
 import { Link } from 'react-router'
 import {
   downloadBackup,
   fetchAdminLogs,
+  fetchAdminMetrics,
   fetchAdminOverview,
   restoreBackup,
   updateAdminLogLevel,
 } from '../api/admin'
-import type { AdminOverviewResponse, LogEntry } from '../api/admin'
+import type { AdminMetricsResponse, AdminOverviewResponse, LogEntry } from '../api/admin'
+import { fetchDetailedHealth } from '../api/health'
+import type { DetailedHealthResponse } from '../api/health'
 import { fetchPlugins } from '../api/plugins'
 import type { PluginInfo } from '../api/plugins'
 import { useAdminAuthContext } from '../admin/useAdminAuthContext'
@@ -464,6 +467,138 @@ function LogsSection() {
   )
 }
 
+const CHECK_LABEL_KEYS: Record<string, string> = {
+  database: 'admin.monitoring.check.database',
+  scheduler: 'admin.monitoring.check.scheduler',
+  disk_space: 'admin.monitoring.check.diskSpace',
+}
+
+// 044_Monitoring: combines two independently-authed calls in one
+// dashboard section — GET /health/detailed is deliberately public (the
+// same posture GET /health already has, so an external monitor can
+// reach it without credentials), while GET /admin/metrics is admin-
+// gated (the brief's own "surfaced in the Admin Panel" wording frames
+// it as a dashboard concern, mirroring /admin/overview's own posture —
+// see that endpoint's own module docstring). Both fetched together here
+// since an operator looking at "is this instance healthy" naturally
+// wants both at once.
+function MonitoringSection() {
+  const { t } = useTranslation()
+  const [health, setHealth] = useState<DetailedHealthResponse | null>(null)
+  const [healthFailed, setHealthFailed] = useState(false)
+  const [metrics, setMetrics] = useState<AdminMetricsResponse | null>(null)
+  const [metricsFailed, setMetricsFailed] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+
+  const load = () => {
+    setRefreshing(true)
+    setHealthFailed(false)
+    setMetricsFailed(false)
+    Promise.all([
+      fetchDetailedHealth()
+        .then(setHealth)
+        .catch(() => setHealthFailed(true)),
+      fetchAdminMetrics()
+        .then(setMetrics)
+        .catch(() => setMetricsFailed(true)),
+    ]).finally(() => setRefreshing(false))
+  }
+
+  useEffect(() => {
+    load()
+    // Only on mount — refresh is triggered explicitly below.
+  }, [])
+
+  return (
+    <Card className="sm:col-span-2">
+      <div className="mb-1 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Activity
+            className="h-4 w-4"
+            aria-hidden="true"
+            style={{ color: 'var(--aria-muted0)' }}
+          />
+          <Heading level={2}>{t('admin.monitoring.title')}</Heading>
+        </div>
+        <Button type="button" variant="secondary" size="sm" loading={refreshing} onClick={load}>
+          {t('admin.monitoring.refresh')}
+        </Button>
+      </div>
+      <Text variant="muted" className="mb-4">
+        {t('admin.monitoring.description')}
+      </Text>
+
+      <Heading level={3} className="mb-2 text-sm">
+        {t('admin.monitoring.checksTitle')}
+      </Heading>
+      {healthFailed && <Text variant="muted">{t('admin.monitoring.checksLoadError')}</Text>}
+      {!healthFailed && health === null && (
+        <div className="mb-4 space-y-2">
+          <Skeleton className="h-4 w-full" />
+        </div>
+      )}
+      {!healthFailed && health !== null && (
+        <ul className="mb-4 space-y-1.5">
+          {health.checks.map((check) => (
+            <li key={check.name} className="flex items-center justify-between text-sm">
+              <span>{t(CHECK_LABEL_KEYS[check.name] ?? check.name)}</span>
+              <span
+                className={
+                  check.healthy
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-red-600 dark:text-red-400'
+                }
+              >
+                {check.healthy
+                  ? t('admin.monitoring.healthy')
+                  : (check.detail ?? t('admin.monitoring.unhealthy'))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Heading level={3} className="mb-2 text-sm">
+        {t('admin.monitoring.activityTitle')}
+      </Heading>
+      {metricsFailed && <Text variant="muted">{t('admin.monitoring.activityLoadError')}</Text>}
+      {!metricsFailed && metrics === null && (
+        <div className="space-y-2">
+          <Skeleton className="h-4 w-full" />
+        </div>
+      )}
+      {!metricsFailed && metrics !== null && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div>
+            <Text variant="muted" className="text-xs">
+              {t('admin.monitoring.requestsPerMinute')}
+            </Text>
+            <Text className="text-lg font-semibold">{metrics.requests_per_minute.toFixed(1)}</Text>
+          </div>
+          <div>
+            <Text variant="muted" className="text-xs">
+              {t('admin.monitoring.errorsPerMinute')}
+            </Text>
+            <Text className="text-lg font-semibold">{metrics.errors_per_minute.toFixed(1)}</Text>
+          </div>
+          <div>
+            <Text variant="muted" className="text-xs">
+              {t('admin.monitoring.requestsTotal')}
+            </Text>
+            <Text className="text-lg font-semibold">{metrics.requests_total}</Text>
+          </div>
+          <div>
+            <Text variant="muted" className="text-xs">
+              {t('admin.monitoring.errorRate')}
+            </Text>
+            <Text className="text-lg font-semibold">{(metrics.error_rate * 100).toFixed(1)}%</Text>
+          </div>
+        </div>
+      )}
+    </Card>
+  )
+}
+
 // A clearly-marked extension point — 037_User_Profiles doesn't extend to
 // cross-user admin management (its own scope was self-service only, see
 // that feature doc's "Non-goals") — so this section deliberately has no
@@ -522,6 +657,7 @@ function AdminShell() {
         description={t('admin.users.notYetAvailable')}
       />
       <LogsSection />
+      <MonitoringSection />
     </div>
   )
 }
