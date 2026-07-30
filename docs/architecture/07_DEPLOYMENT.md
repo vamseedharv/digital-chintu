@@ -213,6 +213,27 @@ a voice's own `MODEL_CARD` before using anything other than the default.
 - [piper-tts on PyPI](https://pypi.org/project/piper-tts/)
 - [rhasspy/piper-voices (Hugging Face)](https://huggingface.co/rhasspy/piper-voices)
 
+## Health checks & monitoring (`044_Monitoring`)
+
+`GET /api/v1/health` (unchanged) stays the cheap, always-`200` liveness
+signal `docker-compose.yml`'s own `HEALTHCHECK` polls — no dependency
+checks, so a transient disk-space blip never causes Docker to restart an
+otherwise-healthy container. `GET /api/v1/health/detailed` is the
+readiness-style counterpart: it actually checks the database, the
+APScheduler instance, and free disk space (via `HEALTH_MIN_DISK_FREE_PERCENT`,
+default 10% — the one check specifically relevant to a Raspberry Pi's
+limited SD-card storage), returning `503` if any of them is unhealthy.
+Point an external monitor (uptime checker, Kubernetes-style readiness
+probe if you ever run this under an orchestrator) at that endpoint
+instead of the plain one if you want real dependency-aware alerting — it
+needs no credentials, the same posture `/health` already has.
+
+The Admin Panel's own "Monitoring" section (`GET /api/v1/admin/metrics`,
+behind the existing admin session gate) surfaces basic request/error
+rates for the running process — in-memory only, resets on restart, no
+new persistence. See [docs/features/044_Monitoring.md](../features/044_Monitoring.md)
+for the full design.
+
 ## Exposing beyond your LAN (`040_Web_App`)
 
 This app's default posture assumes a trusted LAN — most `/api/v1`

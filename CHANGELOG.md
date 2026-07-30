@@ -9,6 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Dependency-aware health checks and basic request/error-rate metrics,
+  both surfaced in the Admin Panel (`044_Monitoring`) — builds directly
+  on `043_Logging`'s `RequestLoggingMiddleware` rather than a second,
+  parallel request-tracking mechanism.
+  - New `GET /api/v1/health/detailed`: checks database reachability,
+    scheduler liveness, and disk free space (the Pi-relevant check,
+    `HEALTH_MIN_DISK_FREE_PERCENT`, default 10%), returning `503` when
+    any is unhealthy — the conventional liveness/readiness split.
+    `GET /api/v1/health` (the existing bare endpoint Docker's own
+    `HEALTHCHECK` polls) is completely unchanged, still always `200`.
+  - New `app/core/metrics.py`'s `MetricsCollector`, fed by
+    `RequestLoggingMiddleware` on every request (success and exception
+    paths alike) via constructor injection, not a second middleware.
+    In-memory/process-lifetime only — lifetime counters plus a bounded
+    60-second rolling window for "current" request/error rates.
+    Surfaced admin-side via `GET /api/v1/admin/metrics`.
+  - New Admin Panel "Monitoring" section: dependency-check status list
+    plus a request-activity stat grid, with a "Refresh status" button.
+  - **A real, pre-existing test-harness gap found and fixed, not caused
+    by this feature but exposed by it**: this suite's `client` fixture
+    never enters `TestClient` as an ASGI lifespan context manager, so
+    `scheduler.start()` never actually ran in *any* test in the suite —
+    the new scheduler health check was simply the first thing to ever
+    assert against it. Fixed in `tests/conftest.py` alongside a second,
+    unrelated override for the disk-space check (which otherwise
+    reports the real development machine's own free-disk percentage).
+  - Backend: 33 new tests (25 unit, 8 integration). Frontend: 5 new
+    tests.
+
 - Structured, centralized logging with request-ID tracing and an Admin
   Panel log viewer (`043_Logging`) — **closes `BACKLOG.md`'s "004
   Backend Core — remaining gaps" request-logging-middleware item**.

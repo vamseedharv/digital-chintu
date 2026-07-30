@@ -669,10 +669,34 @@ established. Manual QA parsed the developer's own real, already-rotated
 multi-file log (including a genuine multi-line traceback), not just
 synthetic fixtures.
 
-`044_Monitoring`, `045_Performance`, `046_Offline_Mode`,
-`047_Update_Manager`, `049_Documentation`, `050_Release_v1` remain open.
-This phase is also where CI/CD should grow into actual CD (image
-publishing, deployment automation — see
+`044_Monitoring` — ✅ Done. Health checks beyond the basic `GET
+/api/v1/health` (database reachability, scheduler liveness, disk free
+space — the Pi-relevant one) via a new `GET /api/v1/health/detailed`,
+and basic in-memory request/error-rate metrics
+(`app/core/metrics.py`'s `MetricsCollector`), both surfaced in a new
+Admin Panel "Monitoring" section. Deliberately two endpoints, not one —
+`GET /health` stays a cheap, always-`200` liveness signal (still what
+Docker's own `HEALTHCHECK` polls), while `/health/detailed` is the
+readiness-style counterpart that can genuinely report `503`; see that
+feature's own "Architecture decision" for the full liveness-vs-
+readiness reasoning. `MetricsCollector` is fed by `043_Logging`'s own
+`RequestLoggingMiddleware` via constructor injection rather than a
+second, parallel middleware. Surfaced and fixed a real, pre-existing
+test-harness gap, not caused by this feature but exposed by it: this
+suite's `client` fixture never enters `TestClient` as an ASGI lifespan
+context manager, so `scheduler.start()` never actually ran in *any*
+test in the whole suite — the new scheduler health check was simply the
+first thing to ever assert against it. Manual QA verified the full
+contract end to end against real infrastructure (a genuine degraded
+disk-space detection on the development machine, and real traffic
+correctly accumulating in `/admin/metrics`) via direct API calls to a
+throwaway instance, after an unrelated stale process and a browser-pane
+connectivity issue both blocked the usual interactive click-through.
+
+`045_Performance`, `046_Offline_Mode`, `047_Update_Manager`,
+`049_Documentation`, `050_Release_v1` remain open. This phase is also
+where CI/CD should grow into actual CD (image publishing, deployment
+automation — see
 [docs/architecture/07_DEPLOYMENT.md](docs/architecture/07_DEPLOYMENT.md)'s
 "Not yet implemented" section) and where `docs/guides/Release_Process.md`
 (currently a stub) needs to be filled in for real — confirmed still open
@@ -686,8 +710,12 @@ See [docs/features/036_Backup_Restore.md](docs/features/036_Backup_Restore.md),
 "Household user authentication" section,
 [docs/features/043_Logging.md](docs/features/043_Logging.md),
 [docs/SDS/09_Operations/094_Logging.md](docs/SDS/09_Operations/094_Logging.md),
-and [docs/architecture/04_API_GUIDELINES.md](docs/architecture/04_API_GUIDELINES.md)'s
-"Observability" section for the full writeups.
+[docs/architecture/04_API_GUIDELINES.md](docs/architecture/04_API_GUIDELINES.md)'s
+"Observability" section,
+[docs/features/044_Monitoring.md](docs/features/044_Monitoring.md),
+[docs/SDS/09_Operations/095_Monitoring.md](docs/SDS/09_Operations/095_Monitoring.md),
+and [docs/architecture/07_DEPLOYMENT.md](docs/architecture/07_DEPLOYMENT.md)'s
+"Health checks & monitoring" section for the full writeups.
 
 ## Explicitly not on this roadmap
 
