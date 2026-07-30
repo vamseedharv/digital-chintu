@@ -511,7 +511,7 @@ labeled, backend-call-free extension-point placeholders (Users, Logs)
 for `037_User_Profiles`/`043_Logging`, both Phase 9 features that
 haven't started yet.
 
-## Phase 7 — Clients
+## Phase 7 — Clients — ✅ Done
 
 `038_Mobile_API` is done — see
 [docs/features/038_Mobile_API.md](docs/features/038_Mobile_API.md).
@@ -550,7 +550,36 @@ finally revisited with a real answer available — `039`'s own
 `snake_case` for now, deliberately not bundling a new codegen pipeline
 into the same change that first proves the native build toolchain
 works; generating a client into the still-empty `shared/` is real,
-now-unblocked follow-up work. `040_Web_App` is not started.
+now-unblocked follow-up work.
+
+`040_Web_App` is also done — see
+[docs/features/040_Web_App.md](docs/features/040_Web_App.md). **This
+closes Phase 7.** Resolved its own precondition first: "040_Web_App"
+is not a second web client — `frontend-dashboard/` (`005_Frontend_Framework`
++ `007_Dashboard`, and every UI feature since) already *is* Digital
+Chintu's one web client; the Foundation vision's own "Multi-client" list
+names exactly three clients (Smart Display, Web dashboard, Android), no
+fourth. Reframed as the brief itself proposed: harden the existing
+dashboard for public/remote access. Three concrete, evidence-backed
+gaps closed, each traced to an existing line in
+`docs/architecture/06_SECURITY.md` (or, for the WebSocket case, derived
+directly from that doc's own CORS reasoning): admin login rate limiting
+(`app/core/rate_limit.py`, closing `048_Admin_Panel`'s own "no rate
+limiting on login attempts" gap), baseline security response headers on
+both the backend (`SecurityHeadersMiddleware`) and the dashboard's own
+`nginx.conf`, and a WebSocket handshake origin check
+(`app/core/ws_origin.py`) closing a real, previously-unnoticed gap —
+`CORSMiddleware` never covered the WS upgrade at all, so
+`/ws/conversation`/`/ws/notifications` were reachable from any origin
+regardless of `CORS_ORIGINS`. Deliberately did **not** add
+`Strict-Transport-Security`, a `Content-Security-Policy`, or
+general-purpose rate limiting, and explicitly did not pull
+`037_User_Profiles`'s repo-wide authentication forward — see that
+feature's own "Non-goals" for the reasoning behind each. Manual QA
+against a real Docker build caught and fixed a genuine nginx
+`add_header`-inheritance bug that would have silently served zero
+security headers on `index.html` and every hashed asset — see that
+feature's own "Manual QA" for the before/after.
 
 ## Phase 8 — Plugin Ecosystem
 

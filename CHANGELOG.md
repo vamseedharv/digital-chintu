@@ -9,6 +9,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Public/remote-access hardening for the web dashboard (`040_Web_App`)
+  — **closes Phase 7 (Clients)**. Resolved its own precondition first:
+  not a second web client — `frontend-dashboard/` already is Digital
+  Chintu's one web client (`005_Frontend_Framework`/`007_Dashboard`);
+  reframed as hardening it for reachability beyond a trusted LAN.
+  - Admin login rate limiting (`backend/app/core/rate_limit.py`'s
+    `RateLimiter`, wired into `POST /admin/auth/login` only) — closes
+    `048_Admin_Panel`'s own "no rate limiting on login attempts" gap.
+    `10` attempts per `60`s by default
+    (`ADMIN_LOGIN_RATE_LIMIT_MAX_ATTEMPTS`/
+    `ADMIN_LOGIN_RATE_LIMIT_WINDOW_SECONDS`), a successful login resets
+    the window.
+  - Baseline security response headers
+    (`backend/app/core/security_headers.py`'s
+    `SecurityHeadersMiddleware`, and the same headers added to
+    `frontend-dashboard/nginx.conf`): `X-Content-Type-Options`,
+    `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`.
+    Deliberately no `Strict-Transport-Security` or
+    `Content-Security-Policy` — see the feature doc's "Non-goals".
+  - WebSocket handshake origin check
+    (`backend/app/core/ws_origin.py`) for `/ws/conversation` and
+    `/ws/notifications` — `CORSMiddleware` never covered the WebSocket
+    upgrade at all, so both sockets were previously reachable from any
+    origin regardless of `CORS_ORIGINS`; now reuses the same allow-list
+    REST already enforces.
+  - `nginx.conf` also gained gzip for text assets and split
+    cache-control (`no-cache` on `index.html`, a 1-year immutable
+    cache on Vite's content-hashed assets). **Manual QA against a real
+    Docker build caught and fixed a genuine bug**: nginx's `add_header`
+    doesn't merge with a parent block's `add_header` set once a child
+    `location` declares its own, so the first draft silently served
+    zero security headers on `index.html` and every hashed asset.
+  - 24 new backend tests (unit + integration); full existing backend
+    suite re-run and confirmed still green. No backend/frontend
+    application code changed beyond the new middleware/config — every
+    existing dashboard feature verified unaffected.
+
 - Android client (`039_Android_App`) — the first mobile client, React
   Native (TypeScript, bare `@react-native-community/cli`), consuming
   `038_Mobile_API`'s contract. Resolves `frontend-mobile/`'s long-open

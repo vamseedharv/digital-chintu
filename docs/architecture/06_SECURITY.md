@@ -7,7 +7,10 @@ implemented — see "Sandboxed file access" below. A minimal, single-
 credential admin panel auth gate is now implemented — see "Admin panel
 authentication" below — but no repo-wide authentication/authorization
 exists yet (every other endpoint remains unauthenticated; nothing today
-requires a user account).
+requires a user account). `040_Web_App` closed the admin login's own
+missing rate limiting and added baseline security response headers plus
+a WebSocket origin check — see "Public/remote access hardening
+(040_Web_App)" below.
 
 ## Decisions made so far
 
@@ -328,11 +331,12 @@ to `037_User_Profiles`.
 
 ### What this does not cover
 
-No rate limiting on login attempts, no account lockout, no audit log —
-documented honestly as accepted limitations for a first version (see
-the still-open items below), not silently absent. Every other
-`/api/v1` endpoint remains exactly as unauthenticated as before this
-feature; only `GET /api/v1/admin/overview` is gated.
+No account lockout, no audit log — documented honestly as accepted
+limitations for a first version (see the still-open items below), not
+silently absent. Every other `/api/v1` endpoint remains exactly as
+unauthenticated as before this feature; only `GET /api/v1/admin/overview`
+is gated. **Rate limiting on login attempts is now closed** — see
+"Public/remote access hardening (`040_Web_App`)" below.
 
 ### Testing
 
@@ -345,6 +349,39 @@ garbage cookie, a session id genuinely issued by a *different*
 and calling the protected route with any cookie while the panel isn't
 configured at all — all confirmed rejected with `401`.
 
+## Public/remote access hardening (`040_Web_App`)
+
+`040_Web_App` reviewed this app's reachability beyond a trusted LAN and
+closed three concrete gaps — see
+[docs/features/040_Web_App.md](../features/040_Web_App.md) for the full
+"why", including its own "Precondition check" establishing that this
+feature hardens the existing dashboard (`frontend-dashboard/`) rather
+than building a second one.
+
+- **Admin login rate limiting** (`app/core/rate_limit.py`'s
+  `RateLimiter`, wired into `POST /admin/auth/login` only) — closes the
+  "no rate limiting on login attempts" half of `048_Admin_Panel`'s own
+  "What this does not cover" above. Fixed-window, per-client-IP,
+  `ADMIN_LOGIN_RATE_LIMIT_MAX_ATTEMPTS`/`ADMIN_LOGIN_RATE_LIMIT_WINDOW_SECONDS`
+  (env-only, default `10`/`60s`). Deliberately scoped to this one
+  endpoint, not a blanket limiter across `/api/v1` — see that feature's
+  own "Non-goals" for why a general-purpose limiter was rejected.
+- **Baseline security response headers**
+  (`app/core/security_headers.py`'s `SecurityHeadersMiddleware`, and
+  the mirrored headers in `frontend-dashboard/nginx.conf`):
+  `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
+  `Permissions-Policy`. Deliberately **no** `Strict-Transport-Security`
+  and **no** `Content-Security-Policy` — see that feature's own
+  "Non-goals" for why each is still an honest, open gap rather than a
+  guess.
+- **WebSocket origin check** (`app/core/ws_origin.py`'s
+  `is_allowed_ws_origin`, wired into both `/ws/conversation` and
+  `/ws/notifications`) — `CORSMiddleware` never covered the WebSocket
+  handshake at all; both sockets were previously reachable, and would
+  push live data, from any origin regardless of `CORS_ORIGINS`. Reuses
+  the exact same allow-list REST already enforces, rather than a second
+  origin policy.
+
 ## Not implemented yet
 
 - No repo-wide authentication/authorization — everything under
@@ -352,12 +389,17 @@ configured at all — all confirmed rejected with `401`.
   `GET /api/v1/admin/overview` (see "Admin panel authentication"
   above). Add this more broadly before any *other* feature exposes
   sensitive data or write operations — `037_User_Profiles` is where
-  real multi-user accounts/roles are expected to land.
-- No rate limiting, no HTTPS termination (expected to be handled by
-  whatever reverse proxy sits in front of this in a real deployment — not
-  yet documented here since no deployment guide beyond Docker Compose exists).
-  This also means `048_Admin_Panel`'s login endpoint has no brute-force
-  protection yet — see that section's own "What this does not cover".
+  real multi-user accounts/roles are expected to land. `040_Web_App`
+  deliberately did not pull this forward — see that feature's own
+  "Non-goals".
+- No HTTPS termination, no `Strict-Transport-Security`, no
+  `Content-Security-Policy` — expected to be handled by whatever
+  reverse proxy sits in front of this in a real deployment; see
+  `docs/architecture/07_DEPLOYMENT.md`'s "Exposing beyond your LAN".
+- No account lockout, no audit log for the admin panel — see "Admin
+  panel authentication"'s own "What this does not cover" above.
+- No general-purpose rate limiting across `/api/v1` — only the admin
+  login endpoint has one; see "Public/remote access hardening" above.
 - No dependency-vulnerability scanning wired into CI yet (see [BACKLOG.md](../../BACKLOG.md)).
 
 Revisit this document as soon as the first feature introduces user

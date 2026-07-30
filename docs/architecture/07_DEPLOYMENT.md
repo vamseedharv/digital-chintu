@@ -213,6 +213,37 @@ a voice's own `MODEL_CARD` before using anything other than the default.
 - [piper-tts on PyPI](https://pypi.org/project/piper-tts/)
 - [rhasspy/piper-voices (Hugging Face)](https://huggingface.co/rhasspy/piper-voices)
 
+## Exposing beyond your LAN (`040_Web_App`)
+
+This app's default posture assumes a trusted LAN — most `/api/v1`
+endpoints are unauthenticated by design (see
+[06_SECURITY.md](06_SECURITY.md)'s "Not implemented yet"), and neither
+service terminates TLS itself. `040_Web_App` hardened what's reasonable
+to hardening *without* pretending this is production-ready for the open
+internet:
+
+- Both the backend (`SecurityHeadersMiddleware`) and the dashboard's
+  own `nginx.conf` now send baseline security headers
+  (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
+  `Permissions-Policy`) and the admin login endpoint is rate-limited —
+  see `06_SECURITY.md`'s "Public/remote access hardening" for the full
+  list.
+- **TLS is still your responsibility.** Put a reverse proxy (nginx,
+  Caddy, Traefik) in front of both services, terminate TLS there, and
+  add `Strict-Transport-Security` at that layer — this app deliberately
+  never asserts HSTS itself (see `06_SECURITY.md`), since it can't tell
+  whether it's being served over plain HTTP or already-terminated TLS.
+- **Restrict `/api/v1/admin/*` at the proxy layer (or don't expose it
+  at all) until `037_User_Profiles` lands.** The admin panel's rate
+  limiter slows brute force; it does not replace real authentication
+  for a household-wide, single-shared-password gate reachable from the
+  open internet. A VPN, an IP allow-list, or basic-auth at the reverse
+  proxy in front of just that path are all reasonable stopgaps.
+- Every other `/api/v1` endpoint (reminders, todos, notes, etc.)
+  remains completely unauthenticated — treat exposing this backend
+  beyond a network you trust as exposing that data to anyone who can
+  reach it, full stop, until `037_User_Profiles` exists.
+
 ## Not yet implemented
 
 - No CI/CD pipeline publishes images or deploys anywhere — `.github/workflows/ci.yml`
