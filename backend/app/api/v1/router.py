@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     admin,
     alarms,
+    auth,
     calendar,
     config,
     context,
@@ -27,6 +28,7 @@ from app.api.v1.endpoints import (
     stt,
     todos,
     tts,
+    users,
     wake_word,
     weather,
     youtube,
@@ -60,3 +62,5 @@ api_router.include_router(files.router, tags=["files"])
 api_router.include_router(media.router, tags=["media"])
 api_router.include_router(notifications.router, tags=["notifications"])
 api_router.include_router(admin.router, tags=["admin"])
+api_router.include_router(auth.router, tags=["auth"])
+api_router.include_router(users.router, tags=["users"])

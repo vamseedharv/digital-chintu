@@ -5,24 +5,23 @@ this app's other per-process state — a backend restart requiring every
 admin session to re-authenticate is expected, accepted behavior, not a
 gap. See docs/features/048_Admin_Panel.md's "Auth scope decision".
 
-No background sweep task: expired sessions are purged lazily, on the
-next `login`/`validate` call — same "don't introduce a scheduled job a
-feature doesn't yet need to prove itself" stance `SessionMemoryService`
-already documents for its own eviction.
+Session bookkeeping itself is delegated to `app/core/sessions.py`'s
+`InMemorySessionStore` (037_User_Profiles) — the same mechanism
+`UserAuthService` uses for real per-user accounts, so this app has one
+session implementation, not two. This class's own public contract
+(`available`/`login`/`logout`/`validate`) is unchanged from before that
+extraction; `ADMIN_PASSWORD` remains the single, env-only credential
+model 048 deliberately chose to keep separate from household user
+profiles — see 037's own "Architecture decision" for why unifying the
+*mechanism* without unifying the *credential model* is the right line.
 """
 
 import hmac
-import secrets
 from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
+from app.core.sessions import InMemorySessionStore
 from app.domain.admin_auth import AdminAuthUnavailable, InvalidAdminCredentials
-
-
-@dataclass
-class _SessionState:
-    expires_at: datetime
 
 
 class AdminAuthService:
@@ -44,9 +43,13 @@ class AdminAuthService:
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._admin_password = admin_password
-        self._ttl = timedelta(seconds=session_ttl_seconds)
-        self._clock = clock
-        self._sessions: dict[str, _SessionState] = {}
+        # Payload type is `bool` (always `True`), not `None` — `get()`
+        # needs to unambiguously distinguish "no such session" from "a
+        # real session whose payload happens to be None", and admin auth
+        # has no real payload to carry beyond "this session is valid".
+        self._sessions: InMemorySessionStore[bool] = InMemorySessionStore(
+            ttl_seconds=session_ttl_seconds, clock=clock
+        )
 
     @property
     def available(self) -> bool:
@@ -64,13 +67,10 @@ class AdminAuthService:
         # time.
         if not hmac.compare_digest(password, self._admin_password):
             raise InvalidAdminCredentials("Incorrect password")
-        self._evict_expired()
-        session_id = secrets.token_urlsafe(32)
-        self._sessions[session_id] = _SessionState(expires_at=self._clock() + self._ttl)
-        return session_id
+        return self._sessions.create(True)
 
     def logout(self, session_id: str) -> None:
-        self._sessions.pop(session_id, None)
+        self._sessions.destroy(session_id)
 
     def validate(self, session_id: str | None) -> bool:
         """`True` if `session_id` names a real, unexpired session —
@@ -78,19 +78,4 @@ class AdminAuthService:
         `None`, an unknown id, or an expired one; never raises, so a
         caller can use this directly as an auth gate without its own
         try/except."""
-        if session_id is None:
-            return False
-        self._evict_expired()
-        state = self._sessions.get(session_id)
-        if state is None:
-            return False
-        state.expires_at = self._clock() + self._ttl
-        return True
-
-    def _evict_expired(self) -> None:
-        now = self._clock()
-        expired = [
-            session_id for session_id, state in self._sessions.items() if state.expires_at <= now
-        ]
-        for session_id in expired:
-            del self._sessions[session_id]
+        return self._sessions.get(session_id) is not None

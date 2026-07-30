@@ -19,6 +19,15 @@ access token is a Secret too, same reasoning as `023_Weather`'s API key
 (plugins/home-assistant/router.py), the first Secret write endpoint
 owned by a plugin rather than a core feature module.
 
+`037_User_Profiles` extends `GET /settings` (only) to optionally overlay
+the current household member's own personal overrides
+(theme/tts_voice/default_language) on top of the values below, when a
+valid user session is present — see `get_settings_endpoint`'s own
+docstring. `PATCH /settings` is unaffected: it remains strictly
+household-wide, exactly as before that feature; a user's personal
+overrides are written via `PUT /api/v1/users/me/settings`
+(app/api/v1/endpoints/users.py) instead.
+
 `google_calendar_ics_url` was the first setting that's genuinely
 *clearable* — every other field's `None` in `SettingsUpdate` means "don't
 change this", but disconnecting a calendar is a real, intentional action.
@@ -35,12 +44,18 @@ same `_from_body` technique.
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 
-from app.api.v1.deps import get_settings_service
+from app.api.v1.deps import (
+    get_current_user_optional,
+    get_settings_service,
+    get_user_settings_service,
+)
 from app.core.config import SttModel, Theme, WakeWordModel
 from app.core.validation import validate_language_tag, validate_short_text
 from app.domain.dashboard_layout import DASHBOARD_WIDGET_IDS, DashboardWidgetLayoutItem
 from app.domain.settings import EffectiveSettings
+from app.domain.users import User
 from app.services.settings_service import SettingsService
+from app.services.user_settings_service import UserSettingsService
 
 router = APIRouter()
 
@@ -245,8 +260,20 @@ def _to_response(effective: EffectiveSettings) -> SettingsResponse:
 @router.get("/settings", response_model=SettingsResponse)
 def get_settings_endpoint(
     service: SettingsService = Depends(get_settings_service),
+    current_user: User | None = Depends(get_current_user_optional),
+    user_settings_service: UserSettingsService = Depends(get_user_settings_service),
 ) -> SettingsResponse:
-    return _to_response(service.get_effective_settings())
+    """`037_User_Profiles`: when a valid user session is present (cookie
+    or bearer token), the household-wide effective settings are
+    transparently overlaid with that user's own personal overrides
+    (theme/TTS voice/language — see UserSettingsService.apply_overrides)
+    before being returned. An unauthenticated caller sees exactly the
+    same household-wide response this endpoint always returned — this
+    is purely additive, not a contract change."""
+    effective = service.get_effective_settings()
+    if current_user is not None:
+        effective = user_settings_service.apply_overrides(effective, current_user.id)
+    return _to_response(effective)
 
 
 @router.patch("/settings", response_model=SettingsResponse)

@@ -3,8 +3,10 @@
 from fastapi import Cookie, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from app.core.sessions import InMemorySessionStore
 from app.db.session import get_db
 from app.domain.secrets import Encryptor
+from app.domain.users import User
 from app.repositories.alarm_repository import AlarmRepository
 from app.repositories.context_memory_repository import ContextMemoryRepository
 from app.repositories.note_repository import NoteRepository
@@ -15,6 +17,8 @@ from app.repositories.secrets_repository import SecretsRepository
 from app.repositories.settings_repository import SettingsRepository
 from app.repositories.shopping_item_repository import ShoppingItemRepository
 from app.repositories.todo_repository import TodoRepository
+from app.repositories.user_repository import UserRepository
+from app.repositories.user_settings_repository import UserSettingsRepository
 from app.services.admin_auth_service import AdminAuthService
 from app.services.alarm_service import AlarmService
 from app.services.context_memory_service import ContextMemoryService
@@ -26,10 +30,17 @@ from app.services.secrets_service import SecretsService
 from app.services.settings_service import SettingsService
 from app.services.shopping_list_service import ShoppingListService
 from app.services.todo_service import TodoService
+from app.services.user_auth_service import UserAuthService
+from app.services.user_service import UserService
+from app.services.user_settings_service import UserSettingsService
 
 
 def get_settings_service(db: Session = Depends(get_db)) -> SettingsService:
     return SettingsService(SettingsRepository(db))
+
+
+def get_user_settings_service(db: Session = Depends(get_db)) -> UserSettingsService:
+    return UserSettingsService(UserSettingsRepository(db))
 
 
 def get_context_memory_service(db: Session = Depends(get_db)) -> ContextMemoryService:
@@ -62,6 +73,22 @@ def get_note_service(db: Session = Depends(get_db)) -> NoteService:
 
 def get_push_device_service(db: Session = Depends(get_db)) -> PushDeviceService:
     return PushDeviceService(PushDeviceRepository(db))
+
+
+def get_user_service(db: Session = Depends(get_db)) -> UserService:
+    return UserService(UserRepository(db), UserSettingsRepository(db))
+
+
+def get_user_auth_service(request: Request, db: Session = Depends(get_db)) -> UserAuthService:
+    """Combines a per-request DB dependency (like every other
+    `get_*_service` here) with `app.state.user_session_store` — the one
+    long-lived, in-memory session store shared by every request, the
+    same "cheap singleton on app.state, read fresh via request.app.state
+    so tests can swap it after create_app()" pattern
+    `get_secrets_service`'s own `secret_encryptor` already established
+    for a different startup-constructed singleton."""
+    sessions: InMemorySessionStore[int] = request.app.state.user_session_store
+    return UserAuthService(UserRepository(db), sessions)
 
 
 def extract_bearer_token(authorization_header: str | None) -> str | None:
@@ -101,11 +128,46 @@ def require_admin_session(
     exact same `AdminAuthService.validate()`, so a session issued via one
     transport works identically through the other."""
     service: AdminAuthService = request.app.state.admin_auth_service
-    session_id = chintu_admin_session or extract_bearer_token(
-        request.headers.get("authorization")
-    )
+    session_id = chintu_admin_session or extract_bearer_token(request.headers.get("authorization"))
     if not service.validate(session_id):
         raise HTTPException(status_code=401, detail="Admin session required")
+
+
+def get_current_user_optional(
+    request: Request,
+    chintu_user_session: str | None = Cookie(default=None),
+    service: UserAuthService = Depends(get_user_auth_service),
+) -> User | None:
+    """`None` for a missing, unknown, or expired session — never raises.
+    Used where a route's behavior should *adapt* to an active profile
+    without *requiring* one (037_User_Profiles) — currently just
+    `GET /api/v1/settings`, which layers the current user's personal
+    overrides on top of the household defaults when one is present, and
+    behaves exactly as it did before this feature otherwise. Accepts
+    either the cookie or a bearer token, same dual-transport support
+    `require_admin_session`/`require_user_session` already give."""
+    session_id = chintu_user_session or extract_bearer_token(request.headers.get("authorization"))
+    return service.get_current_user(session_id)
+
+
+def require_user_session(
+    request: Request,
+    chintu_user_session: str | None = Cookie(default=None),
+    service: UserAuthService = Depends(get_user_auth_service),
+) -> User:
+    """Gate for every route that needs to act *as* a specific household
+    member (037_User_Profiles) — `PATCH`/`DELETE /api/v1/users/me`,
+    `PUT /api/v1/users/me/settings`. `401` for a missing, unknown, or
+    expired session, indistinguishable from each other, the same
+    "nothing about *why* it failed is leaked" principle
+    `require_admin_session` already established. Unlike that gate, this
+    one returns the resolved `User` itself (not just validating a bool)
+    so a route handler can read `current_user.id` directly."""
+    session_id = chintu_user_session or extract_bearer_token(request.headers.get("authorization"))
+    user = service.get_current_user(session_id)
+    if user is None:
+        raise HTTPException(status_code=401, detail="User session required")
+    return user
 
 
 def get_secrets_service(request: Request, db: Session = Depends(get_db)) -> SecretsService:

@@ -447,6 +447,17 @@ class Settings(BaseSettings):
         default=500 * 1024 * 1024, ge=1, le=10 * 1024 * 1024 * 1024
     )
 
+    # Household user profiles (037_User_Profiles) — real per-account
+    # sessions, a separate credential model from `admin_password` above
+    # (see that feature's own "Architecture decision" for why the two
+    # stay distinct while sharing the same underlying session mechanism,
+    # app/core/sessions.py's InMemorySessionStore). Longer default than
+    # `admin_session_ttl_seconds` (7 days vs. 12 hours) — a household
+    # member's own dashboard profile is meant to stay signed in like a
+    # personal device, not require re-authenticating every session the
+    # way an operator's admin access reasonably should.
+    user_session_ttl_seconds: int = Field(default=604800, ge=60, le=2592000)
+
     plugins_dir: str = "../plugins"
     # Comma-separated allow-list of plugin slugs. Empty/unset means "every
     # discovered plugin is enabled" — deliberately not deny-by-default like

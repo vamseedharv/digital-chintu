@@ -290,3 +290,62 @@ class PushDeviceModel(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=lambda: datetime.now(UTC)
     )
+
+
+class UserModel(Base):
+    """A single household member's profile (037_User_Profiles) — the
+    eleventh real table, and the first to hold a real credential of its
+    own (`password_hash`, never plaintext — see
+    app/core/security/password_hashing.py). `username` is a natural,
+    caller-chosen unique key (case-sensitive), enforced by a unique
+    constraint rather than being the primary key itself — a surrogate
+    integer `id` is what every other table (`ReminderModel` onward)
+    references a row by, and username needs to stay renamable in a
+    future feature without that being a primary-key change. No foreign
+    key from `UserSettingModel.user_id` to this table's `id` — same "no
+    foreign keys yet" convention every other table in this app already
+    accepts (see docs/architecture/03_DATABASE_DESIGN.md's own "Not
+    implemented yet"); `UserService.delete_user()` cleans up a deleted
+    user's `user_settings` rows itself, at the application layer.
+    """
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    avatar_color: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+
+class UserSettingModel(Base):
+    """A single overridden setting for one household member
+    (037_User_Profiles) — the twelfth real table, and the second
+    composite-primary-key table after `UserSettingModel`'s own sibling
+    concept, `SettingModel` (which this mirrors field-for-field, scoped
+    by `user_id`). `key` matches a `UserSettingKey`
+    (app/domain/user_settings.py) — a small, fixed set (theme, TTS
+    voice, language), not every `SettingKey`; see that module's own
+    docstring for why only those three are personally overridable.
+    """
+
+    __tablename__ = "user_settings"
+
+    user_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )

@@ -29,6 +29,7 @@ from app.core.scheduler import scheduler
 from app.core.search.searxng_provider import SearxngSearchProvider
 from app.core.secrets.fernet_encryptor import FernetEncryptor
 from app.core.security_headers import SecurityHeadersMiddleware
+from app.core.sessions import InMemorySessionStore
 from app.core.spotify.spotify_provider import SpotifyApiProvider
 from app.core.voice.conversation import ConversationRuntime
 from app.core.voice.runtime import WakeWordRuntime
@@ -406,9 +407,7 @@ def create_app() -> FastAPI:
         try:
             secret_encryptor = FernetEncryptor(settings.secret_encryption_key)
         except EncryptionError:
-            logger.exception(
-                "SECRET_ENCRYPTION_KEY is invalid; secret storage will be unavailable"
-            )
+            logger.exception("SECRET_ENCRYPTION_KEY is invalid; secret storage will be unavailable")
     app.state.secret_encryptor = secret_encryptor
 
     # Weather (023_Weather). Same "no lifecycle to start/stop" reasoning
@@ -519,9 +518,7 @@ def create_app() -> FastAPI:
     # pool, never a stale reference.
     app.state.backup_service = BackupService(
         database_url=settings.database_url,
-        file_manager_root=Path(settings.file_manager_root)
-        if settings.file_manager_root
-        else None,
+        file_manager_root=Path(settings.file_manager_root) if settings.file_manager_root else None,
         dispose_engine=engine.dispose,
     )
 
@@ -543,6 +540,22 @@ def create_app() -> FastAPI:
     app.state.admin_login_rate_limiter = RateLimiter(
         max_requests=settings.admin_login_rate_limit_max_attempts,
         window_seconds=settings.admin_login_rate_limit_window_seconds,
+    )
+
+    # Household user profiles (037_User_Profiles) — a second, in-memory
+    # session store (payload: the logged-in user's id), same mechanism
+    # as admin_auth_service above (app/core/sessions.py's
+    # InMemorySessionStore) but a separate instance/namespace: a user
+    # session and an admin session are deliberately different credential
+    # models (see that feature's own "Architecture decision"). Always
+    # constructed (unlike admin_auth_service, there's no "unconfigured"
+    # state — household accounts are DB-backed, not gated by an env var;
+    # POST /api/v1/users is the open bootstrap path for the first
+    # profile). UserAuthService itself is constructed fresh per-request
+    # (see app/api/v1/deps.py's get_user_auth_service) around this one
+    # long-lived store.
+    app.state.user_session_store = InMemorySessionStore[int](
+        ttl_seconds=settings.user_session_ttl_seconds
     )
 
     # Registration only stores callables — no DB access happens here either,
