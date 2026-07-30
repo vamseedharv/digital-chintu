@@ -49,6 +49,15 @@ translate-domain-errors-to-HTTP-status job for this module.
 `app/services/log_service.py` does the actual file reading/parsing;
 `set_level()` is process-lifetime only, not persisted (see that
 service's own docstring).
+
+`044_Monitoring` adds `GET /admin/metrics` — a snapshot of request/error
+rates from `app/core/metrics.py`'s `MetricsCollector`, the same
+in-memory/process-lifetime posture as `LogService.set_level()` above.
+Unlike `GET /health/detailed` (public, since an external monitor needs
+to reach it without credentials), this is admin-gated: the brief's own
+wording ("surfaced in the Admin Panel") frames it as a dashboard
+concern, mirroring `/admin/overview`'s own posture rather than
+`/health`'s.
 """
 
 from datetime import datetime
@@ -68,6 +77,7 @@ from pydantic import BaseModel
 
 from app.api.v1.deps import extract_bearer_token, get_settings_service, require_admin_session
 from app.core.config import Environment, get_settings
+from app.core.metrics import MetricsCollector
 from app.core.plugins import DiscoveredPlugin
 from app.core.rate_limit import RateLimiter
 from app.domain.admin_auth import AdminAuthUnavailable, InvalidAdminCredentials
@@ -174,6 +184,17 @@ class LogLevelResponse(BaseModel):
 
 class LogLevelUpdate(BaseModel):
     level: str
+
+
+class AdminMetricsResponse(BaseModel):
+    uptime_seconds: float
+    requests_total: int
+    requests_by_status_class: dict[str, int]
+    errors_total: int
+    error_rate: float
+    requests_per_minute: float
+    errors_per_minute: float
+    window_seconds: float
 
 
 def _to_log_entry_response(entry: LogEntry) -> LogEntryResponse:
@@ -405,3 +426,23 @@ def update_admin_log_level(request: Request, body: LogLevelUpdate) -> LogLevelRe
     except InvalidLogLevel as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return LogLevelResponse(level=service.get_level())
+
+
+@router.get(
+    "/admin/metrics",
+    response_model=AdminMetricsResponse,
+    dependencies=[Depends(require_admin_session)],
+)
+def get_admin_metrics(request: Request) -> AdminMetricsResponse:
+    metrics_collector: MetricsCollector = request.app.state.metrics_collector
+    snapshot = metrics_collector.snapshot()
+    return AdminMetricsResponse(
+        uptime_seconds=snapshot.uptime_seconds,
+        requests_total=snapshot.requests_total,
+        requests_by_status_class=snapshot.requests_by_status_class,
+        errors_total=snapshot.errors_total,
+        error_rate=snapshot.error_rate,
+        requests_per_minute=snapshot.requests_per_minute,
+        errors_per_minute=snapshot.errors_per_minute,
+        window_seconds=snapshot.window_seconds,
+    )

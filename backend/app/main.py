@@ -17,6 +17,7 @@ from app.core.config import get_settings
 from app.core.files.local_directory_provider import LocalDirectoryFileProvider
 from app.core.intent.runtime import IntentRouterRuntime
 from app.core.logging import configure_logging
+from app.core.metrics import MetricsCollector
 from app.core.news.rss_provider import RssNewsProvider
 from app.core.notifications.alarm_sink import AlarmNotificationSink
 from app.core.notifications.broadcaster import NotificationBroadcaster
@@ -38,7 +39,7 @@ from app.core.voice.stt_runtime import SttRuntime
 from app.core.voice.tts_runtime import TtsRuntime
 from app.core.weather.openweathermap_provider import OpenWeatherMapProvider
 from app.core.youtube.youtube_data_api_provider import YouTubeDataApiProvider
-from app.db.session import engine, get_db
+from app.db.session import engine, get_db, sqlite_db_path
 from app.domain.secrets import EncryptionError, Encryptor
 from app.domain.shopping import ShoppingItem
 from app.repositories.settings_repository import SettingsRepository
@@ -48,6 +49,7 @@ from app.services.backup_service import BackupService
 from app.services.builtin_intents import register_builtin_intents
 from app.services.calendar_service import CalendarService
 from app.services.file_manager_service import FileManagerService
+from app.services.health_service import HealthService
 from app.services.intent_router_service import IntentRouterService
 from app.services.log_service import LogService
 from app.services.news_service import NewsService
@@ -329,6 +331,13 @@ def create_app() -> FastAPI:
     # added wraps everything" reasoning GZipMiddleware's own comment above
     # already established.
     app.add_middleware(SecurityHeadersMiddleware)
+    # 044_Monitoring: constructed before the middleware below so it can be
+    # passed in directly (dependency injection, not a later app.state
+    # reach-in from inside the middleware) — also stored on app.state so
+    # GET /api/v1/admin/metrics can read the same instance.
+    metrics_collector = MetricsCollector()
+    app.state.metrics_collector = metrics_collector
+
     # 043_Logging: one structured access-log line per request (method,
     # path, status, duration) plus a per-request id every other log line
     # emitted while handling it also picks up (see
@@ -339,7 +348,9 @@ def create_app() -> FastAPI:
     # already established — so its duration measurement covers the full
     # request, including CORS/GZip/security-header processing, and an
     # exception raised by any of those still gets logged with a request id.
-    app.add_middleware(RequestLoggingMiddleware)
+    # 044_Monitoring extends it to also feed metrics_collector — see that
+    # middleware's own docstring.
+    app.add_middleware(RequestLoggingMiddleware, metrics_collector=metrics_collector)
 
     app.include_router(api_router, prefix=settings.api_v1_prefix)
 
@@ -540,6 +551,25 @@ def create_app() -> FastAPI:
     # same "no unconfigured state" posture as backup_service above (the
     # log file always exists once logging is configured).
     app.state.log_service = LogService(log_file_path=Path(settings.log_dir) / "backend.log")
+
+    # 044_Monitoring: backs GET /api/v1/health/detailed. Disk usage is
+    # checked against the directory holding the live SQLite file (the
+    # same path `sqlite_db_path()` already resolves for
+    # BackupService/log rotation) — the single most representative
+    # location for "is this Pi's storage running low," since every
+    # persisted feature in this app (DB, logs, uploaded files under
+    # `file_manager_root`) lives on the same volume in every deployment
+    # target this app supports (native, Docker, Pi). Falls back to the
+    # working directory if `database_url` somehow isn't SQLite (not a
+    # real deployment shape today, but `sqlite_db_path()` itself already
+    # returns `None` in that case, so this mirrors its own contract
+    # rather than assuming SQLite unconditionally).
+    _db_file_path = sqlite_db_path(settings.database_url)
+    app.state.health_service = HealthService(
+        scheduler=scheduler,
+        disk_path=(_db_file_path.parent if _db_file_path else Path(".")),
+        min_disk_free_percent=settings.health_min_disk_free_percent,
+    )
 
     # Admin panel auth (048_Admin_Panel) — a single in-memory session
     # store, same "no lifecycle to start/stop, cheap to construct once"

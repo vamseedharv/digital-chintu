@@ -1,8 +1,10 @@
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
+from typing import cast
 
 import pytest
+from apscheduler.schedulers.base import BaseScheduler
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -14,6 +16,7 @@ from app.db.base import Base
 from app.db.session import get_db
 from app.main import create_app
 from app.services.backup_service import BackupService
+from app.services.health_service import HealthService
 
 
 @pytest.fixture(autouse=True)
@@ -49,6 +52,22 @@ def _isolate_logging(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LOG_DIR", str(log_dir))
 
 
+class _AlwaysRunningScheduler:
+    """`create_app()`'s real `health_service` (044_Monitoring) checks the
+    real, global APScheduler instance's `.running` flag — but this test
+    harness never enters the FastAPI app as an ASGI lifespan context
+    manager (a bare `TestClient(app)`, not `with TestClient(app) as c:`),
+    so `scheduler.start()` never actually runs and `.running` is `False`
+    for the *entire* test suite, in every test file, regardless of this
+    feature. A real, pre-existing gap this feature's own health check was
+    simply the first thing to ever assert against and expose. Overriding
+    the scheduler here — the same class of fix `BackupService`'s own
+    override above already needed for a different construction-time
+    dependency that doesn't naturally go through DI overrides."""
+
+    running = True
+
+
 def make_test_client(app: FastAPI) -> TestClient:
     """Build a TestClient backed by an isolated, in-memory settings
     database, instead of the real DATABASE_URL file. Use this — never a
@@ -69,6 +88,16 @@ def make_test_client(app: FastAPI) -> TestClient:
     test that exercises `/admin/backup` or `/admin/backup/restore` would
     silently violate this function's own "never touch the real database"
     guarantee.
+
+    `app.state.health_service` (044_Monitoring) is replaced for two
+    reasons: `_AlwaysRunningScheduler` above (the scheduler check would
+    otherwise always report unhealthy, in every test, not because of any
+    real bug), and because its disk-space check otherwise reports this
+    *developer's actual machine's* real free disk percentage — genuinely
+    below the default 10% threshold on the machine this was built on,
+    which would make `/health/detailed` flip unhealthy based on host
+    environment rather than the feature's own correctness. Both are real
+    gaps found by running the actual integration tests, not hypothetical.
     """
     engine = create_engine(
         "sqlite:///:memory:",
@@ -92,6 +121,12 @@ def make_test_client(app: FastAPI) -> TestClient:
         database_url=f"sqlite:///{(tmp_dir / 'test.db').as_posix()}",
         file_manager_root=tmp_dir / "files",
         dispose_engine=lambda: None,
+    )
+
+    app.state.health_service = HealthService(
+        scheduler=cast(BaseScheduler, _AlwaysRunningScheduler()),
+        disk_path=tmp_dir,
+        min_disk_free_percent=0.0,
     )
 
     return TestClient(app)

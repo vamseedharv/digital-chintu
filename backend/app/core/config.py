@@ -33,6 +33,7 @@ class WakeWordModel(StrEnum):
     docs/features/031_Voice_Settings.md)."""
 
     ALEXA = "alexa"
+    CHINTU = "chintu"
     HEY_MYCROFT = "hey_mycroft"
     HEY_JARVIS = "hey_jarvis"
     HEY_RHASSPY = "hey_rhasspy"
@@ -77,6 +78,15 @@ class Settings(BaseSettings):
     # `core/logging.py` first existed.
     log_max_bytes: int = Field(default=5 * 1024 * 1024, ge=102_400, le=104_857_600)
     log_backup_count: int = Field(default=3, ge=0, le=20)
+
+    # 044_Monitoring: how much free disk space (as a percentage of total)
+    # GET /api/v1/health/detailed requires before reporting the "disk_space"
+    # dependency check as healthy — a Raspberry Pi's SD card is the deployment
+    # target most likely to run genuinely low, unlike a typical Linux/Docker
+    # host. Env-only deployment knob, same tier as
+    # notification_history_limit/session_memory_max_turns — not a per-user
+    # preference.
+    health_min_disk_free_percent: float = Field(default=10.0, ge=0.0, le=100.0)
 
     # Comma-separated list of allowed CORS origins, e.g. "http://localhost:5173,http://localhost:3000"
     cors_origins: str = "http://localhost:5173"
