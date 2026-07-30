@@ -25,6 +25,7 @@ from app.core.photos.local_directory_provider import LocalDirectoryPhotoProvider
 from app.core.plugins import DiscoveredPlugin, discover_plugins, register_plugins
 from app.core.rate_limit import RateLimiter
 from app.core.reminders.runtime import ReminderRuntime
+from app.core.request_logging import RequestLoggingMiddleware
 from app.core.scheduler import scheduler
 from app.core.search.searxng_provider import SearxngSearchProvider
 from app.core.secrets.fernet_encryptor import FernetEncryptor
@@ -48,6 +49,7 @@ from app.services.builtin_intents import register_builtin_intents
 from app.services.calendar_service import CalendarService
 from app.services.file_manager_service import FileManagerService
 from app.services.intent_router_service import IntentRouterService
+from app.services.log_service import LogService
 from app.services.news_service import NewsService
 from app.services.photo_service import PhotoService
 from app.services.search_service import SearchService
@@ -327,6 +329,17 @@ def create_app() -> FastAPI:
     # added wraps everything" reasoning GZipMiddleware's own comment above
     # already established.
     app.add_middleware(SecurityHeadersMiddleware)
+    # 043_Logging: one structured access-log line per request (method,
+    # path, status, duration) plus a per-request id every other log line
+    # emitted while handling it also picks up (see
+    # app/core/request_logging.py's own docstring for why this isn't a
+    # parallel logging path). Added last so it's the outermost layer —
+    # the same "most recently added wraps everything" reasoning
+    # GZipMiddleware/SecurityHeadersMiddleware's own comments above
+    # already established — so its duration measurement covers the full
+    # request, including CORS/GZip/security-header processing, and an
+    # exception raised by any of those still gets logged with a request id.
+    app.add_middleware(RequestLoggingMiddleware)
 
     app.include_router(api_router, prefix=settings.api_v1_prefix)
 
@@ -521,6 +534,12 @@ def create_app() -> FastAPI:
         file_manager_root=Path(settings.file_manager_root) if settings.file_manager_root else None,
         dispose_engine=engine.dispose,
     )
+
+    # 043_Logging: reads/parses the same rotating file configure_logging()
+    # (called at the top of this function) writes to — always constructed,
+    # same "no unconfigured state" posture as backup_service above (the
+    # log file always exists once logging is configured).
+    app.state.log_service = LogService(log_file_path=Path(settings.log_dir) / "backend.log")
 
     # Admin panel auth (048_Admin_Panel) — a single in-memory session
     # store, same "no lifecycle to start/stop, cheap to construct once"

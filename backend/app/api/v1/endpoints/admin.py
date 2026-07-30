@@ -40,11 +40,30 @@ own brief named as the choice (see that feature doc's own "Trigger
 decision"). All the actual archive-format/restore-safety logic lives in
 `app/services/backup_service.py`; this module's job is the same as
 everywhere else in this file — translate outcomes to HTTP status codes.
+
+`043_Logging` adds `GET /admin/logs` (recent parsed log entries, newest
+first, with an optional `level` filter, plus the process's current
+effective log level) and `PATCH /admin/logs/level` (change that level at
+runtime) — same `require_admin_session` gate, same
+translate-domain-errors-to-HTTP-status job for this module.
+`app/services/log_service.py` does the actual file reading/parsing;
+`set_level()` is process-lifetime only, not persisted (see that
+service's own docstring).
 """
 
 from datetime import datetime
 
-from fastapi import APIRouter, Cookie, Depends, File, HTTPException, Request, Response, UploadFile
+from fastapi import (
+    APIRouter,
+    Cookie,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
 from pydantic import BaseModel
 
 from app.api.v1.deps import extract_bearer_token, get_settings_service, require_admin_session
@@ -53,8 +72,10 @@ from app.core.plugins import DiscoveredPlugin
 from app.core.rate_limit import RateLimiter
 from app.domain.admin_auth import AdminAuthUnavailable, InvalidAdminCredentials
 from app.domain.backup import BackupError, BackupManifest, InvalidBackupArchive, RestoreError
+from app.domain.logs import InvalidLogLevel, LogEntry
 from app.services.admin_auth_service import AdminAuthService
 from app.services.backup_service import BackupService
+from app.services.log_service import LogService
 from app.services.settings_service import SettingsService
 
 router = APIRouter()
@@ -132,6 +153,37 @@ class BackupManifestResponse(BaseModel):
 class BackupRestoreResponse(BaseModel):
     manifest: BackupManifestResponse
     restored_at: datetime
+
+
+class LogEntryResponse(BaseModel):
+    timestamp: str
+    level: str
+    logger_name: str
+    request_id: str
+    message: str
+
+
+class AdminLogsResponse(BaseModel):
+    level: str
+    entries: list[LogEntryResponse]
+
+
+class LogLevelResponse(BaseModel):
+    level: str
+
+
+class LogLevelUpdate(BaseModel):
+    level: str
+
+
+def _to_log_entry_response(entry: LogEntry) -> LogEntryResponse:
+    return LogEntryResponse(
+        timestamp=entry.timestamp,
+        level=entry.level,
+        logger_name=entry.logger_name,
+        request_id=entry.request_id,
+        message=entry.message,
+    )
 
 
 def _to_manifest_response(manifest: BackupManifest) -> BackupManifestResponse:
@@ -318,3 +370,38 @@ async def restore_backup(
     return BackupRestoreResponse(
         manifest=_to_manifest_response(manifest), restored_at=datetime.now()
     )
+
+
+@router.get(
+    "/admin/logs",
+    response_model=AdminLogsResponse,
+    dependencies=[Depends(require_admin_session)],
+)
+def get_admin_logs(
+    request: Request,
+    limit: int = Query(default=200, ge=1, le=1000),
+    level: str | None = Query(default=None),
+) -> AdminLogsResponse:
+    service: LogService = request.app.state.log_service
+    try:
+        entries = service.get_recent_entries(limit=limit, level=level)
+    except InvalidLogLevel as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return AdminLogsResponse(
+        level=service.get_level(),
+        entries=[_to_log_entry_response(entry) for entry in entries],
+    )
+
+
+@router.patch(
+    "/admin/logs/level",
+    response_model=LogLevelResponse,
+    dependencies=[Depends(require_admin_session)],
+)
+def update_admin_log_level(request: Request, body: LogLevelUpdate) -> LogLevelResponse:
+    service: LogService = request.app.state.log_service
+    try:
+        service.set_level(body.level)
+    except InvalidLogLevel as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return LogLevelResponse(level=service.get_level())

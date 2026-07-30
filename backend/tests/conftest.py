@@ -25,6 +25,30 @@ def _clear_settings_cache() -> Iterator[None]:
     get_settings.cache_clear()
 
 
+@pytest.fixture(autouse=True)
+def _isolate_logging(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`configure_logging()` (app/core/logging.py) runs on every
+    `create_app()` call and writes to `settings.log_dir` — without this,
+    the full test suite would append to the developer's real
+    `backend/logs/backend.log` on every run, the same "touches the real
+    developer instance" gap `036_Backup_Restore`'s own test-isolation fix
+    already caught and fixed for `BackupService`. Unlike that fix, no
+    special-case override in `make_test_client()` is needed here:
+    `LogService` (043_Logging) resolves its file path from
+    `settings.log_dir` too, so pointing `LOG_DIR` at a tmp dir isolates
+    both at once.
+
+    Deliberately its own `tempfile.mkdtemp()`, not pytest's own shared
+    per-test `tmp_path` fixture: several existing tests (e.g.
+    tests/integration/test_files_api.py) use `tmp_path` directly as their
+    `FILE_MANAGER_ROOT` and assert its exact directory listing — sharing
+    `tmp_path` here would silently create a `logs/` entry inside that
+    listing and break those assertions. A real collision this feature
+    introduced and caught via `make test`, not a hypothetical."""
+    log_dir = Path(tempfile.mkdtemp(prefix="chintu-test-logs-"))
+    monkeypatch.setenv("LOG_DIR", str(log_dir))
+
+
 def make_test_client(app: FastAPI) -> TestClient:
     """Build a TestClient backed by an isolated, in-memory settings
     database, instead of the real DATABASE_URL file. Use this — never a

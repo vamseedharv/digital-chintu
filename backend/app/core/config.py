@@ -69,6 +69,14 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
     log_dir: str = "logs"
+    # 043_Logging: rotation policy for app/core/logging.py's RotatingFileHandler
+    # — bounded total disk use is the point on Pi-class hardware's limited SD
+    # card storage, not the exact numbers, so both are tunable rather than
+    # hardcoded. Defaults (5MB active file, 3 backups) cap total log storage
+    # at ~20MB, the same footprint this app has run with unconfigured since
+    # `core/logging.py` first existed.
+    log_max_bytes: int = Field(default=5 * 1024 * 1024, ge=102_400, le=104_857_600)
+    log_backup_count: int = Field(default=3, ge=0, le=20)
 
     # Comma-separated list of allowed CORS origins, e.g. "http://localhost:5173,http://localhost:3000"
     cors_origins: str = "http://localhost:5173"
