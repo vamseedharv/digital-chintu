@@ -122,4 +122,27 @@ describe('useHomeAssistant', () => {
       expect.anything(),
     )
   })
+
+  it('calls the domain-wide turn_off service with no entity_id and reloads', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(STATUS_AVAILABLE))
+      .mockResolvedValueOnce(jsonResponse({ entities: [LIGHT_ENTITY] }))
+      .mockResolvedValueOnce({ ok: true, status: 204, json: async () => undefined })
+      .mockResolvedValueOnce(jsonResponse({ entities: [{ ...LIGHT_ENTITY, state: 'off' }] }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { result } = renderHook(() => useHomeAssistant())
+    await waitFor(() => expect(result.current.entitiesState.kind).toBe('success'))
+
+    await act(async () => {
+      await result.current.turnOffAllLights()
+    })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/plugins/home-assistant/services/light/turn_off'),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({}) }),
+    )
+    expect(result.current.turningOffAllLights).toBe(false)
+  })
 })

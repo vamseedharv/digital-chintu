@@ -9,15 +9,26 @@ const PREVIEW_COUNT = 8
 
 // 041_Home_Assistant's dashboard entry point — a read-only preview of
 // the configured instance's entities, with a toggle for light/switch
-// entities (see api/useHomeAssistant.ts's isToggleable). Mirrors
+// entities (see api/useHomeAssistant.ts's isToggleable), plus
+// 042_Device_Control's "Turn off all lights" bulk control. Mirrors
 // FilesWidget's own status+list split, except this widget is backed by
 // a plugin's own router (/api/v1/plugins/home-assistant), not a core
 // endpoint module.
 export function HomeAssistantWidget() {
   const { t } = useTranslation()
-  const { status, entitiesState, togglingEntityId, toggle } = useHomeAssistant()
+  const {
+    status,
+    entitiesState,
+    togglingEntityId,
+    toggle,
+    turningOffAllLights,
+    turnOffAllLights,
+  } = useHomeAssistant()
 
   const unavailable = status.kind === 'success' && !status.data.available
+  const hasLightEntity =
+    entitiesState.kind === 'success' &&
+    (entitiesState.data ?? []).some((entity) => entity.domain === 'light')
 
   return (
     <WidgetCard icon={Home} title={t('dashboard.homeAssistant.title')}>
@@ -71,6 +82,18 @@ export function HomeAssistantWidget() {
             )
           })}
         </ul>
+      )}
+
+      {!unavailable && hasLightEntity && (
+        <AriaButton
+          type="button"
+          variant="ghost"
+          className="mt-3"
+          onClick={() => void turnOffAllLights()}
+          loading={turningOffAllLights}
+        >
+          {t('dashboard.homeAssistant.turnOffAllLights')}
+        </AriaButton>
       )}
     </WidgetCard>
   )

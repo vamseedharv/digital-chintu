@@ -33,6 +33,8 @@ export interface UseHomeAssistantResult {
   entitiesState: HomeAssistantEntitiesState
   togglingEntityId: string | null
   toggle: (entity: HAEntityResponse) => Promise<void>
+  turningOffAllLights: boolean
+  turnOffAllLights: () => Promise<void>
 }
 
 // Mirrors useFileManager.ts's split status/list state shape: a one-shot
@@ -44,6 +46,7 @@ export function useHomeAssistant(): UseHomeAssistantResult {
     kind: 'loading',
   })
   const [togglingEntityId, setTogglingEntityId] = useState<string | null>(null)
+  const [turningOffAllLights, setTurningOffAllLights] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -95,5 +98,27 @@ export function useHomeAssistant(): UseHomeAssistantResult {
     [load],
   )
 
-  return { status, entitiesState, togglingEntityId, toggle }
+  // 042_Device_Control: a domain-wide call (no entity_id) — Home
+  // Assistant's own REST API convention for "every entity registered for
+  // this service", not a client-side loop over each light individually.
+  // Mirrors the voice intent's own "turn off the lights" handler
+  // (plugins/home-assistant/intents.py), same underlying capability.
+  const turnOffAllLights = useCallback(async () => {
+    setTurningOffAllLights(true)
+    try {
+      await callHomeAssistantService('light', 'turn_off')
+      await load()
+    } finally {
+      setTurningOffAllLights(false)
+    }
+  }, [load])
+
+  return {
+    status,
+    entitiesState,
+    togglingEntityId,
+    toggle,
+    turningOffAllLights,
+    turnOffAllLights,
+  }
 }
