@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useSettings } from '../api/useSettings'
 import type { DashboardLayoutItem, SttModel, ThemePreference, WakeWordModel } from '../api/settings'
+import { deleteHomeAssistantToken, setHomeAssistantToken } from '../api/homeAssistant'
 import {
   deleteSpotifyCredentials,
   disconnectSpotify,
@@ -218,6 +219,81 @@ function WeatherApiKeyField() {
       {state.kind === 'error' && (
         <Text role="alert" variant="caption" className="mt-1 text-red-400">
           {t('settings.weatherApiKey.error')}
+        </Text>
+      )}
+    </SettingsRow>
+  )
+}
+
+// The Home Assistant long-lived access token is a Secret, same
+// write-only shape as WeatherApiKeyField above — it pairs with
+// homeassistant_base_url (a plain Setting, handled by handleSubmit like
+// weather_location) the same way weather_api_key pairs with
+// weather_location.
+function HomeAssistantTokenField() {
+  const { t } = useTranslation()
+  const [value, setValue] = useState('')
+  const [state, setState] = useState<ApiKeyFieldState>({ kind: 'idle' })
+
+  async function handleSave() {
+    setState({ kind: 'saving' })
+    try {
+      await setHomeAssistantToken(value)
+      setValue('')
+      setState({ kind: 'saved', action: 'set' })
+    } catch {
+      setState({ kind: 'error' })
+    }
+  }
+
+  async function handleClear() {
+    setState({ kind: 'saving' })
+    try {
+      await deleteHomeAssistantToken()
+      setValue('')
+      setState({ kind: 'saved', action: 'clear' })
+    } catch {
+      setState({ kind: 'error' })
+    }
+  }
+
+  return (
+    <SettingsRow
+      label={t('settings.homeAssistantToken.label')}
+      description={t('settings.homeAssistantToken.description')}
+    >
+      <div className="flex items-center gap-2">
+        <ChipTextInput
+          ariaLabel={t('settings.homeAssistantToken.label')}
+          value={value}
+          onChange={setValue}
+          placeholder={t('settings.homeAssistantToken.placeholder')}
+          maxLength={2000}
+          required={false}
+        />
+        <AriaButton
+          type="button"
+          variant="ghost"
+          onClick={() => void handleSave()}
+          loading={state.kind === 'saving'}
+          disabled={!value.trim()}
+        >
+          {t('settings.homeAssistantToken.save')}
+        </AriaButton>
+        <AriaButton type="button" variant="ghost" onClick={() => void handleClear()}>
+          {t('settings.homeAssistantToken.clear')}
+        </AriaButton>
+      </div>
+      {state.kind === 'saved' && (
+        <Text role="status" variant="caption" className="mt-1">
+          {state.action === 'set'
+            ? t('settings.homeAssistantToken.saved')
+            : t('settings.homeAssistantToken.cleared')}
+        </Text>
+      )}
+      {state.kind === 'error' && (
+        <Text role="alert" variant="caption" className="mt-1 text-red-400">
+          {t('settings.homeAssistantToken.error')}
         </Text>
       )}
     </SettingsRow>
@@ -502,6 +578,7 @@ export function SettingsPage() {
   const [photoFrameEnabledDraft, setPhotoFrameEnabledDraft] = useState(true)
   const [weatherLocationDraft, setWeatherLocationDraft] = useState('')
   const [newsFeedUrlDraft, setNewsFeedUrlDraft] = useState('')
+  const [homeAssistantBaseUrlDraft, setHomeAssistantBaseUrlDraft] = useState('')
   const [dashboardLayoutDraft, setDashboardLayoutDraft] =
     useState<DashboardLayoutItem[]>(DEFAULT_DASHBOARD_LAYOUT)
 
@@ -521,6 +598,7 @@ export function SettingsPage() {
       setPhotoFrameEnabledDraft(state.data.photo_frame_enabled)
       setWeatherLocationDraft(state.data.weather_location ?? '')
       setNewsFeedUrlDraft(state.data.news_feed_url ?? '')
+      setHomeAssistantBaseUrlDraft(state.data.homeassistant_base_url ?? '')
       setDashboardLayoutDraft(state.data.dashboard_layout)
     }
   }, [state])
@@ -530,6 +608,7 @@ export function SettingsPage() {
     const trimmedIcsUrl = icsUrlDraft.trim()
     const trimmedWeatherLocation = weatherLocationDraft.trim()
     const trimmedNewsFeedUrl = newsFeedUrlDraft.trim()
+    const trimmedHomeAssistantBaseUrl = homeAssistantBaseUrlDraft.trim()
     void save({
       app_name: appNameDraft,
       default_theme: themeDraft,
@@ -547,6 +626,7 @@ export function SettingsPage() {
       photo_frame_enabled: photoFrameEnabledDraft,
       weather_location: trimmedWeatherLocation ? trimmedWeatherLocation : null,
       news_feed_url: trimmedNewsFeedUrl ? trimmedNewsFeedUrl : null,
+      homeassistant_base_url: trimmedHomeAssistantBaseUrl ? trimmedHomeAssistantBaseUrl : null,
       dashboard_layout: dashboardLayoutDraft,
     })
   }
@@ -819,6 +899,23 @@ export function SettingsPage() {
                 required={false}
               />
             </SettingsRow>
+
+            <SettingsRow
+              label={t('settings.homeAssistantBaseUrl.label')}
+              description={t('settings.homeAssistantBaseUrl.description')}
+            >
+              <ChipTextInput
+                ariaLabel={t('settings.homeAssistantBaseUrl.label')}
+                value={homeAssistantBaseUrlDraft}
+                onChange={setHomeAssistantBaseUrlDraft}
+                placeholder={t('settings.homeAssistantBaseUrl.placeholder')}
+                maxLength={500}
+                type="url"
+                required={false}
+              />
+            </SettingsRow>
+
+            <HomeAssistantTokenField />
 
             <SpotifySettingsSection />
 

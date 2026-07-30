@@ -58,6 +58,7 @@ const baseSettings: SettingsResponse = {
   photo_frame_enabled: true,
   weather_location: null,
   news_feed_url: null,
+  homeassistant_base_url: null,
   dashboard_layout: DEFAULT_DASHBOARD_LAYOUT,
 }
 
@@ -223,6 +224,7 @@ describe('SettingsPage', () => {
       photo_frame_enabled: true,
       weather_location: null,
       news_feed_url: null,
+      homeassistant_base_url: null,
       dashboard_layout: DEFAULT_DASHBOARD_LAYOUT,
     })
   })
@@ -570,6 +572,155 @@ describe('SettingsPage', () => {
 
     const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({ news_feed_url: null })
+  })
+
+  it('populates the Home Assistant URL field with the fetched settings', async () => {
+    stubSettingsFetch({
+      getSettings: { ...baseSettings, homeassistant_base_url: 'http://ha.local:8123' },
+    })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Home Assistant URL')).toHaveValue('http://ha.local:8123')
+    })
+  })
+
+  it('saves a newly-entered Home Assistant URL', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubSettingsFetch({
+      patchSettings: { ...baseSettings, homeassistant_base_url: 'http://ha.local:8123' },
+    })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.type(screen.getByLabelText('Home Assistant URL'), 'http://ha.local:8123')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = findPatchCall(fetchMock)
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({
+      homeassistant_base_url: 'http://ha.local:8123',
+    })
+  })
+
+  it('clears the Home Assistant URL by saving a blank field as null', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubSettingsFetch({
+      getSettings: { ...baseSettings, homeassistant_base_url: 'http://ha.local:8123' },
+      patchSettings: { ...baseSettings, homeassistant_base_url: null },
+    })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Home Assistant URL')).toHaveValue('http://ha.local:8123')
+    })
+
+    await user.clear(screen.getByLabelText('Home Assistant URL'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = findPatchCall(fetchMock)
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({
+      homeassistant_base_url: null,
+    })
+  })
+
+  it('saves a new Home Assistant access token via its own endpoint, not the settings PATCH', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubSettingsFetch({
+      onOtherCall: (url, init) => {
+        if (url.includes('/api/v1/plugins/home-assistant/token') && init?.method === 'PUT') {
+          return { ok: true, json: async () => ({ configured: true }) }
+        }
+        return undefined
+      },
+    })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.type(screen.getByLabelText('Long-lived access token'), 'super-secret-token')
+    await user.click(screen.getByRole('button', { name: 'Save token' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Token saved.')).toBeInTheDocument()
+    })
+
+    const putCall = findCall(
+      fetchMock,
+      (url, init) => url.includes('/api/v1/plugins/home-assistant/token') && init?.method === 'PUT',
+    )
+    expect(JSON.parse(putCall[1].body as string)).toEqual({ token: 'super-secret-token' })
+    expect(screen.getByLabelText('Long-lived access token')).toHaveValue('')
+  })
+
+  it('clears a configured Home Assistant access token', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubSettingsFetch({
+      onOtherCall: (url, init) => {
+        if (url.includes('/api/v1/plugins/home-assistant/token') && init?.method === 'DELETE') {
+          return { ok: true, json: async () => undefined }
+        }
+        return undefined
+      },
+    })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Clear token' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Token cleared.')).toBeInTheDocument()
+    })
+
+    findCall(
+      fetchMock,
+      (url, init) => url.includes('/api/v1/plugins/home-assistant/token') && init?.method === 'DELETE',
+    )
+  })
+
+  it('shows an error message when saving the Home Assistant token fails', async () => {
+    const user = userEvent.setup()
+    stubSettingsFetch({
+      onOtherCall: (url, init) => {
+        if (url.includes('/api/v1/plugins/home-assistant/token') && init?.method === 'PUT') {
+          return { ok: false, status: 503, json: async () => ({}) }
+        }
+        return undefined
+      },
+    })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Assistant name')).toHaveValue('Chintu')
+    })
+
+    await user.type(screen.getByLabelText('Long-lived access token'), 'super-secret-token')
+    await user.click(screen.getByRole('button', { name: 'Save token' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Could not save the token.')).toBeInTheDocument()
+    })
   })
 
   it('saves a new OpenWeatherMap API key via its own endpoint, not the settings PATCH', async () => {

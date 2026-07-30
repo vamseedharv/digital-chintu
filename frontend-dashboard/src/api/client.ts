@@ -87,6 +87,21 @@ export async function apiPostNoContent(path: string): Promise<void> {
   }
 }
 
+// For POST endpoints that take a body but return 204 No Content (e.g.
+// 041_Home_Assistant's service-call endpoint — a command with
+// parameters, unlike apiPostNoContent's no-argument commands above).
+export async function apiPostNoContentWithBody(path: string, body: unknown): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+
+  if (!response.ok) {
+    throw new ApiError(`Request to ${path} failed`, response.status)
+  }
+}
+
 // For multipart/form-data uploads (035_File_Manager's file upload) —
 // deliberately omits a Content-Type header, unlike the JSON-body helpers
 // above, so the browser sets its own multipart boundary.

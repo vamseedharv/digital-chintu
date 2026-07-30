@@ -6,7 +6,9 @@ import type { TranslationKey } from '../i18n/translations'
 // that same fixed set, since the backend intentionally stays UI-copy-free
 // (it only ever hands back {id, visible} pairs, never a label). The Photo
 // Frame panel is deliberately excluded — see that module's own comment.
-// "files" was appended by 035_File_Manager.
+// "files" was appended by 035_File_Manager. "home_assistant" was
+// appended by 041_Home_Assistant — the first widget contributed by a
+// plugin (plugins/home-assistant), not a core feature.
 export const DASHBOARD_WIDGET_IDS = [
   'health',
   'search',
@@ -23,6 +25,7 @@ export const DASHBOARD_WIDGET_IDS = [
   'now_playing',
   'quick_actions',
   'files',
+  'home_assistant',
 ] as const
 
 export type DashboardWidgetId = (typeof DASHBOARD_WIDGET_IDS)[number]
@@ -56,6 +59,7 @@ export const WIDGET_TITLE_KEY: Record<DashboardWidgetId, TranslationKey> = {
   now_playing: 'dashboard.nowPlaying.title',
   quick_actions: 'dashboard.quickActions.title',
   files: 'dashboard.files.title',
+  home_assistant: 'dashboard.homeAssistant.title',
 }
 
 export function isDashboardWidgetId(value: string): value is DashboardWidgetId {

@@ -39,6 +39,13 @@ export interface SettingsResponse {
   // all, unlike weather_location's API key, since a feed URL isn't a
   // credential.
   news_feed_url: string | null
+  // 041_Home_Assistant: the configured self-hosted instance's base URL,
+  // e.g. "http://homeassistant.local:8123" — the long-lived access
+  // token that pairs with it is deliberately not here (it's a Secret,
+  // set via PUT/DELETE /api/v1/plugins/home-assistant/token — see
+  // ../api/homeAssistant.ts — never a plain Setting round-tripped
+  // through this endpoint), same split as weather_location/api_key.
+  homeassistant_base_url: string | null
   // 030_Dynamic_UI: always the full, reconciled widget set — every known
   // widget id appears exactly once, in display order. See
   // backend/app/domain/dashboard_layout.py's DASHBOARD_WIDGET_IDS.
@@ -72,6 +79,8 @@ export interface SettingsUpdate {
   // Same clearable-to-`null` shape as google_calendar_ics_url above.
   weather_location?: string | null
   news_feed_url?: string | null
+  // Same clearable-to-`null` shape as weather_location/news_feed_url above.
+  homeassistant_base_url?: string | null
   // Omitted (or explicit null) means "leave unchanged" — there's no
   // clearable/disabled state for a layout, only "reset to default",
   // achieved by submitting the full default set back, not a sentinel.

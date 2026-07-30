@@ -5,6 +5,7 @@ import { useSettings } from '../api/useSettings'
 import { AlarmsWidget } from '../components/dashboard/AlarmsWidget'
 import { CalendarWidget } from '../components/dashboard/CalendarWidget'
 import { FilesWidget } from '../components/dashboard/FilesWidget'
+import { HomeAssistantWidget } from '../components/dashboard/HomeAssistantWidget'
 import { NewsWidget } from '../components/dashboard/NewsWidget'
 import { NotesWidget } from '../components/dashboard/NotesWidget'
 import { NowPlayingTile } from '../components/dashboard/NowPlayingTile'
@@ -85,6 +86,8 @@ export function DashboardPage() {
         return <QuickActionsTile />
       case 'files':
         return <FilesWidget />
+      case 'home_assistant':
+        return <HomeAssistantWidget />
     }
   }
 

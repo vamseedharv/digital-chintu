@@ -131,6 +131,13 @@ export const en = {
   'dashboard.files.loadError': 'Could not load files.',
   'dashboard.files.empty': 'This folder is empty.',
   'dashboard.files.open': 'Open',
+  'dashboard.homeAssistant.title': 'Home Assistant',
+  'dashboard.homeAssistant.unavailable':
+    "Home Assistant isn't connected yet — add your instance URL and access token in Settings.",
+  'dashboard.homeAssistant.loadingSrOnly': 'Loading entities…',
+  'dashboard.homeAssistant.loadError': 'Could not load Home Assistant entities.',
+  'dashboard.homeAssistant.empty': 'No entities found.',
+  'dashboard.homeAssistant.toggle': "Toggle '{{name}}'",
   'dashboard.photoFrame.title': 'Photo Frame',
   'dashboard.photoFrame.expand': 'Expand photo frame',
   'dashboard.search.title': 'Search',
@@ -256,6 +263,21 @@ export const en = {
   'settings.newsFeedUrl.description':
     "Any RSS or Atom feed you trust, e.g. a newspaper's own feed — leave blank to disable.",
   'settings.newsFeedUrl.placeholder': 'https://example.com/feed.xml',
+
+  'settings.homeAssistantHeading': 'Home Assistant',
+  'settings.homeAssistantBaseUrl.label': 'Home Assistant URL',
+  'settings.homeAssistantBaseUrl.description':
+    'Your self-hosted instance address, e.g. "http://homeassistant.local:8123" — leave blank to disable.',
+  'settings.homeAssistantBaseUrl.placeholder': 'http://homeassistant.local:8123',
+  'settings.homeAssistantToken.label': 'Long-lived access token',
+  'settings.homeAssistantToken.description':
+    'Create one from your Home Assistant profile page — write-only, never shown again once saved.',
+  'settings.homeAssistantToken.placeholder': 'Paste your access token',
+  'settings.homeAssistantToken.save': 'Save token',
+  'settings.homeAssistantToken.clear': 'Clear token',
+  'settings.homeAssistantToken.saved': 'Token saved.',
+  'settings.homeAssistantToken.cleared': 'Token cleared.',
+  'settings.homeAssistantToken.error': 'Could not save the token.',
 
   'settings.spotify.label': 'Spotify',
   'settings.spotify.description':
@@ -577,6 +599,13 @@ export const es = {
   'dashboard.files.loadError': 'No se pudieron cargar los archivos.',
   'dashboard.files.empty': 'Esta carpeta está vacía.',
   'dashboard.files.open': 'Abrir',
+  'dashboard.homeAssistant.title': 'Home Assistant',
+  'dashboard.homeAssistant.unavailable':
+    'Home Assistant aún no está conectado — añade la URL de tu instancia y el token de acceso en Ajustes.',
+  'dashboard.homeAssistant.loadingSrOnly': 'Cargando entidades…',
+  'dashboard.homeAssistant.loadError': 'No se pudieron cargar las entidades de Home Assistant.',
+  'dashboard.homeAssistant.empty': 'No se encontraron entidades.',
+  'dashboard.homeAssistant.toggle': "Alternar '{{name}}'",
   'dashboard.photoFrame.title': 'Marco de fotos',
   'dashboard.photoFrame.expand': 'Ampliar marco de fotos',
   'dashboard.search.title': 'Buscar',
@@ -703,6 +732,21 @@ export const es = {
   'settings.newsFeedUrl.description':
     'Cualquier feed RSS o Atom de tu confianza, p. ej. el propio feed de un periódico — déjalo en blanco para desactivarlo.',
   'settings.newsFeedUrl.placeholder': 'https://example.com/feed.xml',
+
+  'settings.homeAssistantHeading': 'Home Assistant',
+  'settings.homeAssistantBaseUrl.label': 'URL de Home Assistant',
+  'settings.homeAssistantBaseUrl.description':
+    'La dirección de tu instancia autoalojada, p. ej. "http://homeassistant.local:8123" — déjalo en blanco para desactivarlo.',
+  'settings.homeAssistantBaseUrl.placeholder': 'http://homeassistant.local:8123',
+  'settings.homeAssistantToken.label': 'Token de acceso de larga duración',
+  'settings.homeAssistantToken.description':
+    'Créalo desde la página de tu perfil de Home Assistant — de solo escritura, nunca se vuelve a mostrar una vez guardado.',
+  'settings.homeAssistantToken.placeholder': 'Pega tu token de acceso',
+  'settings.homeAssistantToken.save': 'Guardar token',
+  'settings.homeAssistantToken.clear': 'Borrar token',
+  'settings.homeAssistantToken.saved': 'Token guardado.',
+  'settings.homeAssistantToken.cleared': 'Token borrado.',
+  'settings.homeAssistantToken.error': 'No se pudo guardar el token.',
 
   'settings.spotify.label': 'Spotify',
   'settings.spotify.description':
