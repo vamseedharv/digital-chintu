@@ -515,26 +515,42 @@ haven't started yet.
 
 `038_Mobile_API` is done — see
 [docs/features/038_Mobile_API.md](docs/features/038_Mobile_API.md).
-`039_Android_App`, `040_Web_App` are not started. `frontend-mobile/`'s
-framework (native vs. React Native) still needs to be decided by `039`
-itself — `038` deliberately did not resolve it, per that feature's own
-precondition. `038` reviewed the entire REST/WebSocket surface for
-mobile-specific needs and extended it: `048_Admin_Panel`'s session auth
-now also works over an `Authorization: Bearer` header (not just the
-cookie), a push-notification device registry exists
+`038` reviewed the entire REST/WebSocket surface for mobile-specific
+needs and extended it: `048_Admin_Panel`'s session auth now also works
+over an `Authorization: Bearer` header (not just the cookie), a
+push-notification device registry exists
 (`POST`/`DELETE /api/v1/notifications/devices`, no actual push delivery
 yet — a registry only, mirroring `017_Reminders`'s own
 `LoggingNotificationSink` "honest stub" precedent), and `GZipMiddleware`
 transparently compresses every response for constrained connections.
-`038` is also where the backend's `snake_case` JSON vs. a generated/
-transformed TypeScript client question (see
-[DEPENDENCY_GRAPH.md](DEPENDENCY_GRAPH.md)) was formally revisited and
-resolved: **keep `snake_case`, no generated client yet** — `039`'s own
-framework choice is the actual trigger for reconsidering this (a
-generated *TypeScript* client only pays off if `039` turns out to be
-React Native), and every endpoint already has a real `response_model`
-so FastAPI's `/openapi.json` is ready to be that codegen source the
-moment it's genuinely needed, with zero backend prep work required.
+
+`039_Android_App` is also done — see
+[docs/features/039_Android_App.md](docs/features/039_Android_App.md).
+Resolved `frontend-mobile/`'s long-open native-vs-React-Native question
+(deliberately left to this feature by `038`'s own precondition):
+**React Native, TypeScript, bare `@react-native-community/cli`** — not
+native Kotlin/Jetpack Compose, not Expo — evaluated against
+cross-platform-where-relevant (the app's own "Android, iOS later" plan,
+which only React Native's single codebase actually serves), no-paid-
+services (the bare CLI builds entirely on-machine, unlike Expo's paid-
+tiered EAS cloud build path), and offline-first-where-practical (a wash
+between the two). `frontend-mobile/` is now a real, buildable app —
+Dashboard-equivalent Home screen plus one screen each for Reminders,
+Alarms, Todos, Shopping List, Notes, and a read-only Calendar (Phase 4's
+full productivity set, per the brief's "at minimum" instruction), 51
+tests (Jest + React Native Testing Library), and a real
+`./gradlew assembleDebug` verified with JDK 17 (React Native 0.86's
+Android Gradle Plugin minimum, up from JDK 11 — installed portably,
+user-directory only, specifically to prove the native build actually
+works rather than trusting the JS layer alone). This is also where the
+backend's `snake_case` JSON vs. a generated/transformed TypeScript
+client question (see [DEPENDENCY_GRAPH.md](DEPENDENCY_GRAPH.md)) was
+finally revisited with a real answer available — `039`'s own
+"Casing/client-generation decision, revisited" section keeps
+`snake_case` for now, deliberately not bundling a new codegen pipeline
+into the same change that first proves the native build toolchain
+works; generating a client into the still-empty `shared/` is real,
+now-unblocked follow-up work. `040_Web_App` is not started.
 
 ## Phase 8 — Plugin Ecosystem
 

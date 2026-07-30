@@ -128,6 +128,31 @@ Dev-only:
 | vitest, @vitest/coverage-v8, jsdom | Unit/integration testing |
 | @testing-library/react, @testing-library/jest-dom, @testing-library/user-event | Component testing utilities |
 
+## External — mobile (`frontend-mobile/package.json`)
+
+Added by `039_Android_App` — see that feature's own "Framework decision"
+for why React Native (bare CLI, not Expo) over native Kotlin.
+
+| Package | Purpose |
+|---|---|
+| react, react-native | UI framework (RN 0.86.2, React 19.2.3) |
+| @react-navigation/native, @react-navigation/native-stack, react-native-screens, react-native-safe-area-context | Navigation shell |
+
+Dev-only:
+
+| Package | Purpose |
+|---|---|
+| @react-native-community/cli, @react-native/babel-preset, @react-native/metro-config | Build/dev tooling (the RN equivalent of Vite for the dashboard) |
+| typescript, @react-native/typescript-config | Type-checking |
+| eslint, @react-native/eslint-config, prettier | Linting/formatting |
+| jest, @react-native/jest-preset, react-test-renderer | Unit/integration testing |
+| @testing-library/react-native | Component testing utilities |
+| react-native-dotenv | `.env` → `@env` import, mirrors the dashboard's own `VITE_`-prefixed env var pattern with RN's own babel-based equivalent |
+
+Native, per-platform (not npm packages): the Android Gradle project under
+`frontend-mobile/android/` requires JDK 17 (React Native 0.86's Android
+Gradle Plugin minimum) — see `039_Android_App`'s "Toolchain note".
+
 ## External — E2E (`tests/package.json`)
 
 | Package | Purpose |
@@ -141,34 +166,34 @@ reserved for this but empty. The only coupling is the REST contract itself
 (`GET /api/v1/health`'s JSON shape, hand-copied into
 `frontend-dashboard/src/api/health.ts`'s `HealthResponse` interface).
 
-### `snake_case` JSON vs. a generated/transformed TypeScript client — resolved by `038_Mobile_API`
+### `snake_case` JSON vs. a generated/transformed TypeScript client — resolved by `038_Mobile_API`, confirmed by `039_Android_App`
 
 This item used to say "revisit once a second client exists." `038_Mobile_API`
 is that revisit — see docs/features/038_Mobile_API.md's own "Casing/client-
 generation decision" for the full writeup. Short version: **keep `snake_case`
 JSON, do not introduce a generated/transformed client yet.**
 
-- No second client exists *yet* — `039_Android_App`'s own framework (native
-  vs. React Native) is still explicitly undecided (see that feature's own
-  precondition, deliberately not resolved here — this feature defines the
-  API contract `039`/`040` will consume, not which framework consumes it).
-  An OpenAPI-generated **TypeScript** client is only useful if `039` turns
-  out to be React Native; if it's native (Swift/Kotlin), a TS client is
-  irrelevant to it and this codebase would have built tooling for nothing.
+- A second client now exists — `039_Android_App` resolved
+  `frontend-mobile/`'s framework decision: **React Native (TypeScript)**,
+  not native Kotlin/Jetpack Compose. This is exactly the condition `038`
+  named as the trigger for reconsidering codegen.
 - Every REST endpoint already has a real Pydantic `response_model` (see
   `docs/architecture/04_API_GUIDELINES.md`), so FastAPI's auto-generated
   `/openapi.json` is already a complete, accurate source a codegen tool
   (e.g. `openapi-typescript`, `orval`) could consume the moment it's
-  actually needed — no new backend work would be required to unblock this
-  later, only a frontend-side tooling decision.
-- **The actual trigger, now made concrete**: adopt an OpenAPI-generated
-  TypeScript client only once `039_Android_App` is confirmed to use a
-  TypeScript-capable framework (React Native) — at that point `shared/`
-  finally gets real content (the generated client, consumed by both
-  `frontend-dashboard` and the mobile app), resolving this section's own
-  "reserved but empty" status in the same pass. If `039` goes native, this
-  item stays exactly as it is today (hand-copied `snake_case` interfaces,
-  fine at this scale — see `docs/architecture/02_REPOSITORY_STRUCTURE.md`).
+  actually needed — no new backend work required to unblock this.
+- **`039` still deliberately did not adopt codegen yet** — see that
+  feature's own "Casing/client-generation decision, revisited": bundling a
+  new codegen pipeline into the same change that first proves the native
+  Android build toolchain works (JDK 17, a real `gradlew assembleDebug`)
+  would have conflated two separate risks. `frontend-mobile/src/api/`
+  hand-copies `snake_case` interfaces, matching `frontend-dashboard`'s own
+  convention exactly.
+- **Real, now-unblocked follow-up**: generate an OpenAPI TypeScript client
+  from `/openapi.json` and move it into `shared/` (still reserved, still
+  empty), consumed by both `frontend-dashboard` and `frontend-mobile`. Not
+  scheduled as its own numbered feature yet — tracked here and in
+  `BACKLOG.md` as ready-whenever-picked-up, not blocked on anything else.
 
 ## Not yet covered
 

@@ -153,17 +153,21 @@ priority, not a prerequisite for Phase 2+.
 
 ## Code-level cleanups (low priority, explicitly deferred already)
 
-- [x] Backend JSON responses are `snake_case`; the frontend hand-copies them
+- [x] Backend JSON responses are `snake_case`; both frontends hand-copy them
   verbatim into TypeScript interfaces instead of transforming to
-  `camelCase`. **Revisited by `038_Mobile_API`, decision: keep
-  `snake_case`, don't introduce a generated/transformed client yet** —
-  `039_Android_App`'s framework (native vs. React Native) is still
-  undecided, and a generated *TypeScript* client is only useful if `039`
-  turns out to be React Native. Every endpoint already has a real
-  `response_model`, so FastAPI's `/openapi.json` is ready to be a codegen
-  source the moment `039` actually needs one — no backend work is blocking
-  this. See `docs/features/038_Mobile_API.md`'s "Casing/client-generation
-  decision" and `DEPENDENCY_GRAPH.md`'s own updated note.
+  `camelCase`. **Revisited by `038_Mobile_API`, confirmed by
+  `039_Android_App`, decision: keep `snake_case`, don't introduce a
+  generated/transformed client yet** — `039` resolved `frontend-mobile/`'s
+  framework question (React Native, TypeScript), the exact trigger `038`
+  named, but still deliberately didn't adopt codegen in the same change
+  (see that feature's own "Casing/client-generation decision, revisited").
+  Every endpoint already has a real `response_model`, so FastAPI's
+  `/openapi.json` is ready to be a codegen source whenever it's actually
+  picked up — no backend work is blocking this; generating a client into
+  the still-empty `shared/` is real, unblocked follow-up work, not
+  scheduled as its own numbered feature yet. See
+  `docs/features/039_Android_App.md`'s own decision section and
+  `DEPENDENCY_GRAPH.md`'s updated note.
 - [ ] The backend's pip distribution name (`digital-chintu-backend`) wraps a
   generically-named `app` module — fine in its own venv, would collide if a
   second Python service ever shares one. Not urgent.

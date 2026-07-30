@@ -9,6 +9,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Android client (`039_Android_App`) — the first mobile client, React
+  Native (TypeScript, bare `@react-native-community/cli`), consuming
+  `038_Mobile_API`'s contract. Resolves `frontend-mobile/`'s long-open
+  native-vs-React-Native framework decision, deliberately deferred by
+  `038` to this feature — see `frontend-mobile/README.md`'s "Framework
+  decision" for the full evaluation against cross-platform/no-paid-
+  services/offline-first.
+  - Covers the Dashboard (007) and the full Phase 4 productivity set:
+    Home screen (live assistant name + server reachability + nav grid),
+    Reminders, Alarms, Todos, Shopping List, Notes (with search), and a
+    read-only Calendar (with a "Remind me" shortcut reusing
+    `POST /api/v1/reminders` directly).
+  - `frontend-mobile/src/api/`: a shared typed fetch client
+    distinguishing "server unreachable" from a real HTTP error, plus one
+    hand-copied `snake_case` module per resource — matches
+    `frontend-dashboard`'s own convention; see "Casing/client-generation
+    decision, revisited" below.
+  - `frontend-mobile/src/hooks/`: a shared `useApiResource` loading/
+    ready/error/unreachable state machine, layered by one `use*` hook
+    per resource.
+  - **Confirms the trigger `038_Mobile_API` wrote down for the
+    `snake_case`-vs-generated-TypeScript-client question**
+    (`DEPENDENCY_GRAPH.md`): a TypeScript-capable framework (React
+    Native) is now real, but this feature deliberately still keeps
+    hand-copied interfaces rather than bundling a new codegen pipeline
+    into the same change that first proves the native Android build
+    toolchain works — generating a client into the still-empty
+    `shared/` is real, now-unblocked follow-up work.
+  - Native Android build verified for real: React Native 0.86's Android
+    Gradle Plugin requires JDK 17 (up from 11) — installed portably
+    (user-directory, no admin rights) specifically to run a genuine
+    `./gradlew assembleDebug`, not just trust the JS-layer tests.
+  - 51 new tests (Jest + React Native Testing Library): API client,
+    resource modules, the shared resource hook, and every screen.
+  - `Makefile`'s `lint`/`format`/`test` targets extended to include
+    `frontend-mobile` alongside `backend`/`frontend-dashboard`.
+  - No backend or `frontend-dashboard` files touched — verified both
+    remain fully functional.
+
 - Mobile API review and extensions (`038_Mobile_API`) — the entire
   existing REST/WebSocket surface reviewed specifically for a mobile
   client's needs (auth/session model, push-notification hook point,

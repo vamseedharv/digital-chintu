@@ -40,7 +40,7 @@ frontend-dashboard/    React + TypeScript + Vite + Tailwind web dashboard
   package.json, vite.config.ts, eslint.config.js, tsconfig*.json
   Dockerfile, .dockerignore, nginx.conf, .env.example, README.md
 
-frontend-mobile/       placeholder — Android/iOS framework not yet chosen
+frontend-mobile/       React Native (TypeScript) Android client — see 039_Android_App
 shared/                placeholder — shared client types, populated once needed
 plugins/               placeholder — plugin engine/implementations, not started
 docker/                Docker workflow docs (Dockerfiles live per-service)
@@ -90,15 +90,18 @@ docker-compose.yml     runs backend + frontend-dashboard together
 | Config fields (Python) | `snake_case`, matches env var lowercased | `app_name` ↔ `APP_NAME` |
 
 One current inconsistency to be aware of: the backend's JSON responses use
-`snake_case` keys (e.g. `app_name`) and the frontend's hand-written TypeScript
-interfaces copy that verbatim, rather than transforming to `camelCase`. This
-was revisited (not just "fine at today's scale") by `038_Mobile_API`, now
-that a second client's own feature (`039_Android_App`) exists as a named
-future feature — decision: **keep `snake_case`, no generated/transformed
-client yet**. See `docs/features/038_Mobile_API.md`'s own "Casing/client-
-generation decision" for the full reasoning (short version: `039`'s
-framework, native vs. React Native, is still undecided, and a generated
-*TypeScript* client only pays off if `039` turns out to be React Native —
-every endpoint already has a real `response_model`, so FastAPI's
-`/openapi.json` is ready to be that codegen source the moment it's actually
-needed, with zero backend changes required to unblock it).
+`snake_case` keys (e.g. `app_name`) and both frontends' hand-written
+TypeScript interfaces copy that verbatim, rather than transforming to
+`camelCase`. This was revisited (not just "fine at today's scale") by
+`038_Mobile_API`, then confirmed by `039_Android_App` actually building a
+second client — decision: **keep `snake_case`, no generated/transformed
+client yet**. `039` resolved `frontend-mobile/`'s framework question
+(React Native, TypeScript — see that feature's own "Framework decision"),
+which was `038`'s named trigger for reconsidering this; `039` still chose
+not to introduce codegen in the same change, to avoid conflating it with
+proving the native Android build toolchain works. See
+`docs/features/039_Android_App.md`'s own "Casing/client-generation
+decision, revisited" for the full reasoning — every endpoint already has a
+real `response_model`, so FastAPI's `/openapi.json` is ready to be that
+codegen source the moment it's actually needed, with zero backend changes
+required to unblock it.
