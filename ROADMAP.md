@@ -37,8 +37,10 @@ don't gate Phase 2:
 interface, dynamic router registration) is built — see
 [docs/features/010_Plugin_Framework.md](docs/features/010_Plugin_Framework.md)
 and [docs/architecture/05_PLUGIN_SDK.md](docs/architecture/05_PLUGIN_SDK.md).
-No real plugin exists yet; that's Phase 8 (`041_Home_Assistant`,
-`042_Device_Control`).
+Phase 8's `041_Home_Assistant` has since built the first real, multi-file
+plugin against this contract (and fixed a genuine gap in it along the
+way — see the SDK doc's "Learnings from 041_Home_Assistant");
+`042_Device_Control` remains not started.
 
 ## Phase 2 — Voice Pipeline — ✅ Done
 
@@ -583,8 +585,17 @@ feature's own "Manual QA" for the before/after.
 
 ## Phase 8 — Plugin Ecosystem
 
-`041_Home_Assistant`, `042_Device_Control`. Depends on Phase 1's plugin
-framework actually existing.
+`041_Home_Assistant` is ✅ Done — the first real plugin built against
+Phase 1's extension point (`plugins/home-assistant/`: entities/states/
+service calls via Home Assistant's REST API, config via this app's
+existing Settings/Secrets mechanisms, a dashboard widget, optional/
+disableable). Building it surfaced and fixed a genuine gap in the plugin
+loader itself (multi-file plugins couldn't use relative imports between
+sibling modules) — see
+[docs/features/041_Home_Assistant.md](docs/features/041_Home_Assistant.md)
+and [docs/architecture/05_PLUGIN_SDK.md](docs/architecture/05_PLUGIN_SDK.md)'s
+"Learnings from 041_Home_Assistant". `042_Device_Control` has not
+started — **Phase 8 does not close yet.**
 
 ## Phase 9 — Operations & Release
 

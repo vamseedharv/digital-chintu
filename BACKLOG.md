@@ -11,9 +11,11 @@ section; not dated commitments.
   interface/base class, and a dynamic router-registration hook in
   `backend/app/main.py`'s `create_app()`. Done and implemented — see
   `docs/features/010_Plugin_Framework.md` (Status: Done) and
-  `docs/architecture/05_PLUGIN_SDK.md`. `plugins/` itself still has no real
-  plugin in it; `041_Home_Assistant`/`042_Device_Control` are what will
-  eventually use this.
+  `docs/architecture/05_PLUGIN_SDK.md`. `plugins/home-assistant/`
+  (`041_Home_Assistant`, Status: Done) is now the first real plugin using
+  it — building it fixed a genuine multi-file-plugin import gap in the
+  loader itself (see the SDK doc's "Learnings from 041_Home_Assistant").
+  `042_Device_Control` has not started.
 
 ## Resolved ahead of schedule
 

@@ -4,17 +4,21 @@ Status: **Implemented** (`010_Plugin_Framework`, see
 [docs/features/010_Plugin_Framework.md](../features/010_Plugin_Framework.md)
 for the feature-level spec and Definition of Done). This contract is now
 real code in `backend/app/core/plugins.py`; every design decision below
-reflects what's actually built, not a plan. `plugins/` itself is still
-empty — no real plugin exists yet — this is the extension point
-`041_Home_Assistant`/`042_Device_Control` will use once they start.
+reflects what's actually built, not a plan. `plugins/hello-plugin/` (a
+trivial single-file reference) and `plugins/home-assistant/` (the first
+real, multi-file plugin — see
+[docs/features/041_Home_Assistant.md](../features/041_Home_Assistant.md))
+both exist and are discovered/mounted by the running app.
+`042_Device_Control` has not started.
 
 ## Why, and why now
 
-Today, adding a plugin would mean hand-editing `backend/app/api/v1/router.py`
-directly — there's no seam between core and plugin code. The two features
-that will actually consume this (`041_Home_Assistant`, `042_Device_Control`,
-both Phase 8) are far off, but the extension point has to exist *before*
-either can start, so it's designed now while nothing depends on it yet.
+Before this, adding a plugin would have meant hand-editing
+`backend/app/api/v1/router.py` directly — no seam between core and
+plugin code. Written when Phase 8's two consumers (`041_Home_Assistant`,
+`042_Device_Control`) were still far off, so the extension point could
+exist *before* either started — `041` has since built against it for
+real; see "Learnings from 041_Home_Assistant" below.
 
 ## Design goals
 
@@ -38,8 +42,11 @@ either can start, so it's designed now while nothing depends on it yet.
   app yet (see [01_SYSTEM_ARCHITECTURE.md](01_SYSTEM_ARCHITECTURE.md)'s
   "Known gaps"); add this only when a concrete plugin needs push updates.
 - No frontend/UI extension point — a plugin can serve a REST API; a
-  dashboard surface for plugin-contributed UI is future scope (likely
-  `048_Admin_Panel`), not `010`.
+  dashboard surface for plugin-contributed UI is a hand-written frontend
+  component calling that API directly, the same shape every other
+  dashboard widget uses (confirmed viable in practice by `041`'s own
+  `HomeAssistantWidget`), not a dynamic, backend-declared registration
+  mechanism.
 
 Revisit any of these only when a real, concrete feature needs them — not
 speculatively.
@@ -174,8 +181,86 @@ needing its own tables follows whatever SQLAlchemy/Alembic path core
 features use once the first model is introduced (Phase 4 backlog item), not
 a bespoke plugin-only mechanism.
 
+## Learnings from 041_Home_Assistant
+
+`041_Home_Assistant` is the first plugin to genuinely exercise this
+contract beyond the trivial single-file `hello-plugin` reference — a
+real, multi-file plugin (`domain.py`/`provider.py`/`service.py`/
+`router.py`/`plugin.py`) with real Settings/Secrets integration. Per the
+brief's own instruction, any friction hit here was treated as signal to
+fix the SDK, not work around it in the plugin. One genuine SDK gap was
+found and fixed; three other points of friction were evaluated and
+correctly left as-is. Full narrative in
+[docs/features/041_Home_Assistant.md](../features/041_Home_Assistant.md);
+summarized here as the durable record future plugin authors should read
+first.
+
+1. **Real fix: multi-file plugins couldn't use relative imports.**
+   `_load_plugin_module` originally loaded `plugin.py` as a bare
+   top-level module with no package context, so `from .domain import X`
+   failed — `hello-plugin` never exercised this since it's single-file.
+   The naive fix (adding the plugin's directory to `sys.path` so a plain
+   `import domain` resolves) was considered and **rejected**: it would
+   let two different plugins that each happen to have a same-named
+   sibling module (e.g. two plugins each with their own `domain.py`)
+   collide in `sys.modules["domain"]`. The real fix: each plugin gets its
+   own per-plugin namespace package
+   (`_ensure_plugin_namespace_package`, `submodule_search_locations`
+   scoped to just that plugin's directory), and `plugin.py` now loads as
+   `{package}.plugin` — an ordinary submodule — so relative imports
+   resolve correctly and stay isolated per plugin. A new public helper,
+   `import_plugin_submodule(plugin_dir, submodule_name)`, lets a
+   plugin's own unit tests import its internals directly the same way.
+   Verified via two throwaway multi-file plugins with same-named sibling
+   modules, confirmed independently resolving with no collision. A
+   subtler staleness bug in the first draft of this fix (a fully
+   idempotent namespace-package cache, unsafe because this app's own
+   test suite reuses generic plugin directory names like
+   `"example-plugin"` across different `tmp_path` locations) was caught
+   and fixed proactively before it caused a real failure — the package's
+   search path is now always refreshed on every call, never trusted from
+   a prior one.
+
+2. **Not a gap: Settings/Secrets require touching core files.** Wiring
+   `homeassistant_base_url` into Settings required editing
+   `app/domain/settings.py`, `app/services/settings_service.py`, and
+   `app/api/v1/endpoints/settings.py` — core-owned, fixed-schema files
+   with no plugin extension point. Concluded this is simply how the
+   existing, general Settings mechanism is exercised by *any* feature,
+   core or plugin — every Phase 5 integration (Weather/Spotify/YouTube/
+   News/Calendar) already touches these same files for its own
+   non-sensitive config. `SecretsService`, by contrast, is already fully
+   generic (arbitrary caller-chosen name, no fixed enum) — the plugin's
+   own long-lived access token needed zero core changes.
+
+3. **Not a gap: `on_startup()`/`on_shutdown()` receive no `app`
+   reference.** A plugin's lifecycle hooks can't attach a service
+   instance to `app.state` the way a core feature's own `create_app()`
+   code does. Worked around via a module-level singleton in the
+   plugin's own `router.py`, constructed once at import time from static
+   deployment config (`get_settings()`'s env-only knobs) — a real,
+   documented pattern for a plugin with only static config to hold.
+   **Deliberately not a reason to change the `Plugin` ABC's method
+   signatures** — a single plugin's workaround isn't evidence of a
+   general need. Revisit only when a real, concrete plugin needs genuine
+   `app.state` access (e.g. a shared DB session or another core-managed
+   resource), not speculatively.
+
+4. **Not a gap, but a real mypy scope gap in `make lint` itself.**
+   `make lint`'s `mypy` invocation (`cd backend && mypy .`) covers
+   `backend/` only — `plugins/` is entirely outside that root. Running
+   `mypy --namespace-packages --explicit-package-bases ../plugins/home-assistant`
+   explicitly found 2 real `no-any-return` errors in the plugin's own
+   code that `make lint` would never surface — fixed via explicit type
+   annotations, not suppressed. This is a real, unresolved gap in this
+   repo's tooling (not the SDK itself): `plugins/` has no mypy coverage
+   from the standard `make lint` invocation today. Flagged here rather
+   than silently worked around; extending `make lint`'s scope to include
+   `plugins/` is future work, not resolved by `041`.
+
 ## Consumers
 
-`041_Home_Assistant` and `042_Device_Control` (Phase 8) are the first two
-features expected to implement this contract for real. Neither has started;
-this document exists so the extension point is ready when they do.
+`041_Home_Assistant` is done — see
+[docs/features/041_Home_Assistant.md](../features/041_Home_Assistant.md).
+`042_Device_Control` (Phase 8) has not started; this document, plus the
+"Learnings" above, is what its author should read first.

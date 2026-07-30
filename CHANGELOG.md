@@ -9,6 +9,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Home Assistant plugin (`041_Home_Assistant`) — the first real plugin
+  built against `010_Plugin_Framework`'s extension point, first Phase 8
+  (Plugin Ecosystem) feature. Integrates a self-hosted Home Assistant
+  instance's REST API: list entities/states, call a service (e.g. turn a
+  light on/off). Packaged entirely under `plugins/home-assistant/`
+  (`domain.py`/`provider.py`/`service.py`/`router.py`/`plugin.py`),
+  mounted at `/api/v1/plugins/home-assistant` via the plugin framework's
+  own registration mechanism — no ad hoc router edits. Optional/
+  disableable — the app works fully with no Home Assistant instance
+  configured, matching every other integration's fail-soft posture.
+  - **A genuine SDK fix, not a workaround**: `backend/app/core/plugins.py`'s
+    plugin loader originally loaded `plugin.py` as a bare top-level
+    module, so a multi-file plugin's relative imports between its own
+    sibling modules (`from .domain import X`) failed — the trivial
+    single-file `hello-plugin` reference never exercised this. Fixed via
+    a per-plugin namespace package (`_ensure_plugin_namespace_package`),
+    collision-safe across plugins with same-named sibling modules — a
+    naive `sys.path`-based fix was considered and rejected for exactly
+    that collision risk. A new public `import_plugin_submodule()` helper
+    lets a plugin's own tests import its internals directly. See
+    `docs/architecture/05_PLUGIN_SDK.md`'s "Learnings from
+    041_Home_Assistant" for the full writeup, including two other points
+    of friction correctly left as-is (Settings/Secrets requiring core
+    touches; `on_startup()`/`on_shutdown()` having no `app.state` access)
+    and a real `mypy` scope gap in `make lint` itself (`plugins/` isn't
+    covered) that was found and worked around in this feature's own
+    tests, not silently ignored.
+  - `homeassistant_base_url` — a new DB-overridable Setting
+    (`GET`/`PATCH /api/v1/settings`), mirroring `weather_location`'s own
+    shape exactly. The long-lived access token is a Secret
+    (`PUT`/`DELETE /api/v1/plugins/home-assistant/token`), never a plain
+    Setting — mirrors `weather_api_key`'s own write-only shape.
+  - A dashboard widget (`HomeAssistantWidget.tsx`) listing entities with
+    a toggle for light/switch domains, the first widget contributed by a
+    plugin rather than a core feature (`"home_assistant"` appended to
+    `DASHBOARD_WIDGET_IDS`) — a hand-written component calling the
+    plugin's REST API directly, not a dynamic plugin-UI-registration
+    system (out of `010`'s scope, confirmed unnecessary in practice).
+  - Deliberately REST-only, not WebSocket, despite the brief mentioning
+    both — see the feature doc's "API surface decision" for the full
+    reasoning (every existing integration in this app is already
+    request/response REST-poll-based; live push via Home Assistant's own
+    WebSocket API is documented, undone future scope).
+  - 51 new backend tests (core plugin-framework coverage for the SDK fix,
+    plus provider/service/router-integration/settings-extension tests
+    for the plugin itself), 15 new frontend tests. Full backend suite:
+    1448 passed, 9 pre-existing unrelated voice/audio-environment
+    failures (confirmed identical to the baseline before this feature).
+    Full frontend suite: 368 passed. `make lint` (`ruff`/`mypy`/
+    `import-linter` backend, `eslint`/`tsc` frontend) green.
+  - Manual QA performed against the repo's real dev backend and
+    dashboard — confirmed both plugins list correctly, the widget/
+    Settings fields render and fail soft correctly with nothing
+    configured, and every other dashboard/settings feature remains
+    unaffected.
+  - **Phase 8 does not close** — `042_Device_Control` has not started.
+
 - Public/remote-access hardening for the web dashboard (`040_Web_App`)
   — **closes Phase 7 (Clients)**. Resolved its own precondition first:
   not a second web client — `frontend-dashboard/` already is Digital
