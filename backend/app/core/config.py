@@ -407,6 +407,15 @@ class Settings(BaseSettings):
     admin_password: str | None = None
     admin_session_ttl_seconds: int = Field(default=43200, ge=60, le=604800)
 
+    # Rate limiting for the admin login endpoint specifically
+    # (040_Web_App) — the one surface docs/architecture/06_SECURITY.md's
+    # own "What this does not cover" flagged as brute-forceable. Env-only,
+    # same tier as `admin_session_ttl_seconds`: an infra-level knob, not a
+    # per-household preference. At most `admin_login_rate_limit_max_attempts`
+    # attempts per `admin_login_rate_limit_window_seconds`, per client IP.
+    admin_login_rate_limit_max_attempts: int = Field(default=10, ge=1, le=1000)
+    admin_login_rate_limit_window_seconds: float = Field(default=60.0, ge=1.0, le=3600.0)
+
     plugins_dir: str = "../plugins"
     # Comma-separated allow-list of plugin slugs. Empty/unset means "every
     # discovered plugin is enabled" — deliberately not deny-by-default like

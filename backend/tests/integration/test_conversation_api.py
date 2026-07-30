@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from app.core.voice.events import WakeWordEvent
 from app.core.voice.stt_events import TranscriptionEvent, transcription_events
@@ -109,3 +110,42 @@ def test_disconnecting_does_not_crash_a_later_trigger() -> None:
         # send failures silently.
         response = client.post("/api/v1/wake-word/trigger")
         assert response.status_code == 200
+
+
+# --- Origin check (040_Web_App) -------------------------------------------
+
+
+def test_rejects_a_handshake_from_a_disallowed_origin(client: TestClient) -> None:
+    # CORSMiddleware doesn't cover WebSocket routes at all — see
+    # app/core/ws_origin.py's own module docstring. Default CORS_ORIGINS
+    # is "http://localhost:5173", so anything else must be rejected.
+    with (
+        pytest.raises(WebSocketDisconnect) as exc_info,
+        client.websocket_connect(
+            "/api/v1/ws/conversation", headers={"origin": "http://evil.example"}
+        ),
+    ):
+        pass
+
+    assert exc_info.value.code == 1008
+
+
+def test_accepts_a_handshake_from_an_allowed_origin(client: TestClient) -> None:
+    with client.websocket_connect(
+        "/api/v1/ws/conversation", headers={"origin": "http://localhost:5173"}
+    ) as ws:
+        message = ws.receive_json()
+
+    assert message["type"] == "status"
+
+
+def test_accepts_a_handshake_with_no_origin_header_at_all(client: TestClient) -> None:
+    # A non-browser client (e.g. a future native app) never sends Origin —
+    # see app/core/ws_origin.py's own reasoning for why this must stay
+    # allowed. Every other test in this file already exercises this path
+    # implicitly (none of them pass an Origin header); this test just
+    # makes the intent explicit.
+    with client.websocket_connect("/api/v1/ws/conversation") as ws:
+        message = ws.receive_json()
+
+    assert message["type"] == "status"

@@ -14,6 +14,10 @@ unauthenticated, same as every other endpoint in this router and the
 `/ws/notifications` socket above — a client registering its own push
 token is analogous to subscribing to the WebSocket, not a sensitive
 write operation.
+
+`040_Web_App` adds an `Origin` check (`app/core/ws_origin.py`) before
+accepting the `/ws/notifications` handshake — same reasoning as
+`/ws/conversation`'s own (see app/api/v1/endpoints/conversation.py).
 """
 
 import logging
@@ -22,7 +26,9 @@ from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisco
 from pydantic import BaseModel
 
 from app.api.v1.deps import get_notification_service, get_push_device_service
+from app.core.config import get_settings
 from app.core.notifications.broadcaster import NotificationBroadcaster
+from app.core.ws_origin import is_allowed_ws_origin
 from app.domain.notifications import NotificationRecord
 from app.domain.push_devices import PushPlatform
 from app.services.notification_service import NotificationService
@@ -160,6 +166,10 @@ def clear_notifications(
 
 @router.websocket("/ws/notifications")
 async def notifications_ws(websocket: WebSocket) -> None:
+    if not is_allowed_ws_origin(websocket.headers.get("origin"), get_settings().cors_origins_list):
+        await websocket.close(code=1008)
+        return
+
     broadcaster: NotificationBroadcaster = websocket.app.state.notification_broadcaster
 
     await websocket.accept()

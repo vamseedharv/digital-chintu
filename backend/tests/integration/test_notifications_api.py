@@ -12,7 +12,9 @@ one pass. See docs/features/029_Notifications.md.
 import asyncio
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 _REMIND_AT = "2026-01-01T09:00:00Z"
 
@@ -193,3 +195,27 @@ def test_disconnecting_does_not_crash_a_later_broadcast(client: TestClient) -> N
     client.post("/api/v1/reminders", json={"title": "Buy milk", "remind_at": past})
     reminder_runtime = client.app.state.reminder_runtime  # type: ignore[attr-defined]
     asyncio.run(reminder_runtime.check_due_reminders_now())  # must not raise
+
+
+# --- Origin check (040_Web_App) -------------------------------------------
+
+
+def test_rejects_a_handshake_from_a_disallowed_origin(client: TestClient) -> None:
+    # Same reasoning as test_conversation_api.py's own version of this
+    # test — CORSMiddleware doesn't cover WebSocket routes at all.
+    with (
+        pytest.raises(WebSocketDisconnect) as exc_info,
+        client.websocket_connect(
+            "/api/v1/ws/notifications", headers={"origin": "http://evil.example"}
+        ),
+    ):
+        pass
+
+    assert exc_info.value.code == 1008
+
+
+def test_accepts_a_handshake_from_an_allowed_origin(client: TestClient) -> None:
+    with client.websocket_connect(
+        "/api/v1/ws/notifications", headers={"origin": "http://localhost:5173"}
+    ) as ws:
+        ws.close()

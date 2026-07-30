@@ -23,10 +23,12 @@ from app.core.notifications.broadcaster import NotificationBroadcaster
 from app.core.notifications.notification_center_sink import NotificationCenterSink
 from app.core.photos.local_directory_provider import LocalDirectoryPhotoProvider
 from app.core.plugins import DiscoveredPlugin, discover_plugins, register_plugins
+from app.core.rate_limit import RateLimiter
 from app.core.reminders.runtime import ReminderRuntime
 from app.core.scheduler import scheduler
 from app.core.search.searxng_provider import SearxngSearchProvider
 from app.core.secrets.fernet_encryptor import FernetEncryptor
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.core.spotify.spotify_provider import SpotifyApiProvider
 from app.core.voice.conversation import ConversationRuntime
 from app.core.voice.runtime import WakeWordRuntime
@@ -296,6 +298,15 @@ def create_app() -> FastAPI:
     # compressing anything small enough that gzip's own overhead would
     # make the response bigger, not smaller.
     app.add_middleware(GZipMiddleware, minimum_size=500)
+    # 040_Web_App: baseline security response headers (X-Content-Type-
+    # Options, X-Frame-Options, Referrer-Policy, Permissions-Policy) on
+    # every response — see app/core/security_headers.py's own module
+    # docstring for what's deliberately excluded (HSTS, CSP) and why.
+    # Order relative to CORS/GZip doesn't matter here (header-only,
+    # doesn't touch the body); added last for the same "most recently
+    # added wraps everything" reasoning GZipMiddleware's own comment above
+    # already established.
+    app.add_middleware(SecurityHeadersMiddleware)
 
     app.include_router(api_router, prefix=settings.api_v1_prefix)
 
@@ -483,6 +494,16 @@ def create_app() -> FastAPI:
     app.state.admin_auth_service = AdminAuthService(
         settings.admin_password,
         session_ttl_seconds=settings.admin_session_ttl_seconds,
+    )
+
+    # Admin login rate limiting (040_Web_App) — see
+    # app/api/v1/endpoints/admin.py's own module docstring and
+    # app/core/rate_limit.py for the full reasoning. Cheap to construct
+    # once, no lifecycle to start/stop, same tier as admin_auth_service
+    # immediately above.
+    app.state.admin_login_rate_limiter = RateLimiter(
+        max_requests=settings.admin_login_rate_limit_max_attempts,
+        window_seconds=settings.admin_login_rate_limit_window_seconds,
     )
 
     # Registration only stores callables — no DB access happens here either,

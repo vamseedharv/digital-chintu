@@ -24,6 +24,13 @@ second auth system. `POST /admin/auth/login` now also returns the raw
 session id in its JSON body (`session_token`) precisely so a client
 that can't rely on `HttpOnly` cookie persistence has something to
 store and replay.
+
+`040_Web_App` adds a per-client-IP `RateLimiter` (`app/core/rate_limit.py`)
+in front of `POST /admin/auth/login` specifically — closing the "no rate
+limiting on login attempts" gap `docs/architecture/06_SECURITY.md`'s own
+"What this does not cover" flagged. A successful login resets the
+caller's window; every attempt (successful or not) still counts against
+it first, so a caller can't dodge the limit by retrying mid-window.
 """
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
@@ -32,6 +39,7 @@ from pydantic import BaseModel
 from app.api.v1.deps import extract_bearer_token, get_settings_service, require_admin_session
 from app.core.config import Environment, get_settings
 from app.core.plugins import DiscoveredPlugin
+from app.core.rate_limit import RateLimiter
 from app.domain.admin_auth import AdminAuthUnavailable, InvalidAdminCredentials
 from app.services.admin_auth_service import AdminAuthService
 from app.services.settings_service import SettingsService
@@ -131,17 +139,32 @@ def get_admin_auth_status(
     )
 
 
+def _client_key(request: Request) -> str:
+    # Trusts `request.client.host` directly, not any client-supplied
+    # `X-Forwarded-For` header (which would be trivially spoofable) — a
+    # reverse proxy sitting in front of this app in a real deployment is
+    # expected to set `request.client` correctly (e.g. via its own
+    # trusted-proxy configuration), the same "reverse proxy's job" split
+    # docs/architecture/06_SECURITY.md already draws for TLS termination.
+    return request.client.host if request.client is not None else "unknown"
+
+
 @router.post("/admin/auth/login", response_model=AdminLoginResponse)
 def admin_login(
     request: Request, body: AdminLoginRequest, response: Response
 ) -> AdminLoginResponse:
     service: AdminAuthService = request.app.state.admin_auth_service
+    limiter: RateLimiter = request.app.state.admin_login_rate_limiter
+    client_key = _client_key(request)
+    if not limiter.allow(client_key):
+        raise HTTPException(status_code=429, detail="Too many login attempts. Try again later.")
     try:
         session_id = service.login(body.password)
     except AdminAuthUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except InvalidAdminCredentials as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
+    limiter.reset(client_key)
     _set_session_cookie(response, session_id)
     return AdminLoginResponse(authenticated=True, session_token=session_id)
 

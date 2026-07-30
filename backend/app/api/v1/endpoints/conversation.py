@@ -5,16 +5,23 @@ under api/v1/" convention (this is that guideline's first real use). No
 client -> server messages are expected today — voice-pipeline actions stay
 on the existing REST surface (`POST /api/v1/wake-word/trigger`,
 `POST /api/v1/tts/speak`); this socket only ever pushes. See
-docs/features/014_Conversation_UI.md."""
+docs/features/014_Conversation_UI.md.
+
+`040_Web_App` adds an `Origin` check (`app/core/ws_origin.py`) before
+accepting the handshake — `CORSMiddleware` doesn't cover WebSocket
+routes, so this was otherwise reachable from any origin regardless of
+`CORS_ORIGINS`."""
 
 import logging
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from app.core.config import get_settings
 from app.core.voice.conversation import ConversationRuntime
 from app.core.voice.runtime import WakeWordRuntime
 from app.core.voice.stt_runtime import SttRuntime
 from app.core.voice.tts_runtime import TtsRuntime
+from app.core.ws_origin import is_allowed_ws_origin
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +59,10 @@ def _status_snapshot(
 
 @router.websocket("/ws/conversation")
 async def conversation_ws(websocket: WebSocket) -> None:
+    if not is_allowed_ws_origin(websocket.headers.get("origin"), get_settings().cors_origins_list):
+        await websocket.close(code=1008)
+        return
+
     runtime: ConversationRuntime = websocket.app.state.conversation_runtime
     wake_word_runtime: WakeWordRuntime = websocket.app.state.wake_word_runtime
     stt_runtime: SttRuntime = websocket.app.state.stt_runtime

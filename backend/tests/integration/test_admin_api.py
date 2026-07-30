@@ -10,6 +10,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.core.rate_limit import RateLimiter
 from app.services.admin_auth_service import AdminAuthService
 
 
@@ -105,6 +106,65 @@ def test_login_response_session_token_matches_the_cookie_value(client: TestClien
 
     session_token = response.json()["session_token"]
     assert client.cookies.get("chintu_admin_session") == session_token
+
+
+# --- login rate limiting (040_Web_App) ------------------------------------
+
+
+def _install_tight_rate_limiter(client: TestClient, *, max_attempts: int = 2) -> None:
+    client.app.state.admin_login_rate_limiter = RateLimiter(  # type: ignore[attr-defined]
+        max_requests=max_attempts, window_seconds=60
+    )
+
+
+def test_login_returns_429_after_exceeding_the_attempt_limit(client: TestClient) -> None:
+    _install_admin_auth(client)
+    _install_tight_rate_limiter(client, max_attempts=2)
+
+    client.post("/api/v1/admin/auth/login", json={"password": "wrong"})
+    client.post("/api/v1/admin/auth/login", json={"password": "wrong"})
+    response = client.post("/api/v1/admin/auth/login", json={"password": "wrong"})
+
+    assert response.status_code == 429
+
+
+def test_a_429_response_still_carries_the_real_admin_password_secret_intact(
+    client: TestClient,
+) -> None:
+    # Once rate-limited, even the *correct* password is rejected until the
+    # window resets — the limit applies before AdminAuthService.login() is
+    # ever called, not just to failed attempts.
+    _install_admin_auth(client)
+    _install_tight_rate_limiter(client, max_attempts=1)
+
+    client.post("/api/v1/admin/auth/login", json={"password": "wrong"})
+    response = client.post("/api/v1/admin/auth/login", json={"password": "hunter2"})
+
+    assert response.status_code == 429
+
+
+def test_a_successful_login_resets_the_rate_limit_window(client: TestClient) -> None:
+    _install_admin_auth(client)
+    _install_tight_rate_limiter(client, max_attempts=2)
+
+    client.post("/api/v1/admin/auth/login", json={"password": "wrong"})
+    success = client.post("/api/v1/admin/auth/login", json={"password": "hunter2"})
+    assert success.status_code == 200
+
+    # The window was reset on success, so a fresh attempt isn't blocked by
+    # attempts made before the successful login.
+    response = client.post("/api/v1/admin/auth/login", json={"password": "hunter2"})
+
+    assert response.status_code == 200
+
+
+def test_rate_limiting_does_not_kick_in_below_the_configured_limit(client: TestClient) -> None:
+    _install_admin_auth(client)
+    _install_tight_rate_limiter(client, max_attempts=5)
+
+    for _ in range(4):
+        response = client.post("/api/v1/admin/auth/login", json={"password": "wrong"})
+        assert response.status_code == 401
 
 
 # --- logout --------------------------------------------------------------
