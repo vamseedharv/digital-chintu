@@ -9,6 +9,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Structured, centralized logging with request-ID tracing and an Admin
+  Panel log viewer (`043_Logging`) — **closes `BACKLOG.md`'s "004
+  Backend Core — remaining gaps" request-logging-middleware item**.
+  Extends `app/core/logging.py` (present since Project Setup) rather
+  than building a parallel logging path.
+  - New `RequestLoggingMiddleware` (`app/core/request_logging.py`):
+    logs one structured access-log line per request (method, path,
+    status, duration) and, via a new `request_id_var` `ContextVar` +
+    `_RequestIdFilter`, threads the same request id through every other
+    log line emitted while handling that request, from any module or
+    layer. Every response now carries an `X-Request-ID` header —
+    generated server-side only, never trusted from an incoming request.
+  - Rotation policy (5MB active file, 3 backups — ~20MB total cap,
+    appropriate for a Raspberry Pi's limited SD-card storage) is
+    unchanged in substance but now configurable
+    (`LOG_MAX_BYTES`/`LOG_BACKUP_COUNT`) instead of hardcoded. Log
+    timestamps are now UTC, matching this app's more common DB-timestamp
+    convention.
+  - The Admin Panel's own pre-existing "Logs" extension-point
+    placeholder is now real: `GET /api/v1/admin/logs` (recent parsed
+    entries, newest first, optional level filter) and `PATCH
+    /api/v1/admin/logs/level` (change the running process's effective
+    log level immediately — deliberately not persisted, reverting to
+    the `LOG_LEVEL` env default on restart, the same in-memory/
+    process-lifetime posture as `InMemorySessionStore`/`RateLimiter`).
+    Both gated by the existing `048_Admin_Panel` `require_admin_session`
+    dependency — no new auth mechanism.
+  - `app/domain/logs.py`'s `parse_log_lines()` treats any line that
+    doesn't match the log format (a `logger.exception()` traceback,
+    which spans several raw lines) as a continuation of the previous
+    entry's message rather than a malformed record — verified during
+    manual QA against the developer's own real, messy, already-rotated
+    log file, not just synthetic fixtures.
+  - **A real test-isolation gap found and fixed, not silently worked
+    around**: the first version of the new `tests/conftest.py`
+    isolation fixture reused pytest's own per-test `tmp_path`, which
+    collided with `tests/integration/test_files_api.py`'s own use of
+    `tmp_path` directly as its `FILE_MANAGER_ROOT` — the `logs/`
+    directory silently appeared in that test's exact directory-listing
+    assertion. Caught by running the full suite (`10 failed` where only
+    9 pre-existing, unrelated voice-env failures were expected), fixed
+    by giving logging its own private tmp directory instead.
+  - Backend: 43 new tests (26 unit, 17 integration). Frontend: 6 new
+    tests.
+
 - Household user profiles and real authentication (`037_User_Profiles`) —
   **resolves the repo-wide "add authentication/authorization" item
   tracked in `BACKLOG.md` since `004_Backend_Core`**. Multiple user

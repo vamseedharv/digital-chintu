@@ -162,8 +162,16 @@ priority, not a prerequisite for Phase 2+.
 - [ ] Standardized error-response format — endpoints today raise/return
   FastAPI's defaults rather than a consistent `{error: {code, message}}`-
   style shape.
-- [ ] Request-logging middleware — `core/logging.py` configures the logger
+- [x] Request-logging middleware — `core/logging.py` configures the logger
   itself, but nothing logs each request/response automatically.
+  **Resolved by `043_Logging`**: `app/core/request_logging.py`'s
+  `RequestLoggingMiddleware` logs one structured access-log line per
+  request and ties a request id into every other log line emitted while
+  handling it (`app/core/logging.py`'s new `request_id_var`/
+  `_RequestIdFilter`), plus an `X-Request-ID` response header. Extends
+  `core/logging.py` rather than building a second, parallel logging
+  path — see `docs/features/043_Logging.md`'s own "Precondition check"
+  and "Architecture decision".
 
 ## Code-level cleanups (low priority, explicitly deferred already)
 

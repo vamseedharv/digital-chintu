@@ -642,7 +642,34 @@ unchanged. Surfaced a real gap in four existing frontend test files
 a `UserAuthProvider` ancestor once the new profile switcher started
 rendering on those pages), fixed alongside the feature itself.
 
-`043_Logging`, `044_Monitoring`, `045_Performance`, `046_Offline_Mode`,
+`043_Logging` — ✅ Done. Closes `BACKLOG.md`'s "004 Backend Core —
+remaining gaps" request-logging-middleware item by extending
+`core/logging.py` (present since Project Setup) rather than building a
+parallel logging path — see that feature's own "Precondition check". A
+new `RequestLoggingMiddleware` (`app/core/request_logging.py`) logs one
+structured access-log line per request and threads a request id through
+every other log line emitted while handling it, plus an `X-Request-ID`
+response header on every endpoint in the app. Rotation policy (5MB ×
+4 files, ~20MB total cap) is unchanged in substance but now
+`Settings`-configurable rather than hardcoded — appropriate for a
+Raspberry Pi's limited SD-card storage by staying bounded regardless of
+request volume. The Admin Panel's own pre-existing "Logs"
+extension-point placeholder is now a real section: `GET
+/api/v1/admin/logs` (recent parsed entries, newest first, optional level
+filter) and `PATCH /api/v1/admin/logs/level` (change the running
+process's effective log level immediately, deliberately not persisted —
+same in-memory/process-lifetime posture as `InMemorySessionStore`/
+`RateLimiter`). Surfaced and fixed a real test-isolation gap: the first
+version of the isolation fixture reused pytest's own per-test `tmp_path`,
+which collided with `tests/integration/test_files_api.py`'s own use of
+`tmp_path` as its `FILE_MANAGER_ROOT` — fixed by giving logging its own
+private tmp directory, the same "found and fixed, not silently worked
+around" discipline `036_Backup_Restore`'s own test-isolation fix
+established. Manual QA parsed the developer's own real, already-rotated
+multi-file log (including a genuine multi-line traceback), not just
+synthetic fixtures.
+
+`044_Monitoring`, `045_Performance`, `046_Offline_Mode`,
 `047_Update_Manager`, `049_Documentation`, `050_Release_v1` remain open.
 This phase is also where CI/CD should grow into actual CD (image
 publishing, deployment automation — see
@@ -654,9 +681,13 @@ note"), correctly deferred to `050_Release_v1`.
 
 See [docs/features/036_Backup_Restore.md](docs/features/036_Backup_Restore.md),
 [docs/SDS/09_Operations/093_Backup.md](docs/SDS/09_Operations/093_Backup.md),
-[docs/features/037_User_Profiles.md](docs/features/037_User_Profiles.md), and
+[docs/features/037_User_Profiles.md](docs/features/037_User_Profiles.md),
 [docs/architecture/06_SECURITY.md](docs/architecture/06_SECURITY.md)'s
-"Household user authentication" section for the full writeups.
+"Household user authentication" section,
+[docs/features/043_Logging.md](docs/features/043_Logging.md),
+[docs/SDS/09_Operations/094_Logging.md](docs/SDS/09_Operations/094_Logging.md),
+and [docs/architecture/04_API_GUIDELINES.md](docs/architecture/04_API_GUIDELINES.md)'s
+"Observability" section for the full writeups.
 
 ## Explicitly not on this roadmap
 

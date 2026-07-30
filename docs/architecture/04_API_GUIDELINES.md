@@ -93,6 +93,31 @@ household-scale list endpoints).
 - Every other REST/WebSocket convention above and below is unchanged —
   `038` extended, it did not fork.
 
+## Observability (`043_Logging`)
+
+Closes the "Request-logging middleware" gap `004 Backend Core` had carried
+since Project Setup (`core/logging.py` configured the logger itself, but
+nothing logged each request/response automatically) — see
+`docs/features/043_Logging.md` for the full design.
+
+- **`X-Request-ID` response header**: every HTTP response carries a
+  server-generated request id (`app/core/request_logging.py`'s
+  `RequestLoggingMiddleware`), useful for correlating a client-visible
+  error with the matching backend log line. Never accepted from an
+  incoming request header — generated server-side only, the same
+  "don't trust a client-supplied value here" reasoning
+  `app/api/v1/endpoints/admin.py`'s own `_client_key` already applies to
+  `X-Forwarded-For`.
+- **One structured access-log line per request** (method, path, status,
+  duration) at `INFO`, plus every other log line emitted while handling
+  that request (from any module, any layer) automatically carries the
+  same request id — see `app/core/logging.py`'s `_RequestIdFilter`.
+- **`GET`/`PATCH /api/v1/admin/logs[/level]`**: an admin-only (see
+  `048_Admin_Panel`'s auth gate) view over the current rotating log file
+  and its runtime log level — not a general-purpose log-shipping API,
+  scoped to "recent activity" only (see the feature doc's own
+  "Non-goals").
+
 ## Versioning
 
 Only `v1` exists. Breaking changes to a shipped endpoint should go in a new
