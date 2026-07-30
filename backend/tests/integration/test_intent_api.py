@@ -21,7 +21,11 @@ from app.main import create_app
 from tests.conftest import make_test_client
 
 
-def test_status_lists_the_built_in_intents(client: TestClient) -> None:
+def test_status_lists_the_built_in_and_plugin_contributed_intents(client: TestClient) -> None:
+    # The default `client` fixture's real PLUGINS_DIR (repo-root plugins/)
+    # includes home-assistant (042_Device_Control), whose
+    # register_intents() contributes two more intents alongside the five
+    # built-in ones — see plugins/home-assistant/intents.py.
     response = client.get("/api/v1/intent/status")
 
     assert response.status_code == 200
@@ -32,6 +36,8 @@ def test_status_lists_the_built_in_intents(client: TestClient) -> None:
             "who_are_you",
             "search",
             "add_to_shopping_list",
+            "home_assistant_turn_on",
+            "home_assistant_turn_off",
         ]
     }
 
@@ -47,7 +53,11 @@ def test_route_recognizes_a_built_in_intent(client: TestClient) -> None:
 
 
 def test_route_falls_back_for_an_unrecognized_utterance(client: TestClient) -> None:
-    response = client.post("/api/v1/intent/route", json={"text": "turn on the lights"})
+    # Deliberately gibberish — not just "not a built-in intent" but not
+    # matched by any real plugin-contributed intent either (e.g.
+    # 042_Device_Control's "turn on/off the lights" — see
+    # test_status_lists_the_built_in_and_plugin_contributed_intents).
+    response = client.post("/api/v1/intent/route", json={"text": "zorp flimble wexnar"})
 
     assert response.status_code == 200
     body = response.json()

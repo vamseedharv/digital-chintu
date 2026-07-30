@@ -8,12 +8,18 @@ import logging
 import re
 import sys
 from abc import ABC
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
 from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel, field_validator
+from sqlalchemy.orm import Session
+
+from app.domain.intent import IntentHandler
+from app.domain.secrets import Encryptor
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +57,46 @@ class Plugin(ABC):
         return None
 
     async def on_shutdown(self) -> None:
+        return None
+
+    def register_intents(
+        self,
+        register_intent: Callable[[IntentHandler], None],
+        *,
+        make_db_session: Callable[[], AbstractContextManager[Session]],
+        get_secret_encryptor: Callable[[], Encryptor | None],
+    ) -> None:
+        """Optional. Called once during app startup (`create_app()`, not
+        `on_startup()` — see below) for a plugin wanting to contribute
+        `015_Intent_Router` handlers. `042_Device_Control` is the first
+        plugin to implement this — see
+        docs/architecture/05_PLUGIN_SDK.md's "Learnings from
+        042_Device_Control" for the full reasoning.
+
+        `register_intent` is typically `IntentRouterService.register`
+        itself, passed as a plain callable rather than the service
+        instance so this module never needs to import the service layer
+        (`app.core` is cross-cutting infrastructure — see
+        `docs/architecture/05_PLUGIN_SDK.md`'s layering note — and
+        doesn't import upward from `app.services`), the same pattern
+        `app/services/builtin_intents.py`'s own `register_builtin_intents`
+        already uses for `get_app_name`/`get_search_service`/
+        `add_shopping_item`.
+
+        `make_db_session`/`get_secret_encryptor` exist because intent
+        routing can be triggered outside any HTTP request (the voice
+        pipeline's event bus, not just `POST /api/v1/intent/route` — see
+        `015`'s own doc), so a plugin's handler can't rely on FastAPI's
+        `Depends`-based per-request resolution its own router uses.
+        `make_db_session` mirrors `app/main.py`'s own
+        `_make_db_session_factory` — resolves whatever `get_db`
+        dependency is currently installed, fresh per call.
+        `get_secret_encryptor` resolves `app.state.secret_encryptor`
+        fresh per call, the same "read `app.state` at call time, not
+        registration time" shape `_make_search_service_resolver` already
+        established. Both are generic core primitives, not specific to
+        any one plugin — reusable by any future plugin needing Settings/
+        Secrets access from an intent handler."""
         return None
 
 

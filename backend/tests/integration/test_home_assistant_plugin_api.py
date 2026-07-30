@@ -284,3 +284,84 @@ def test_the_app_starts_and_serves_other_features_with_home_assistant_unconfigur
     response = client.get("/api/v1/health")
 
     assert response.status_code == 200
+
+
+# --- device-control voice intents (042_Device_Control) ---------------------
+
+
+def test_home_assistant_intents_are_registered_on_the_real_app(client: TestClient) -> None:
+    response = client.get("/api/v1/intent/status")
+
+    registered = response.json()["registered_intents"]
+    assert "home_assistant_turn_on" in registered
+    assert "home_assistant_turn_off" in registered
+
+
+def test_turn_on_intent_reports_unconfigured_when_nothing_is_set_up(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/intent/route", json={"text": "turn on the kitchen light"}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["recognized"] is True
+    assert body["intent"] == "home_assistant_turn_on"
+    assert "isn't configured" in body["response"]
+
+
+def test_turn_on_intent_calls_the_configured_providers_matched_entity(
+    client: TestClient,
+) -> None:
+    _install_encryptor(client)
+    _configure_base_url(client)
+    _configure_token(client)
+    _install_fake_provider(_ENTITIES)
+
+    response = client.post(
+        "/api/v1/intent/route", json={"text": "turn on the kitchen light"}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["intent"] == "home_assistant_turn_on"
+    assert body["response"] == "Turned on Kitchen Light."
+
+    # Proves the intent handler used the *swapped* fake provider (set via
+    # _install_fake_provider *after* the app — and this plugin's
+    # register_intents() — had already been built), not a stale reference
+    # captured at plugin-module import time. See plugin.py's own
+    # _get_home_assistant_service docstring for why this matters.
+    entities_response = client.get("/api/v1/plugins/home-assistant/entities")
+    assert entities_response.status_code == 200
+
+
+def test_turn_off_the_lights_intent_calls_the_domain_wide_service(
+    client: TestClient,
+) -> None:
+    _install_encryptor(client)
+    _configure_base_url(client)
+    _configure_token(client)
+    _install_fake_provider(_ENTITIES)
+
+    response = client.post("/api/v1/intent/route", json={"text": "turn off the lights"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["intent"] == "home_assistant_turn_off"
+    assert body["response"] == "Turned off all the lights."
+
+
+def test_turn_on_intent_reports_not_found_for_an_unknown_device(client: TestClient) -> None:
+    _install_encryptor(client)
+    _configure_base_url(client)
+    _configure_token(client)
+    _install_fake_provider(_ENTITIES)
+
+    response = client.post(
+        "/api/v1/intent/route", json={"text": "turn on the garage door"}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["intent"] == "home_assistant_turn_on"
+    assert "couldn't find" in body["response"]

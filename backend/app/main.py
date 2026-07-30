@@ -132,6 +132,24 @@ def _make_db_session_factory(app: FastAPI) -> Callable[[], AbstractContextManage
     return factory
 
 
+def _make_secret_encryptor_resolver(app: FastAPI) -> Callable[[], Encryptor | None]:
+    """Builds the callable `Plugin.register_intents()` implementations use
+    (`042_Device_Control`) to resolve the configured `Encryptor` for
+    Secrets access outside an HTTP request. Reads `app.state.secret_encryptor`
+    fresh on every call — the same "read `app.state` at call time, not
+    registration time" shape `_make_search_service_resolver` above already
+    established, so a test can swap the encryptor after `create_app()`
+    returns (see tests/integration/test_home_assistant_plugin_api.py's own
+    `_install_encryptor`) and have an already-registered intent handler
+    pick up that swap."""
+
+    def resolve() -> Encryptor | None:
+        secret_encryptor: Encryptor | None = app.state.secret_encryptor
+        return secret_encryptor
+
+    return resolve
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     scheduler.start()
@@ -522,6 +540,29 @@ def create_app() -> FastAPI:
     )
     app.state.intent_router_service = intent_router_service
     app.state.intent_router_runtime = IntentRouterRuntime(service=intent_router_service)
+
+    # 042_Device_Control: give every *enabled* plugin a chance to
+    # contribute its own intent-router handlers, the same optional-
+    # contribution shape `register_plugins()` already applies to
+    # `router()` above (a plugin with no `register_intents()` override
+    # is a safe no-op — see `Plugin.register_intents()`'s own docstring).
+    # Fail-soft per plugin, same philosophy as the `on_startup()` loop in
+    # `lifespan()` below — one plugin's broken intent registration must
+    # not stop the assistant (or any other plugin) from starting.
+    for discovered_plugin in discovered_plugins:
+        if not discovered_plugin.enabled:
+            continue
+        try:
+            discovered_plugin.plugin.register_intents(
+                intent_router_service.register,
+                make_db_session=_make_db_session_factory(app),
+                get_secret_encryptor=_make_secret_encryptor_resolver(app),
+            )
+        except Exception:
+            logger.exception(
+                "Plugin '%s' failed to register intents",
+                discovered_plugin.plugin.metadata.slug,
+            )
 
     # In-app notification center (029_Notifications) — the real
     # NotificationSink implementation reminders/alarms below now use

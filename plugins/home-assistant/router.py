@@ -58,6 +58,17 @@ _service = HomeAssistantService(
     max_entities=_settings.homeassistant_max_entities,
 )
 
+
+def get_home_assistant_service() -> HomeAssistantService:
+    """Returns the current `_service` singleton above — a plain function,
+    not a captured value, so a caller resolving it fresh each time (e.g.
+    plugin.py's `register_intents()`, see that module's own comment) sees
+    whatever instance this module currently holds, including one a test
+    swaps in via `router_module._service = ...` after this module was
+    first imported (see this module's own docstring on why `_service` is
+    a singleton in the first place)."""
+    return _service
+
 # The Secret's name in SecretsService's generic store — not a SettingKey,
 # since a long-lived access token must never live in the plain-text
 # settings table (see this module's own docstring).

@@ -102,6 +102,91 @@ class _DisabledLifecyclePlugin(Plugin):
 plugin = _DisabledLifecyclePlugin()
 """
 
+_INTENT_PLUGIN_SOURCE = """
+from fastapi import APIRouter
+from app.core.plugins import Plugin, PluginMetadata
+from app.domain.intent import IntentHandler, phrase_matcher
+
+router = APIRouter()
+
+register_intents_calls: list[str] = []
+
+
+class _IntentPlugin(Plugin):
+    metadata = PluginMetadata(
+        slug="intent-plugin", name="Intent Plugin", version="1.0.0", min_core_version="0.0.1"
+    )
+
+    def router(self):
+        return router
+
+    def register_intents(self, register_intent, *, make_db_session, get_secret_encryptor):
+        register_intents_calls.append("registered")
+        register_intent(
+            IntentHandler(
+                name="intent_plugin_ping",
+                matcher=phrase_matcher("plugin ping"),
+                handle=lambda _text: "pong from plugin",
+            )
+        )
+
+
+plugin = _IntentPlugin()
+"""
+
+_FAILING_INTENT_PLUGIN_SOURCE = """
+from fastapi import APIRouter
+from app.core.plugins import Plugin, PluginMetadata
+
+router = APIRouter()
+
+
+class _FailingIntentPlugin(Plugin):
+    metadata = PluginMetadata(
+        slug="failing-intent-plugin",
+        name="Failing Intent Plugin",
+        version="1.0.0",
+        min_core_version="0.0.1",
+    )
+
+    def router(self):
+        return router
+
+    def register_intents(self, register_intent, *, make_db_session, get_secret_encryptor):
+        raise RuntimeError("register_intents boom")
+
+
+plugin = _FailingIntentPlugin()
+"""
+
+_DISABLED_INTENT_PLUGIN_SOURCE = """
+from fastapi import APIRouter
+from app.core.plugins import Plugin, PluginMetadata
+
+router = APIRouter()
+
+register_intents_calls: list[str] = []
+
+
+class _DisabledIntentPlugin(Plugin):
+    metadata = PluginMetadata(
+        slug="disabled-intent-plugin",
+        name="Disabled Intent Plugin",
+        version="1.0.0",
+        # Deliberately unsatisfiable, so this plugin is discovered but disabled.
+        min_core_version="999.0.0",
+    )
+
+    def router(self):
+        return router
+
+    def register_intents(self, register_intent, *, make_db_session, get_secret_encryptor):
+        register_intents_calls.append("should not run")
+
+
+plugin = _DisabledIntentPlugin()
+"""
+
 _SIMPLE_PLUGIN_SOURCE = """
 from fastapi import APIRouter
 from app.core.plugins import Plugin, PluginMetadata
@@ -298,6 +383,67 @@ def test_a_disabled_plugins_lifecycle_hooks_are_not_invoked(
     assert disabled_module.startup_calls == []
     enabled_module = sys.modules["_digital_chintu_plugin_lifecycle-plugin.plugin"]
     assert enabled_module.startup_calls == ["started"]
+
+
+# --- register_intents (042_Device_Control) ---------------------------------
+
+
+def test_an_enabled_plugins_register_intents_is_called_and_its_intent_is_routable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_plugin(tmp_path, "intent-plugin", _INTENT_PLUGIN_SOURCE)
+    client = _client_with_plugins_dir(monkeypatch, tmp_path)
+
+    plugin_module = sys.modules["_digital_chintu_plugin_intent-plugin.plugin"]
+    assert plugin_module.register_intents_calls == ["registered"]
+
+    status_response = client.get("/api/v1/intent/status")
+    assert "intent_plugin_ping" in status_response.json()["registered_intents"]
+
+    route_response = client.post("/api/v1/intent/route", json={"text": "plugin ping"})
+    assert route_response.status_code == 200
+    assert route_response.json() == {
+        "recognized": True,
+        "intent": "intent_plugin_ping",
+        "response": "pong from plugin",
+    }
+
+
+def test_a_disabled_plugins_register_intents_is_not_called(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_plugin(tmp_path, "disabled-intent-plugin", _DISABLED_INTENT_PLUGIN_SOURCE)
+    client = _client_with_plugins_dir(monkeypatch, tmp_path)
+
+    plugin_module = sys.modules["_digital_chintu_plugin_disabled-intent-plugin.plugin"]
+    assert plugin_module.register_intents_calls == []
+
+    # No handler was registered, so a phrase that would have matched it
+    # falls through to the generic "not understood" response instead.
+    route_response = client.post("/api/v1/intent/route", json={"text": "plugin ping"})
+    assert route_response.json()["recognized"] is False
+
+
+def test_a_plugin_raising_in_register_intents_does_not_crash_the_app(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_plugin(tmp_path, "failing-intent-plugin", _FAILING_INTENT_PLUGIN_SOURCE)
+    _write_plugin(
+        tmp_path,
+        "working-plugin",
+        _SIMPLE_PLUGIN_SOURCE.format(slug="working-plugin", name="Working"),
+    )
+    client = _client_with_plugins_dir(monkeypatch, tmp_path)
+
+    # The failing plugin's own router should still mount (register_intents
+    # failing is independent of router registration), and a sibling
+    # plugin's registration must be unaffected — same fail-soft standard
+    # as on_startup/on_shutdown raising.
+    health_response = client.get("/api/v1/health")
+    working_ping_response = client.get("/api/v1/plugins/working-plugin/ping")
+
+    assert health_response.status_code == 200
+    assert working_ping_response.status_code == 200
 
 
 def test_openapi_schema_documents_the_plugins_endpoint(client: TestClient) -> None:
