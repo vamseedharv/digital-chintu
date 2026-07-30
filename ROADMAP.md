@@ -624,20 +624,39 @@ default — see that feature's own "A critical test-isolation gap found
 and fixed" and [docs/architecture/03_DATABASE_DESIGN.md](docs/architecture/03_DATABASE_DESIGN.md)'s
 "Testing" section.
 
-`037_User_Profiles`, `043_Logging`, `044_Monitoring`,
-`045_Performance`, `046_Offline_Mode`, `047_Update_Manager`,
-`049_Documentation`, `050_Release_v1` remain open. This phase is also
-where CI/CD should grow into actual CD (image publishing, deployment
-automation — see
+`037_User_Profiles` — ✅ Done. Real, DB-backed household user accounts
+— **resolves `BACKLOG.md`'s repo-wide authentication/authorization item**
+as far as household member accounts go. Extends `048_Admin_Panel`'s
+own session mechanism (a new, generic `InMemorySessionStore` extracted
+from what `AdminAuthService` already did inline) rather than inventing
+a second session design, while deliberately keeping the admin
+credential (`ADMIN_PASSWORD`, env-only, shared) and household accounts
+(DB-backed, per-user hashed passwords) as two separate credential
+models — see that feature's own "Architecture decision" for exactly
+why. Adds a dashboard profile switcher and a per-profile settings
+overlay (theme/assistant voice/language) layered on top of the existing
+household-wide Settings (`008_Settings`), via an optional overlay on
+`GET /api/v1/settings` that leaves every unauthenticated response
+unchanged. Surfaced a real gap in four existing frontend test files
+(`DashboardPage`/`SettingsPage`/`ConversationPage`/`App` — each needed
+a `UserAuthProvider` ancestor once the new profile switcher started
+rendering on those pages), fixed alongside the feature itself.
+
+`043_Logging`, `044_Monitoring`, `045_Performance`, `046_Offline_Mode`,
+`047_Update_Manager`, `049_Documentation`, `050_Release_v1` remain open.
+This phase is also where CI/CD should grow into actual CD (image
+publishing, deployment automation — see
 [docs/architecture/07_DEPLOYMENT.md](docs/architecture/07_DEPLOYMENT.md)'s
 "Not yet implemented" section) and where `docs/guides/Release_Process.md`
 (currently a stub) needs to be filled in for real — confirmed still open
 as of `036_Backup_Restore` (see that feature's own "CI/CD precondition
 note"), correctly deferred to `050_Release_v1`.
 
-See [docs/features/036_Backup_Restore.md](docs/features/036_Backup_Restore.md)
-and [docs/SDS/09_Operations/093_Backup.md](docs/SDS/09_Operations/093_Backup.md)
-for the full writeup.
+See [docs/features/036_Backup_Restore.md](docs/features/036_Backup_Restore.md),
+[docs/SDS/09_Operations/093_Backup.md](docs/SDS/09_Operations/093_Backup.md),
+[docs/features/037_User_Profiles.md](docs/features/037_User_Profiles.md), and
+[docs/architecture/06_SECURITY.md](docs/architecture/06_SECURITY.md)'s
+"Household user authentication" section for the full writeups.
 
 ## Explicitly not on this roadmap
 

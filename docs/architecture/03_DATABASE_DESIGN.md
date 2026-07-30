@@ -292,6 +292,39 @@ on every write (`app/services/notification_service.py`'s
 `record_notification()`), so `get_all()`'s full-table scan stays cheap
 regardless of how long the app has been running.
 
+### `users`
+
+The eleventh table (`037_User_Profiles`) — real household member
+accounts, the table this document's own "Not implemented yet" section
+had been pointing to since `008_Settings`:
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `INTEGER`, primary key, autoincrement | Surrogate key, same convention as every table since `reminders`. |
+| `username` | `VARCHAR(64)`, unique, not null | A natural, caller-chosen unique key — kept as a unique *constraint*, not the primary key itself, so a future rename doesn't require changing every referencing row. Case-sensitive (SQLite's default `TEXT` collation). |
+| `password_hash` | `VARCHAR(255)`, not null | Never plaintext — `pbkdf2_sha256$<iterations>$<salt_hex>$<hash_hex>`, see `docs/architecture/06_SECURITY.md`'s "Household user authentication". |
+| `display_name` | `VARCHAR(100)`, not null | Shown in the profile switcher and Settings. |
+| `avatar_color` | `VARCHAR(16)`, not null | A hex color from a small fixed UI palette — not a file upload. |
+| `created_at` | `DATETIME`, not null | UTC, same pattern as every other table. |
+| `updated_at` | `DATETIME`, not null | Same "set on insert, refreshed on update" pattern as `reminders`/`alarms`/etc. |
+
+### `user_settings`
+
+The twelfth table (`037_User_Profiles`) — per-profile settings
+overrides, mirroring `settings`' own generic key/value shape but scoped
+by `user_id`:
+
+| Column | Type | Notes |
+|---|---|---|
+| `user_id` | `INTEGER`, part of composite primary key | No foreign key to `users.id` — same "no foreign keys yet" convention below; `UserService.delete_user()` cleans up a deleted user's rows here at the application layer. |
+| `key` | `VARCHAR(64)`, part of composite primary key | Matches a `UserSettingKey` (`app/domain/user_settings.py`) — a small, fixed set (`theme`, `tts_voice`, `default_language`), not every `SettingKey`. |
+| `value` | `TEXT`, not null | Same "generic text, service layer parses it" shape as `settings.value`. |
+| `updated_at` | `DATETIME`, not null | Same pattern as `settings.updated_at`. |
+
+A row's *absence* means "no override, use the household default" — the
+same convention `settings`' own missing-row-means-unset already
+established, applied per-user here.
+
 ## Migrations
 
 [Alembic](https://alembic.sqlalchemy.org/), `backend/alembic/` +
@@ -353,14 +386,16 @@ isolation for it.
 
 ## Not implemented yet
 
-- No per-user rows or any notion of "user" — see
-  [docs/features/008_Settings.md](../features/008_Settings.md)'s
-  "Deliberately out of scope". `context_facts` (`033_Context_Memory`),
-  `reminders` (`017_Reminders`), `alarms` (`018_Alarms`), `todos`
-  (`019_Todo`), `shopping_items` (`020_Shopping_List`), `notes`
-  (`021_Notes`), and `notifications` (`029_Notifications`) all keep the
-  same limitation: one household-wide list/store, not per-user
-  (`037_User_Profiles` is unstarted).
+- `037_User_Profiles` added real `users`/`user_settings` tables (see
+  above) and a `/users/me`-scoped self-service surface, but that's the
+  full extent of it: `context_facts` (`033_Context_Memory`), `reminders`
+  (`017_Reminders`), `alarms` (`018_Alarms`), `todos` (`019_Todo`),
+  `shopping_items` (`020_Shopping_List`), `notes` (`021_Notes`), and
+  `notifications` (`029_Notifications`) all still keep the same
+  household-wide-not-per-user shape — none of them gained a `user_id`
+  column, and `GET /api/v1/settings` is the only endpoint besides
+  `users`'s own that a session changes the response of. See
+  `docs/features/037_User_Profiles.md`'s own "Non-goals".
 - No composite indexes or foreign keys — `settings`, `context_facts`,
   `reminders`, `alarms`, `todos`, `shopping_items`, `notes`, `secrets`,
   and `notifications` remain nine independent tables; nothing has needed

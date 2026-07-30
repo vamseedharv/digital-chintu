@@ -105,16 +105,25 @@ section; not dated commitments.
 
 ## Security
 
-- [ ] Add repo-wide authentication/authorization before any *other*
-  endpoint exposes sensitive data or write operations — everything under
-  `/api/v1` remains unauthenticated **except** `048_Admin_Panel`'s own
-  `GET /api/v1/admin/overview`, which now sits behind a minimal, single-
-  shared-credential session gate (`ADMIN_PASSWORD`,
-  `app/services/admin_auth_service.py`) — deliberately scoped to just
-  that one new surface, not a repo-wide fix; real multi-user auth remains
-  explicitly deferred to `037_User_Profiles`. See
-  `docs/architecture/06_SECURITY.md`'s "Admin panel authentication"
-  section and `docs/features/048_Admin_Panel.md`'s "Auth scope decision".
+- [x] Add repo-wide authentication/authorization before any *other*
+  endpoint exposes sensitive data or write operations. **Resolved by
+  `037_User_Profiles`**: real, DB-backed household user accounts
+  (`app/services/user_auth_service.py`'s `UserAuthService`, a second
+  `InMemorySessionStore` instance sharing the same mechanism
+  `048_Admin_Panel`'s own `AdminAuthService` already used — see that
+  feature's own "Architecture decision" for exactly what's shared vs.
+  kept deliberately separate from the admin credential). `048`'s own
+  `ADMIN_PASSWORD`-gated `/api/v1/admin/*` surface is untouched, still
+  its own separate concern (an instance-operator gate, not a household
+  member account). **Still a deliberate scope boundary, not total
+  coverage**: every other `/api/v1` endpoint (reminders, todos, notes,
+  etc.) remains household-wide/unauthenticated, same posture as before
+  — `037` added real accounts and a `/users/me`-scoped self-service
+  surface, not per-user data scoping across the rest of the app (see
+  that feature's own "Non-goals"). See
+  `docs/architecture/06_SECURITY.md`'s "Household user authentication"
+  section and `docs/features/037_User_Profiles.md`'s own "Architecture
+  decision".
 - [ ] Add dependency-vulnerability scanning to CI (nothing currently checks
   `pip`/`npm` dependencies for known CVEs).
 - [x] Decide a secrets-management story before Phase 5 (Media & Info)

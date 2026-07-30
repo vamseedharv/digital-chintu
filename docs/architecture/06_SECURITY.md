@@ -5,12 +5,15 @@ Status: baseline decisions made during Project Setup; secrets management
 management" below. Path-traversal-safe sandboxed file access is now
 implemented — see "Sandboxed file access" below. A minimal, single-
 credential admin panel auth gate is now implemented — see "Admin panel
-authentication" below — but no repo-wide authentication/authorization
-exists yet (every other endpoint remains unauthenticated; nothing today
-requires a user account). `040_Web_App` closed the admin login's own
+authentication" below. `040_Web_App` closed the admin login's own
 missing rate limiting and added baseline security response headers plus
 a WebSocket origin check — see "Public/remote access hardening
-(040_Web_App)" below.
+(040_Web_App)" below. Real, DB-backed household user accounts are now
+implemented — see "Household user authentication (037_User_Profiles)"
+below — resolving `BACKLOG.md`'s "Add repo-wide authentication" item as
+far as household member accounts go; every other `/api/v1` endpoint
+(reminders, todos, notes, etc.) remains household-wide/unauthenticated
+by deliberate scope, not an oversight.
 
 ## Decisions made so far
 
@@ -349,6 +352,93 @@ garbage cookie, a session id genuinely issued by a *different*
 and calling the protected route with any cookie while the panel isn't
 configured at all — all confirmed rejected with `401`.
 
+## Household user authentication (`037_User_Profiles`)
+
+`037_User_Profiles` is where the repo-wide authentication/authorization
+item `BACKLOG.md`'s "Security" section had flagged since `048_Admin_Panel`
+shipped a narrower, admin-only gate gets resolved — real, DB-backed
+household member accounts (username + hashed password, display name,
+avatar color), each with a personal settings overlay layered on top of
+the existing household-wide Settings (`008_Settings`). See
+[docs/features/037_User_Profiles.md](../features/037_User_Profiles.md)
+for the full "why".
+
+### The design
+
+- **One shared session mechanism, two separate credential models.**
+  `app/core/sessions.py`'s new `InMemorySessionStore[T]` — extracted
+  from what `AdminAuthService` already did inline (sliding-expiry,
+  injectable clock, unguessable `secrets.token_urlsafe(32)` ids) — is
+  now the single session-bookkeeping implementation this app has.
+  `AdminAuthService` was refactored to use an instance of it internally
+  (verified behavior-preserving: its full pre-existing test suite, 41
+  tests, passes unchanged); `UserAuthService` uses a second, independent
+  instance. **The credential models themselves stay deliberately
+  separate**: `ADMIN_PASSWORD` remains the single, env-only, shared
+  operator credential `048_Admin_Panel`'s own "Auth scope decision"
+  already established reasoning for; household accounts are the
+  opposite shape — multiple named, DB-backed accounts, each with their
+  own hashed password. `/api/v1/admin/*` is completely untouched by
+  this feature.
+- **Password hashing is stdlib-only**: `hashlib.pbkdf2_hmac('sha256',
+  ...)` at 600,000 iterations (OWASP's 2023 minimum recommendation for
+  PBKDF2-HMAC-SHA256), a random 16-byte salt per user
+  (`app/core/security/password_hashing.py`). `bcrypt`/`argon2-cffi`
+  were considered and rejected — both reasonable, but this app's own
+  established preference is to reach for the stdlib first when it's
+  genuinely sufficient (see `036_Backup_Restore`'s own use of raw
+  `sqlite3`/`zipfile` over a new library), and PBKDF2 is the same
+  primitive family this document's own "Secrets management" section
+  already trusts (Fernet is AES + HMAC-SHA256). Verification is
+  constant-time (`hmac.compare_digest`), same reasoning
+  `AdminAuthService.login()` already established.
+- **The same message for "unknown username" and "wrong password"**
+  (`InvalidUserCredentials`) — a username-enumeration defense, the same
+  "identical failure regardless of cause" principle
+  `AdminAuthService`'s own docstring already established for admin
+  login.
+- **A new, broader-scoped session cookie**: `chintu_user_session`,
+  scoped to `/api/v1` (wider than the admin cookie's own
+  `/api/v1/admin` scope) — a user session needs to reach
+  `GET /api/v1/settings` too, since that endpoint now optionally
+  overlays the caller's personal theme/TTS-voice/language override on
+  top of the household default when a valid session is present. An
+  unauthenticated caller's response is byte-for-byte unchanged from
+  before this feature.
+- **Self-service only, no cross-user management.** Every write endpoint
+  acts on `/users/me`, never `/users/{id}` — no household member can
+  edit or delete another's profile, and this app has no per-user roles
+  or admin-over-other-users concept. `GET /api/v1/users` (the
+  profile-switcher's own "who can I log in as" list) is deliberately
+  public — id/username/display_name/avatar_color only, never a password
+  hash — the same household-trusted-network posture every other list
+  endpoint in this app already has.
+
+### What this does not cover
+
+No account recovery, no email, no lockout, no audit log — same
+first-version-honesty tier `048_Admin_Panel`'s own admin sessions
+already accepted. No per-user data scoping for any other feature
+(reminders, todos, notes, context memory, etc. all remain
+household-wide, single shared lists) — see `037_User_Profiles`'s own
+"Non-goals" for why that's a deliberate, documented scope boundary, not
+partial coverage of this item.
+
+### Testing
+
+`tests/unit/test_sessions.py` (the extracted `InMemorySessionStore`),
+`tests/unit/test_password_hashing.py`, `tests/unit/test_user_service.py`,
+`tests/unit/test_user_auth_service.py` (including the
+same-message-for-unknown-vs-wrong-password enumeration-defense test),
+`tests/unit/test_user_settings_service.py`. `tests/integration/test_auth_api.py`/
+`test_users_api.py` exercise the real HTTP layer: public list never
+leaks a password hash, bootstrap-vs-authenticated profile creation,
+self-only update/delete, and the settings-overlay round trip including
+"an unauthenticated caller never sees another user's override".
+`tests/unit/test_admin_auth_service.py`'s existing suite re-run
+unchanged to confirm the session-store refactor didn't alter
+`AdminAuthService`'s own observable behavior.
+
 ## Public/remote access hardening (`040_Web_App`)
 
 `040_Web_App` reviewed this app's reachability beyond a trusted LAN and
@@ -384,27 +474,23 @@ than building a second one.
 
 ## Not implemented yet
 
-- No repo-wide authentication/authorization — everything under
-  `/api/v1` remains unauthenticated **except** `048_Admin_Panel`'s own
-  `GET /api/v1/admin/overview` (see "Admin panel authentication"
-  above). Add this more broadly before any *other* feature exposes
-  sensitive data or write operations — `037_User_Profiles` is where
-  real multi-user accounts/roles are expected to land. `040_Web_App`
-  deliberately did not pull this forward — see that feature's own
-  "Non-goals".
+- No per-user data scoping for any feature besides accounts themselves
+  — reminders/todos/notes/context memory/etc. all remain household-wide,
+  single shared lists, unauthenticated. `037_User_Profiles` added real
+  accounts and a `/users/me`-scoped self-service surface, not
+  per-feature RBAC across the rest of the app — see that feature's own
+  "Non-goals" for why that's a deliberate scope boundary, not partial
+  coverage.
 - No HTTPS termination, no `Strict-Transport-Security`, no
   `Content-Security-Policy` — expected to be handled by whatever
   reverse proxy sits in front of this in a real deployment; see
   `docs/architecture/07_DEPLOYMENT.md`'s "Exposing beyond your LAN".
-- No account lockout, no audit log for the admin panel — see "Admin
-  panel authentication"'s own "What this does not cover" above.
+- No account lockout, no audit log for the admin panel *or* household
+  accounts — see "Admin panel authentication"'s own "What this does not
+  cover" and "Household user authentication"'s own "What this does not
+  cover" above.
 - No general-purpose rate limiting across `/api/v1` — only the admin
   login endpoint has one; see "Public/remote access hardening" above.
+  (Household login has no rate limiter of its own yet either — a real,
+  tracked gap, not an oversight to silently ignore.)
 - No dependency-vulnerability scanning wired into CI yet (see [BACKLOG.md](../../BACKLOG.md)).
-
-Revisit this document as soon as the first feature introduces user
-accounts (`037_User_Profiles`) — encryption at rest for API tokens/OAuth
-credentials is now handled (see "Secrets management" above), and a
-minimal single-credential gate exists for the admin surface (see
-"Admin panel authentication" above), but neither is a substitute for
-real multi-user authentication across the whole app.

@@ -9,6 +9,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Household user profiles and real authentication (`037_User_Profiles`) —
+  **resolves the repo-wide "add authentication/authorization" item
+  tracked in `BACKLOG.md` since `004_Backend_Core`**. Multiple user
+  profiles per household, each with their own login and per-profile
+  settings overrides layered on top of `008_Settings`'s existing
+  household-wide model.
+  - **Architecture decision**: extends the session *mechanism* but keeps
+    the credential *models* separate. `app/core/sessions.py`'s new
+    generic `InMemorySessionStore[T]` was extracted from
+    `048_Admin_Panel`'s `AdminAuthService` (verified zero behavior
+    change by re-running its full 41-test suite unchanged first), then
+    reused for a second, independent instance backing the new
+    `UserAuthService`. `ADMIN_PASSWORD` (env-only, single shared
+    operator credential, gates `/api/v1/admin/*`) stays completely
+    untouched — real household accounts are a parallel, DB-backed
+    concept, not a replacement for it.
+  - Two new tables, `users` and `user_settings` (the eleventh/twelfth —
+    see `docs/architecture/03_DATABASE_DESIGN.md`), migrations `0011`
+    and `0012`. Passwords hashed with stdlib-only
+    `hashlib.pbkdf2_hmac('sha256', ...)` at 600,000 iterations (OWASP
+    2023 minimum), never a third-party hashing dependency.
+    `InvalidUserCredentials` deliberately returns the same error for
+    "unknown username" and "wrong password" — a username-enumeration
+    defense mirroring `AdminAuthService`'s own principle.
+  - `GET /api/v1/settings` transparently overlays the caller's
+    `theme`/`tts_voice`/`default_language` overrides when a valid
+    `chintu_user_session` cookie is present; unauthenticated behavior is
+    byte-for-byte unchanged, and `PATCH /api/v1/settings` remains
+    strictly household-wide. A new `GET /api/v1/users/me/settings`
+    returns the caller's own *raw, unmerged* overrides, needed so the
+    Settings UI can distinguish "no override" from "an override that
+    happens to equal the household default."
+  - `POST /api/v1/users` is open only while zero profiles exist
+    (bootstrap); once at least one exists, creating another requires an
+    authenticated session. Every write endpoint acts on `/users/me` only
+    — no cross-user management, a deliberate non-goal.
+  - Dashboard profile switcher (`ProfileSwitcher`/`ProfilePanel`,
+    mirroring `NotificationBell`'s toggle-panel pattern) on the
+    Dashboard, Settings, and Conversation pages, plus a "My profile"
+    section on Settings for managing personal overrides.
+    `UserAuthProvider`'s `login`/`logout`/`createUser` call
+    `window.location.reload()` on success rather than updating React
+    state — the simplest way to make every independent `useSettings()`
+    consumer across the app (theming, i18n, voice settings) pick up the
+    newly-active profile, since this app has no shared query-cache
+    layer.
+  - **A real gap found and fixed, not silently worked around**: adding
+    `ProfileSwitcher` to three routes broke 61 pre-existing frontend
+    tests (`useUserAuthContext()` throwing without a `UserAuthProvider`
+    ancestor) — fixed by wrapping `UserAuthProvider` into each affected
+    test file's render helper, mirroring `main.tsx`'s real provider
+    nesting order.
+  - Backend: 99 new tests (60 unit, 39 integration). Frontend: 19 new
+    tests. See the feature doc's own "Testing" and
+    `docs/architecture/06_SECURITY.md`'s new "Household user
+    authentication" section for the full design, including the
+    documented gap that household login has no rate limiter of its own
+    yet (unlike admin login).
+
 - Full-instance backup/restore (`036_Backup_Restore`) — **opens Phase 9
   (Operations & Release)**. `GET /api/v1/admin/backup`/
   `POST /api/v1/admin/backup/restore`, gated by the existing
