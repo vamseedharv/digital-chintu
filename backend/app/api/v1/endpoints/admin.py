@@ -31,9 +31,20 @@ limiting on login attempts" gap `docs/architecture/06_SECURITY.md`'s own
 "What this does not cover" flagged. A successful login resets the
 caller's window; every attempt (successful or not) still counts against
 it first, so a caller can't dodge the limit by retrying mid-window.
+
+`036_Backup_Restore` adds `GET /admin/backup` (download a full-instance
+backup archive) and `POST /admin/backup/restore` (upload one to restore
+from) — both protected by the same `require_admin_session` gate as
+`/admin/overview` above, the CLI-or-admin-panel trigger the feature's
+own brief named as the choice (see that feature doc's own "Trigger
+decision"). All the actual archive-format/restore-safety logic lives in
+`app/services/backup_service.py`; this module's job is the same as
+everywhere else in this file — translate outcomes to HTTP status codes.
 """
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from datetime import datetime
+
+from fastapi import APIRouter, Cookie, Depends, File, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel
 
 from app.api.v1.deps import extract_bearer_token, get_settings_service, require_admin_session
@@ -41,13 +52,20 @@ from app.core.config import Environment, get_settings
 from app.core.plugins import DiscoveredPlugin
 from app.core.rate_limit import RateLimiter
 from app.domain.admin_auth import AdminAuthUnavailable, InvalidAdminCredentials
+from app.domain.backup import BackupError, BackupManifest, InvalidBackupArchive, RestoreError
 from app.services.admin_auth_service import AdminAuthService
+from app.services.backup_service import BackupService
 from app.services.settings_service import SettingsService
 
 router = APIRouter()
 
 SESSION_COOKIE_NAME = "chintu_admin_session"
 _COOKIE_PATH = "/api/v1/admin"
+
+# Read in fixed-size chunks rather than trusting the client-sent
+# Content-Length header — same reasoning app/api/v1/endpoints/files.py's
+# own `_read_capped` already established for its own upload endpoint.
+_READ_CHUNK_BYTES = 1024 * 1024
 
 # (display name, app.state attribute) for every currently-registered
 # service that exposes a simple `.available` property — deliberately not
@@ -100,6 +118,31 @@ class AdminOverviewResponse(BaseModel):
     debug: bool
     features: list[AdminFeatureStatus]
     plugin_count: int
+
+
+class BackupManifestResponse(BaseModel):
+    format_version: int
+    created_at: datetime
+    app_version: str
+    alembic_revision: str | None
+    table_counts: dict[str, int]
+    file_count: int
+
+
+class BackupRestoreResponse(BaseModel):
+    manifest: BackupManifestResponse
+    restored_at: datetime
+
+
+def _to_manifest_response(manifest: BackupManifest) -> BackupManifestResponse:
+    return BackupManifestResponse(
+        format_version=manifest.format_version,
+        created_at=manifest.created_at,
+        app_version=manifest.app_version,
+        alembic_revision=manifest.alembic_revision,
+        table_counts=manifest.table_counts,
+        file_count=manifest.file_count,
+    )
 
 
 def _set_session_cookie(response: Response, session_id: str) -> None:
@@ -212,4 +255,66 @@ def get_admin_overview(
         debug=settings.debug,
         features=features,
         plugin_count=len(discovered),
+    )
+
+
+async def _read_capped(upload: UploadFile, max_bytes: int) -> bytes | None:
+    """Reads `upload`'s content, returning `None` the moment more than
+    `max_bytes` has actually been read — same "never buffer past the
+    limit" enforcement app/api/v1/endpoints/files.py's own
+    `_read_capped` already established for its own upload endpoint."""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await upload.read(_READ_CHUNK_BYTES)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            return None
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+@router.get("/admin/backup", dependencies=[Depends(require_admin_session)])
+def download_backup(request: Request) -> Response:
+    service: BackupService = request.app.state.backup_service
+    try:
+        archive_bytes = service.create_backup()
+    except BackupError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    filename = f"digital-chintu-backup-{datetime.now().strftime('%Y%m%dT%H%M%S')}.zip"
+    return Response(
+        content=archive_bytes,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post(
+    "/admin/backup/restore",
+    response_model=BackupRestoreResponse,
+    dependencies=[Depends(require_admin_session)],
+)
+async def restore_backup(
+    request: Request,
+    archive: UploadFile = File(...),
+) -> BackupRestoreResponse:
+    service: BackupService = request.app.state.backup_service
+    max_bytes = get_settings().backup_max_archive_bytes
+
+    content = await _read_capped(archive, max_bytes)
+    if content is None:
+        raise HTTPException(status_code=413, detail="Backup archive exceeds the size limit")
+
+    try:
+        manifest = service.restore_backup(content)
+    except InvalidBackupArchive as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RestoreError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    return BackupRestoreResponse(
+        manifest=_to_manifest_response(manifest), restored_at=datetime.now()
     )

@@ -433,6 +433,20 @@ class Settings(BaseSettings):
     admin_login_rate_limit_max_attempts: int = Field(default=10, ge=1, le=1000)
     admin_login_rate_limit_window_seconds: float = Field(default=60.0, ge=1.0, le=3600.0)
 
+    # Full-instance backup/restore (docs/features/036_Backup_Restore.md),
+    # mounted under the same admin-session-gated /api/v1/admin surface as
+    # everything else above — not a separate auth tier. Env-only, same
+    # "infra-level knob" tier as `file_manager_max_upload_bytes`, just a
+    # larger ceiling since a backup archive bundles the whole SQLite
+    # database plus every file under `file_manager_root`, not one upload
+    # at a time (default 500 MiB — generous for a household deployment,
+    # still bounded so a malicious/corrupt upload can't exhaust memory
+    # via `_read_capped`'s same chunked-read enforcement `files.py`'s own
+    # upload endpoint already established).
+    backup_max_archive_bytes: int = Field(
+        default=500 * 1024 * 1024, ge=1, le=10 * 1024 * 1024 * 1024
+    )
+
     plugins_dir: str = "../plugins"
     # Comma-separated allow-list of plugin slugs. Empty/unset means "every
     # discovered plugin is enabled" — deliberately not deny-by-default like

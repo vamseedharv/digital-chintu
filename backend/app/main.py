@@ -36,12 +36,13 @@ from app.core.voice.stt_runtime import SttRuntime
 from app.core.voice.tts_runtime import TtsRuntime
 from app.core.weather.openweathermap_provider import OpenWeatherMapProvider
 from app.core.youtube.youtube_data_api_provider import YouTubeDataApiProvider
-from app.db.session import get_db
+from app.db.session import engine, get_db
 from app.domain.secrets import EncryptionError, Encryptor
 from app.domain.shopping import ShoppingItem
 from app.repositories.settings_repository import SettingsRepository
 from app.repositories.shopping_item_repository import ShoppingItemRepository
 from app.services.admin_auth_service import AdminAuthService
+from app.services.backup_service import BackupService
 from app.services.builtin_intents import register_builtin_intents
 from app.services.calendar_service import CalendarService
 from app.services.file_manager_service import FileManagerService
@@ -502,6 +503,26 @@ def create_app() -> FastAPI:
         file_manager_provider,
         max_upload_bytes=settings.file_manager_max_upload_bytes,
         max_list_entries=settings.file_manager_max_list_entries,
+    )
+
+    # Full-instance backup/restore (036_Backup_Restore) — always
+    # constructed (unlike file_manager_service/photo_service, there's no
+    # "unconfigured" state here: the SQLite database always exists).
+    # `file_manager_root` is `None` when 035 itself isn't configured, in
+    # which case a backup simply contains no `files/` entries and a
+    # restore leaves the (nonexistent) sandbox untouched — the same
+    # "optional/disableable" posture every other feature in this app
+    # already established, just expressed as "less in the archive"
+    # rather than "the whole feature is unavailable". `engine.dispose`
+    # (not a bound method captured elsewhere) is passed directly so a
+    # restore always disposes of *this* process's actual connection
+    # pool, never a stale reference.
+    app.state.backup_service = BackupService(
+        database_url=settings.database_url,
+        file_manager_root=Path(settings.file_manager_root)
+        if settings.file_manager_root
+        else None,
+        dispose_engine=engine.dispose,
     )
 
     # Admin panel auth (048_Admin_Panel) — a single in-memory session

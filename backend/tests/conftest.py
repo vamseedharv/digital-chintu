@@ -1,4 +1,6 @@
+import tempfile
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -11,6 +13,7 @@ from app.core.config import get_settings
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import create_app
+from app.services.backup_service import BackupService
 
 
 @pytest.fixture(autouse=True)
@@ -32,6 +35,16 @@ def make_test_client(app: FastAPI) -> TestClient:
     StaticPool keeps a single in-memory connection alive for the engine's
     lifetime — the default pool would hand out a fresh (and separately
     empty) in-memory database per checkout.
+
+    `app.state.backup_service` (036_Backup_Restore) is also replaced here.
+    Unlike ordinary DB access, `BackupService` never goes through the
+    `get_db` dependency at all — it opens `settings.database_url` directly
+    via raw `sqlite3` connections, so overriding `get_db` alone does
+    *not* stop it from reading/writing the developer's real
+    backend/data/chintu.db and real FILE_MANAGER_ROOT. Without this, a
+    test that exercises `/admin/backup` or `/admin/backup/restore` would
+    silently violate this function's own "never touch the real database"
+    guarantee.
     """
     engine = create_engine(
         "sqlite:///:memory:",
@@ -49,6 +62,14 @@ def make_test_client(app: FastAPI) -> TestClient:
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
+
+    tmp_dir = Path(tempfile.mkdtemp(prefix="chintu-test-backup-"))
+    app.state.backup_service = BackupService(
+        database_url=f"sqlite:///{(tmp_dir / 'test.db').as_posix()}",
+        file_manager_root=tmp_dir / "files",
+        dispose_engine=lambda: None,
+    )
+
     return TestClient(app)
 
 
