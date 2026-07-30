@@ -32,6 +32,19 @@ export interface BackupRestoreResponse {
   restored_at: string
 }
 
+export interface LogEntry {
+  timestamp: string
+  level: string
+  logger_name: string
+  request_id: string
+  message: string
+}
+
+export interface AdminLogsResponse {
+  level: string
+  entries: LogEntry[]
+}
+
 // A dedicated fetch wrapper, not api/client.ts's shared apiGet/apiPost
 // helpers — this is the only feature in the app whose requests need
 // `credentials: 'include'` (so the browser sends/accepts the admin
@@ -101,4 +114,22 @@ export async function restoreBackup(file: File): Promise<BackupRestoreResponse> 
     throw new ApiError('Request to /api/v1/admin/backup/restore failed', response.status)
   }
   return (await response.json()) as BackupRestoreResponse
+}
+
+export function fetchAdminLogs(options?: {
+  level?: string
+  limit?: number
+}): Promise<AdminLogsResponse> {
+  const params = new URLSearchParams()
+  if (options?.level) params.set('level', options.level)
+  if (options?.limit) params.set('limit', String(options.limit))
+  const query = params.toString()
+  return adminFetch<AdminLogsResponse>(`/api/v1/admin/logs${query ? `?${query}` : ''}`)
+}
+
+export function updateAdminLogLevel(level: string): Promise<{ level: string }> {
+  return adminFetch('/api/v1/admin/logs/level', {
+    method: 'PATCH',
+    body: JSON.stringify({ level }),
+  })
 }

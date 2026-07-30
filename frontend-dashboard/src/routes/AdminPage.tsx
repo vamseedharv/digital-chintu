@@ -2,8 +2,14 @@ import { useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { DatabaseBackup, Lock, LogOut, Puzzle, ScrollText, Users, X } from 'lucide-react'
 import { Link } from 'react-router'
-import { downloadBackup, fetchAdminOverview, restoreBackup } from '../api/admin'
-import type { AdminOverviewResponse } from '../api/admin'
+import {
+  downloadBackup,
+  fetchAdminLogs,
+  fetchAdminOverview,
+  restoreBackup,
+  updateAdminLogLevel,
+} from '../api/admin'
+import type { AdminOverviewResponse, LogEntry } from '../api/admin'
 import { fetchPlugins } from '../api/plugins'
 import type { PluginInfo } from '../api/plugins'
 import { useAdminAuthContext } from '../admin/useAdminAuthContext'
@@ -305,10 +311,163 @@ function BackupRestoreSection() {
   )
 }
 
-// A clearly-marked extension point — 037_User_Profiles/043_Logging don't
-// exist yet (see docs/features/048_Admin_Panel.md's own "Extension
-// points"), so this section deliberately has no backend call behind it,
-// unlike Overview/Plugins above.
+const LOG_LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'] as const
+
+const LEVEL_COLOR_CLASSES: Record<string, string> = {
+  DEBUG: 'text-slate-400 dark:text-slate-500',
+  INFO: 'text-sky-600 dark:text-sky-400',
+  WARNING: 'text-amber-600 dark:text-amber-400',
+  ERROR: 'text-red-600 dark:text-red-400',
+  CRITICAL: 'text-red-700 dark:text-red-300 font-bold',
+}
+
+const LOGS_SELECT_CLASSES =
+  'rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-50'
+
+// 043_Logging: GET /admin/logs (recent parsed entries + the process's
+// current effective level) and PATCH /admin/logs/level (change that
+// level at runtime — process-lifetime only, not persisted, see
+// LogService's own docstring). Level here is the *effective* logger
+// level (what gets written at all); filterLevel is a separate, purely
+// client-driven query of what's *displayed* from what was written.
+function LogsSection() {
+  const { t } = useTranslation()
+  const [entries, setEntries] = useState<LogEntry[] | null>(null)
+  const [level, setLevel] = useState<string | null>(null)
+  const [filterLevel, setFilterLevel] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [levelUpdateFailed, setLevelUpdateFailed] = useState(false)
+  const [updatingLevel, setUpdatingLevel] = useState(false)
+
+  const load = (currentFilterLevel: string) => {
+    setRefreshing(true)
+    setLoadFailed(false)
+    fetchAdminLogs({ level: currentFilterLevel || undefined })
+      .then((data) => {
+        setEntries(data.entries)
+        setLevel(data.level)
+      })
+      .catch(() => setLoadFailed(true))
+      .finally(() => setRefreshing(false))
+  }
+
+  useEffect(() => {
+    load('')
+    // Only on mount — filter changes/refresh are triggered explicitly below.
+  }, [])
+
+  const handleFilterChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    const next = event.target.value
+    setFilterLevel(next)
+    load(next)
+  }
+
+  const handleLevelChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    const next = event.target.value
+    setUpdatingLevel(true)
+    setLevelUpdateFailed(false)
+    updateAdminLogLevel(next)
+      .then((response) => setLevel(response.level))
+      .catch(() => setLevelUpdateFailed(true))
+      .finally(() => setUpdatingLevel(false))
+  }
+
+  return (
+    <Card className="sm:col-span-2">
+      <div className="mb-1 flex items-center gap-2">
+        <ScrollText
+          className="h-4 w-4"
+          aria-hidden="true"
+          style={{ color: 'var(--aria-muted0)' }}
+        />
+        <Heading level={2}>{t('admin.logs.title')}</Heading>
+      </div>
+      <Text variant="muted" className="mb-4">
+        {t('admin.logs.description')}
+      </Text>
+
+      <div className="mb-3 flex flex-wrap items-center gap-4">
+        <label className="flex items-center gap-2 text-sm">
+          {t('admin.logs.levelLabel')}
+          <select
+            value={level ?? ''}
+            disabled={level === null || updatingLevel}
+            onChange={handleLevelChange}
+            className={LOGS_SELECT_CLASSES}
+          >
+            {level === null && <option value="">…</option>}
+            {LOG_LEVELS.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex items-center gap-2 text-sm">
+          {t('admin.logs.filterLabel')}
+          <select value={filterLevel} onChange={handleFilterChange} className={LOGS_SELECT_CLASSES}>
+            <option value="">{t('admin.logs.filterAll')}</option>
+            {LOG_LEVELS.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          loading={refreshing}
+          onClick={() => load(filterLevel)}
+        >
+          {t('admin.logs.refresh')}
+        </Button>
+      </div>
+
+      {levelUpdateFailed && (
+        <Text role="alert" className="mb-2 text-red-500 dark:text-red-400">
+          {t('admin.logs.levelUpdateError')}
+        </Text>
+      )}
+
+      {loadFailed && <Text variant="muted">{t('admin.logs.loadError')}</Text>}
+
+      {!loadFailed && entries === null && (
+        <div className="space-y-2">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-3/4" />
+        </div>
+      )}
+
+      {!loadFailed && entries !== null && entries.length === 0 && (
+        <Text variant="muted">{t('admin.logs.empty')}</Text>
+      )}
+
+      {!loadFailed && entries !== null && entries.length > 0 && (
+        <ul className="max-h-96 space-y-1 overflow-y-auto rounded-lg bg-black/5 p-2 font-mono text-xs dark:bg-white/5">
+          {entries.map((entry, index) => (
+            <li key={index} className="whitespace-pre-wrap break-words">
+              <span className="text-slate-400 dark:text-slate-500">{entry.timestamp}</span>{' '}
+              <span className={LEVEL_COLOR_CLASSES[entry.level] ?? ''}>{entry.level}</span>{' '}
+              <span className="text-slate-500 dark:text-slate-400">{entry.logger_name}</span>{' '}
+              <span>{entry.message}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+// A clearly-marked extension point — 037_User_Profiles doesn't extend to
+// cross-user admin management (its own scope was self-service only, see
+// that feature doc's "Non-goals") — so this section deliberately has no
+// backend call behind it, unlike Overview/Plugins/LogsSection above.
 function ExtensionPointSection({
   icon: Icon,
   title,
@@ -362,11 +521,7 @@ function AdminShell() {
         title={t('admin.users.title')}
         description={t('admin.users.notYetAvailable')}
       />
-      <ExtensionPointSection
-        icon={ScrollText}
-        title={t('admin.logs.title')}
-        description={t('admin.logs.notYetAvailable')}
-      />
+      <LogsSection />
     </div>
   )
 }

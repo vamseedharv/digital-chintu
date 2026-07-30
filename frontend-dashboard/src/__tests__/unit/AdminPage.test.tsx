@@ -11,14 +11,24 @@ interface StubOptions {
   loginSucceeds?: boolean
   downloadSucceeds?: boolean
   restoreSucceeds?: boolean
+  logLevel?: string
+  logEntries?: {
+    timestamp: string
+    level: string
+    logger_name: string
+    request_id: string
+    message: string
+  }[]
+  updateLogLevelSucceeds?: boolean
 }
 
 function stubFetch(options: StubOptions) {
   let authenticated = options.authenticated ?? false
+  let logLevel = options.logLevel ?? 'INFO'
 
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockImplementation((url: string) => {
+    vi.fn().mockImplementation((url: string, init?: RequestInit) => {
       if (url.includes('/api/v1/admin/auth/status')) {
         return Promise.resolve({
           ok: true,
@@ -92,6 +102,31 @@ function stubFetch(options: StubOptions) {
           ok: true,
           status: 200,
           blob: async () => new Blob(['fake zip content']),
+        })
+      }
+      if (url.includes('/api/v1/admin/logs/level')) {
+        if (options.updateLogLevelSucceeds === false) {
+          return Promise.resolve({
+            ok: false,
+            status: 422,
+            json: async () => ({ detail: 'Invalid log level' }),
+          })
+        }
+        logLevel = JSON.parse(String(init?.body ?? '{}')).level as string
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ level: logLevel }),
+        })
+      }
+      if (url.includes('/api/v1/admin/logs')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            level: logLevel,
+            entries: options.logEntries ?? [],
+          }),
         })
       }
       if (url.includes('/api/v1/plugins')) {
@@ -290,6 +325,121 @@ describe('AdminPage', () => {
         ).toBeInTheDocument()
       })
       confirmSpy.mockRestore()
+    })
+  })
+
+  describe('logs', () => {
+    it('shows an empty state when there are no log entries yet', async () => {
+      stubFetch({ available: true, authenticated: true, logEntries: [] })
+
+      renderAdminPage()
+
+      await waitFor(() => {
+        expect(screen.getByText('No log entries yet.')).toBeInTheDocument()
+      })
+    })
+
+    it('renders recent log entries once loaded', async () => {
+      stubFetch({
+        available: true,
+        authenticated: true,
+        logLevel: 'INFO',
+        logEntries: [
+          {
+            timestamp: '2026-07-30 10:15:23',
+            level: 'ERROR',
+            logger_name: 'app.services.weather',
+            request_id: 'abc123',
+            message: 'Fetched weather for London failed',
+          },
+        ],
+      })
+
+      renderAdminPage()
+
+      await waitFor(() => {
+        expect(screen.getByText('Fetched weather for London failed')).toBeInTheDocument()
+      })
+      expect(screen.getByText('app.services.weather')).toBeInTheDocument()
+    })
+
+    it('shows an error when loading logs fails', async () => {
+      const user = userEvent.setup()
+      stubFetch({ available: true, authenticated: true, logEntries: [] })
+
+      renderAdminPage()
+
+      await waitFor(() => screen.getByRole('button', { name: 'Refresh' }))
+      vi.mocked(fetch).mockImplementationOnce(() =>
+        Promise.resolve({ ok: false, status: 500 } as Response),
+      )
+      await user.click(screen.getByRole('button', { name: 'Refresh' }))
+
+      await waitFor(() => {
+        expect(screen.getByText('Could not load recent logs.')).toBeInTheDocument()
+      })
+    })
+
+    it('changing the log level calls the update endpoint and reflects the new value', async () => {
+      const user = userEvent.setup()
+      stubFetch({ available: true, authenticated: true, logLevel: 'INFO', logEntries: [] })
+
+      renderAdminPage()
+
+      // Waits for the select to actually finish loading (not just exist —
+      // it's rendered, disabled, while the initial GET is in flight) so
+      // selecting an option is guaranteed to fire, not silently no-op on
+      // a still-disabled control.
+      await waitFor(() => expect(screen.getByLabelText('Log level')).not.toBeDisabled())
+      await user.selectOptions(screen.getByLabelText('Log level'), 'DEBUG')
+
+      await waitFor(() => {
+        expect(fetch).toHaveBeenCalledWith(
+          expect.stringContaining('/api/v1/admin/logs/level'),
+          expect.objectContaining({ method: 'PATCH' }),
+        )
+      })
+      expect(screen.getByLabelText('Log level')).toHaveValue('DEBUG')
+    })
+
+    it('shows an error when updating the log level fails', async () => {
+      const user = userEvent.setup()
+      stubFetch({
+        available: true,
+        authenticated: true,
+        logEntries: [],
+        updateLogLevelSucceeds: false,
+      })
+
+      renderAdminPage()
+
+      // Waits for the select to actually finish loading (not just exist —
+      // it's rendered, disabled, while the initial GET is in flight) so
+      // selecting an option is guaranteed to fire, not silently no-op on
+      // a still-disabled control.
+      await waitFor(() => expect(screen.getByLabelText('Log level')).not.toBeDisabled())
+      await user.selectOptions(screen.getByLabelText('Log level'), 'DEBUG')
+
+      await waitFor(() => {
+        expect(screen.getByText('Could not update the log level.')).toBeInTheDocument()
+      })
+    })
+
+    it('changing the filter re-fetches with the level query param', async () => {
+      const user = userEvent.setup()
+      stubFetch({ available: true, authenticated: true, logEntries: [] })
+
+      renderAdminPage()
+
+      await waitFor(() => screen.getByLabelText('Filter'))
+      await user.selectOptions(screen.getByLabelText('Filter'), 'ERROR')
+
+      await waitFor(() => {
+        expect(fetch).toHaveBeenCalledWith(
+          expect.stringContaining('level=ERROR'),
+          expect.anything(),
+        )
+      })
     })
   })
 })

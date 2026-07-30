@@ -450,7 +450,14 @@ export const en = {
   'admin.users.notYetAvailable':
     'User/profile management isn’t available yet — coming with 037_User_Profiles.',
   'admin.logs.title': 'Logs',
-  'admin.logs.notYetAvailable': 'Log viewing isn’t available yet — coming with 043_Logging.',
+  'admin.logs.description': 'Recent backend activity, most recent first.',
+  'admin.logs.levelLabel': 'Log level',
+  'admin.logs.levelUpdateError': 'Could not update the log level.',
+  'admin.logs.filterLabel': 'Filter',
+  'admin.logs.filterAll': 'All levels',
+  'admin.logs.refresh': 'Refresh',
+  'admin.logs.loadError': 'Could not load recent logs.',
+  'admin.logs.empty': 'No log entries yet.',
   'admin.backup.title': 'Backup & restore',
   'admin.backup.description':
     'Download a full backup (database + files) or restore from a previous one.',
@@ -965,8 +972,14 @@ export const es = {
   'admin.users.notYetAvailable':
     'La gestión de usuarios/perfiles aún no está disponible — llegará con 037_User_Profiles.',
   'admin.logs.title': 'Registros',
-  'admin.logs.notYetAvailable':
-    'La visualización de registros aún no está disponible — llegará con 043_Logging.',
+  'admin.logs.description': 'Actividad reciente del backend, la más reciente primero.',
+  'admin.logs.levelLabel': 'Nivel de registro',
+  'admin.logs.levelUpdateError': 'No se pudo actualizar el nivel de registro.',
+  'admin.logs.filterLabel': 'Filtro',
+  'admin.logs.filterAll': 'Todos los niveles',
+  'admin.logs.refresh': 'Actualizar',
+  'admin.logs.loadError': 'No se pudieron cargar los registros recientes.',
+  'admin.logs.empty': 'Aún no hay entradas de registro.',
   'admin.backup.title': 'Copia de seguridad y restauración',
   'admin.backup.description':
     'Descarga una copia de seguridad completa (base de datos + archivos) o restaura una anterior.',
