@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { Lock, LogOut, Puzzle, ScrollText, Users, X } from 'lucide-react'
+import type { ChangeEvent, FormEvent } from 'react'
+import { DatabaseBackup, Lock, LogOut, Puzzle, ScrollText, Users, X } from 'lucide-react'
 import { Link } from 'react-router'
-import { fetchAdminOverview } from '../api/admin'
+import { downloadBackup, fetchAdminOverview, restoreBackup } from '../api/admin'
 import type { AdminOverviewResponse } from '../api/admin'
 import { fetchPlugins } from '../api/plugins'
 import type { PluginInfo } from '../api/plugins'
@@ -201,6 +201,110 @@ function PluginsSection() {
   )
 }
 
+function BackupRestoreSection() {
+  const { t } = useTranslation()
+  const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState(false)
+  const [restoring, setRestoring] = useState(false)
+  const [restoreError, setRestoreError] = useState(false)
+  const [restoredCount, setRestoredCount] = useState<number | null>(null)
+
+  const handleDownload = () => {
+    setDownloading(true)
+    setDownloadError(false)
+    downloadBackup()
+      .then((blob) => {
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `digital-chintu-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.zip`
+        link.click()
+        URL.revokeObjectURL(url)
+      })
+      .catch(() => setDownloadError(true))
+      .finally(() => setDownloading(false))
+  }
+
+  const handleRestoreFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    // Restoring replaces the live database and files wholesale — an
+    // irreversible, destructive action, so this is the app's one
+    // deliberate use of window.confirm() rather than a lighter-weight
+    // inline prompt.
+    if (!window.confirm(t('admin.backup.restoreConfirm'))) return
+
+    setRestoring(true)
+    setRestoreError(false)
+    setRestoredCount(null)
+    restoreBackup(file)
+      .then((response) => {
+        setRestoredCount(Object.keys(response.manifest.table_counts).length)
+      })
+      .catch(() => setRestoreError(true))
+      .finally(() => setRestoring(false))
+  }
+
+  return (
+    <Card>
+      <div className="mb-1 flex items-center gap-2">
+        <DatabaseBackup
+          className="h-4 w-4"
+          aria-hidden="true"
+          style={{ color: 'var(--aria-muted0)' }}
+        />
+        <Heading level={2}>{t('admin.backup.title')}</Heading>
+      </div>
+      <Text variant="muted" className="mb-4">
+        {t('admin.backup.description')}
+      </Text>
+
+      <div className="flex flex-col gap-3">
+        <div>
+          <Button type="button" variant="secondary" loading={downloading} onClick={handleDownload}>
+            {t('admin.backup.download')}
+          </Button>
+          {downloadError && (
+            <Text role="alert" className="mt-1.5 text-red-500 dark:text-red-400">
+              {t('admin.backup.downloadError')}
+            </Text>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="admin-restore-file" className="mb-1.5 block text-sm">
+            {t('admin.backup.restoreLabel')}
+          </label>
+          <input
+            id="admin-restore-file"
+            type="file"
+            accept=".zip"
+            disabled={restoring}
+            onChange={handleRestoreFileChange}
+            className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-500 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-brand-600 dark:text-slate-300"
+          />
+          {restoring && (
+            <Text variant="muted" className="mt-1.5">
+              {t('admin.backup.restoring')}
+            </Text>
+          )}
+          {restoreError && (
+            <Text role="alert" className="mt-1.5 text-red-500 dark:text-red-400">
+              {t('admin.backup.restoreError')}
+            </Text>
+          )}
+          {restoredCount !== null && (
+            <Text className="mt-1.5 text-emerald-600 dark:text-emerald-400">
+              {t('admin.backup.restoreSuccess', { count: String(restoredCount) })}
+            </Text>
+          )}
+        </div>
+      </div>
+    </Card>
+  )
+}
+
 // A clearly-marked extension point — 037_User_Profiles/043_Logging don't
 // exist yet (see docs/features/048_Admin_Panel.md's own "Extension
 // points"), so this section deliberately has no backend call behind it,
@@ -252,6 +356,7 @@ function AdminShell() {
       </div>
       <OverviewSection />
       <PluginsSection />
+      <BackupRestoreSection />
       <ExtensionPointSection
         icon={Users}
         title={t('admin.users.title')}

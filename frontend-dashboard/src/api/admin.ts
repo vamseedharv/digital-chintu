@@ -18,6 +18,20 @@ export interface AdminOverviewResponse {
   plugin_count: number
 }
 
+export interface BackupManifest {
+  format_version: number
+  created_at: string
+  app_version: string
+  alembic_revision: string | null
+  table_counts: Record<string, number>
+  file_count: number
+}
+
+export interface BackupRestoreResponse {
+  manifest: BackupManifest
+  restored_at: string
+}
+
 // A dedicated fetch wrapper, not api/client.ts's shared apiGet/apiPost
 // helpers — this is the only feature in the app whose requests need
 // `credentials: 'include'` (so the browser sends/accepts the admin
@@ -58,4 +72,33 @@ export function adminLogout(): Promise<void> {
 
 export function fetchAdminOverview(): Promise<AdminOverviewResponse> {
   return adminFetch<AdminOverviewResponse>('/api/v1/admin/overview')
+}
+
+// Not adminFetch — that helper always calls response.json(), but this
+// response body is a zip archive, not JSON.
+export async function downloadBackup(): Promise<Blob> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/admin/backup`, {
+    credentials: 'include',
+  })
+  if (!response.ok) {
+    throw new ApiError('Request to /api/v1/admin/backup failed', response.status)
+  }
+  return await response.blob()
+}
+
+// Not adminFetch either — this is a multipart/form-data upload, so it
+// must omit the Content-Type header (the browser sets its own boundary),
+// unlike adminFetch's unconditional JSON header.
+export async function restoreBackup(file: File): Promise<BackupRestoreResponse> {
+  const formData = new FormData()
+  formData.append('archive', file)
+  const response = await fetch(`${API_BASE_URL}/api/v1/admin/backup/restore`, {
+    method: 'POST',
+    credentials: 'include',
+    body: formData,
+  })
+  if (!response.ok) {
+    throw new ApiError('Request to /api/v1/admin/backup/restore failed', response.status)
+  }
+  return (await response.json()) as BackupRestoreResponse
 }

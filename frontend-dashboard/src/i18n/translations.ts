@@ -439,6 +439,18 @@ export const en = {
     'User/profile management isn’t available yet — coming with 037_User_Profiles.',
   'admin.logs.title': 'Logs',
   'admin.logs.notYetAvailable': 'Log viewing isn’t available yet — coming with 043_Logging.',
+  'admin.backup.title': 'Backup & restore',
+  'admin.backup.description':
+    'Download a full backup (database + files) or restore from a previous one.',
+  'admin.backup.download': 'Download backup',
+  'admin.backup.downloading': 'Preparing backup…',
+  'admin.backup.downloadError': 'Could not create a backup.',
+  'admin.backup.restoreLabel': 'Restore from backup file',
+  'admin.backup.restoring': 'Restoring…',
+  'admin.backup.restoreConfirm':
+    'This replaces the current database and files with the contents of this backup. This cannot be undone. Continue?',
+  'admin.backup.restoreSuccess': 'Restore complete — {{count}} tables restored.',
+  'admin.backup.restoreError': 'Could not restore that backup file.',
 
   'photoFrame.title': 'Photo Frame',
   'photoFrame.voiceHints': 'Say "next photo" · "pause slideshow" · "exit photo frame"',
@@ -915,6 +927,18 @@ export const es = {
   'admin.logs.title': 'Registros',
   'admin.logs.notYetAvailable':
     'La visualización de registros aún no está disponible — llegará con 043_Logging.',
+  'admin.backup.title': 'Copia de seguridad y restauración',
+  'admin.backup.description':
+    'Descarga una copia de seguridad completa (base de datos + archivos) o restaura una anterior.',
+  'admin.backup.download': 'Descargar copia de seguridad',
+  'admin.backup.downloading': 'Preparando copia de seguridad…',
+  'admin.backup.downloadError': 'No se pudo crear la copia de seguridad.',
+  'admin.backup.restoreLabel': 'Restaurar desde un archivo de copia de seguridad',
+  'admin.backup.restoring': 'Restaurando…',
+  'admin.backup.restoreConfirm':
+    'Esto reemplaza la base de datos y los archivos actuales con el contenido de esta copia de seguridad. Esta acción no se puede deshacer. ¿Continuar?',
+  'admin.backup.restoreSuccess': 'Restauración completa — {{count}} tablas restauradas.',
+  'admin.backup.restoreError': 'No se pudo restaurar ese archivo de copia de seguridad.',
 
   'photoFrame.title': 'Marco de fotos',
   'photoFrame.voiceHints':
