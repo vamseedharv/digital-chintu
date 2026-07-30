@@ -608,15 +608,36 @@ and [docs/architecture/05_PLUGIN_SDK.md](docs/architecture/05_PLUGIN_SDK.md)'s
 "Learnings from 041_Home_Assistant"/"Learnings from 042_Device_Control"
 for the full writeups of both SDK gaps found and fixed.
 
-## Phase 9 — Operations & Release
+## Phase 9 — Operations & Release — 🚧 In progress
 
-`036_Backup_Restore`, `037_User_Profiles`, `043_Logging`, `044_Monitoring`,
+`036_Backup_Restore` — ✅ Done. Full-instance export/import: a single
+versioned zip archive (manifest + a SQLite online-backup snapshot +
+`035_File_Manager`'s file tree), triggered from the admin panel
+(`048_Admin_Panel`'s existing auth gate, no separate CLI — see that
+feature's own "Scope decision"). Restore validates the entire archive
+into a temp directory before touching any live state, so a bad upload
+fails cleanly. Surfaced and fixed a real test-isolation gap:
+`BackupService` reads `DATABASE_URL` directly (bypassing the `get_db`
+override every other test relies on), so `tests/conftest.py`'s
+`make_test_client()` now also isolates `app.state.backup_service` by
+default — see that feature's own "A critical test-isolation gap found
+and fixed" and [docs/architecture/03_DATABASE_DESIGN.md](docs/architecture/03_DATABASE_DESIGN.md)'s
+"Testing" section.
+
+`037_User_Profiles`, `043_Logging`, `044_Monitoring`,
 `045_Performance`, `046_Offline_Mode`, `047_Update_Manager`,
-`049_Documentation`, `050_Release_v1`. This phase is also where CI/CD
-should grow into actual CD (image publishing, deployment automation — see
+`049_Documentation`, `050_Release_v1` remain open. This phase is also
+where CI/CD should grow into actual CD (image publishing, deployment
+automation — see
 [docs/architecture/07_DEPLOYMENT.md](docs/architecture/07_DEPLOYMENT.md)'s
 "Not yet implemented" section) and where `docs/guides/Release_Process.md`
-(currently a stub) needs to be filled in for real.
+(currently a stub) needs to be filled in for real — confirmed still open
+as of `036_Backup_Restore` (see that feature's own "CI/CD precondition
+note"), correctly deferred to `050_Release_v1`.
+
+See [docs/features/036_Backup_Restore.md](docs/features/036_Backup_Restore.md)
+and [docs/SDS/09_Operations/093_Backup.md](docs/SDS/09_Operations/093_Backup.md)
+for the full writeup.
 
 ## Explicitly not on this roadmap
 

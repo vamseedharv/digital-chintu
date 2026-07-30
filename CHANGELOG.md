@@ -9,6 +9,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Full-instance backup/restore (`036_Backup_Restore`) — **opens Phase 9
+  (Operations & Release)**. `GET /api/v1/admin/backup`/
+  `POST /api/v1/admin/backup/restore`, gated by the existing
+  `048_Admin_Panel` auth (no separate CLI — see the feature doc's own
+  "Scope decision"), plus a new "Backup & restore" section on the admin
+  panel (download button, file-upload restore behind a
+  `window.confirm()` — this app's one deliberate use of it).
+  - A single versioned zip archive (`app/domain/backup.py`'s
+    `BACKUP_FORMAT_VERSION`): a manifest (format version, app version,
+    the restored database's own Alembic revision — informational only,
+    never enforced — table counts, file count), a full database
+    snapshot taken via SQLite's own online backup API (safe against a
+    live, in-use database file, unlike a raw file copy), and every file
+    under `035_File_Manager`'s sandbox when configured.
+  - `restore_backup()` validates the *entire* archive — manifest, zip
+    structure, database sanity, a zip-slip check on every file member
+    path (mirrors `035`'s own `_safe_join`) — into a temp directory
+    before touching any live state, so a corrupt or malicious upload
+    fails cleanly with the live instance untouched.
+  - **A critical test-isolation gap found and fixed, not worked
+    around**: `BackupService` reads `DATABASE_URL` directly via raw
+    `sqlite3` connections (by necessity — a restore has to touch the
+    literal live file), bypassing the `get_db` override
+    `tests/conftest.py`'s `make_test_client()` relies on for isolation.
+    Discovered when a manual smoke test briefly touched the real
+    developer database before being caught and confirmed harmless.
+    Fixed centrally: `make_test_client()` now also isolates
+    `app.state.backup_service` by default, restoring its own documented
+    "never touch the real database" guarantee — see the feature doc's
+    own "A critical test-isolation gap found and fixed" and
+    `docs/architecture/03_DATABASE_DESIGN.md`'s updated "Testing"
+    section.
+  - Deliberately excludes `SECRET_ENCRYPTION_KEY` (env-only credential —
+    bundling it with the data it decrypts would defeat the point) and
+    `PHOTO_FRAME_DIRECTORY` (the operator's own existing photo library,
+    not app-managed content) — see the feature doc's own "Precondition
+    check".
+  - Backend: 24 new tests (16 unit against `BackupService` directly, 8
+    integration against the real HTTP API, every one using an isolated
+    `tmp_path`-backed database/files directory). Frontend: 5 new tests.
+
 - Device control (`042_Device_Control`) — voice and dashboard control of
   smart devices, **closing Phase 8 (Plugin Ecosystem)**. Built entirely
   on `041_Home_Assistant`'s existing plugin as the device layer — no

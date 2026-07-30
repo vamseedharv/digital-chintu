@@ -336,6 +336,21 @@ monkeypatching env vars) must go through `make_test_client()`, never a bare
 `TestClient(create_app())`, for this isolation to hold — enforced by
 convention today (see the comment on `make_test_client`), not tooling.
 
+**This guarantee only covers `Depends(get_db)`-based access.**
+`036_Backup_Restore`'s `BackupService` reads `settings.database_url`
+directly via raw `sqlite3` connections — by necessity, since a restore
+has to touch the literal live database file, not an ORM session — which
+bypasses the `get_db` override entirely. This was discovered when a
+manual smoke test through `make_test_client()` briefly touched the real
+`backend/data/chintu.db` before being caught (see that feature's own "A
+critical test-isolation gap found and fixed"). Fixed centrally:
+`make_test_client()` now also swaps `app.state.backup_service` for one
+pointed at a temp file/directory, restoring the "never touch the real
+database" guarantee for this feature too. Any future service that reads
+`DATABASE_URL`/a live file path directly instead of through `get_db`
+needs the same treatment — `get_db` overriding alone is not sufficient
+isolation for it.
+
 ## Not implemented yet
 
 - No per-user rows or any notion of "user" — see
