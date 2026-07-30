@@ -12,10 +12,13 @@ section; not dated commitments.
   `backend/app/main.py`'s `create_app()`. Done and implemented — see
   `docs/features/010_Plugin_Framework.md` (Status: Done) and
   `docs/architecture/05_PLUGIN_SDK.md`. `plugins/home-assistant/`
-  (`041_Home_Assistant`, Status: Done) is now the first real plugin using
-  it — building it fixed a genuine multi-file-plugin import gap in the
-  loader itself (see the SDK doc's "Learnings from 041_Home_Assistant").
-  `042_Device_Control` has not started.
+  (`041_Home_Assistant`/`042_Device_Control`, both Status: Done) is the
+  first real plugin using it — building it fixed two genuine gaps in the
+  SDK itself: a multi-file-plugin import gap in the loader (041), and no
+  way for a plugin to reach the intent router, closed by a new
+  `Plugin.register_intents()` hook (042) — see the SDK doc's "Learnings
+  from 041_Home_Assistant"/"Learnings from 042_Device_Control".
+  **Phase 8 is now closed.**
 
 ## Resolved ahead of schedule
 

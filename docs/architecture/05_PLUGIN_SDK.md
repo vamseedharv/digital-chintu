@@ -7,9 +7,10 @@ real code in `backend/app/core/plugins.py`; every design decision below
 reflects what's actually built, not a plan. `plugins/hello-plugin/` (a
 trivial single-file reference) and `plugins/home-assistant/` (the first
 real, multi-file plugin — see
-[docs/features/041_Home_Assistant.md](../features/041_Home_Assistant.md))
-both exist and are discovered/mounted by the running app.
-`042_Device_Control` has not started.
+[docs/features/041_Home_Assistant.md](../features/041_Home_Assistant.md)
+and [docs/features/042_Device_Control.md](../features/042_Device_Control.md))
+both exist and are discovered/mounted by the running app. Phase 8
+(Plugin Ecosystem) is now closed — both its features are Done.
 
 ## Why, and why now
 
@@ -17,8 +18,9 @@ Before this, adding a plugin would have meant hand-editing
 `backend/app/api/v1/router.py` directly — no seam between core and
 plugin code. Written when Phase 8's two consumers (`041_Home_Assistant`,
 `042_Device_Control`) were still far off, so the extension point could
-exist *before* either started — `041` has since built against it for
-real; see "Learnings from 041_Home_Assistant" below.
+exist *before* either started — both have since built against it for
+real; see "Learnings from 041_Home_Assistant" and "Learnings from
+042_Device_Control" below.
 
 ## Design goals
 
@@ -85,10 +87,23 @@ class Plugin(ABC):
 
     async def on_shutdown(self) -> None:
         """Optional. Called once during app lifespan shutdown."""
+
+    def register_intents(
+        self,
+        register_intent: Callable[[IntentHandler], None],
+        *,
+        make_db_session: Callable[[], AbstractContextManager[Session]],
+        get_secret_encryptor: Callable[[], Encryptor | None],
+    ) -> None:
+        """Optional (added by 042_Device_Control). Called once inside
+        create_app(), for a plugin wanting to contribute
+        015_Intent_Router handlers. See "Learnings from
+        042_Device_Control" below for the full reasoning behind this
+        signature."""
 ```
 
-`on_startup`/`on_shutdown` default to no-ops, so a minimal plugin only needs
-`metadata` and `router()`.
+`on_startup`/`on_shutdown`/`register_intents` default to no-ops, so a
+minimal plugin only needs `metadata` and `router()`.
 
 ## Discovery mechanism
 
@@ -258,9 +273,72 @@ first.
    than silently worked around; extending `make lint`'s scope to include
    `plugins/` is future work, not resolved by `041`.
 
+## Learnings from 042_Device_Control
+
+`042_Device_Control` extended `041`'s Home Assistant plugin (deliberately
+not a second plugin — see that feature's own "Architecture decision")
+with voice control via `015_Intent_Router`. This surfaced the second
+real SDK gap since `010` shipped, and confirmed one of `041`'s own
+predictions. Full narrative in
+[docs/features/042_Device_Control.md](../features/042_Device_Control.md).
+
+1. **Real fix: no way for a plugin to reach the intent router.**
+   `041`'s own "Learnings" (item 3 above) predicted this exact trigger:
+   "revisit only when a real, concrete plugin needs genuine `app.state`
+   access." `042` had that concrete need — registering a handler with
+   `app.state.intent_router_service` — but the actual fix turned out
+   *narrower* than "give plugins `app.state` access": a new optional
+   `Plugin.register_intents()` method (see "Plugin contract" above),
+   called once inside `create_app()` (registration itself does no I/O),
+   receiving a plain `register_intent` callable (not the service
+   instance — `app.core` still never imports `app.services`, the same
+   layering boundary `041` already respected) plus two generic,
+   reusable resolvers (`make_db_session`, `get_secret_encryptor`) for
+   resolving Settings/Secrets outside an HTTP request, since intent
+   routing can be triggered by the voice pipeline's event bus, not only
+   a REST call. Both resolvers mirror patterns `app/main.py` already
+   established for `register_builtin_intents` itself
+   (`_make_db_session_factory`, `_make_search_service_resolver`) — no
+   new primitives invented, just extended to a plugin's own hook.
+
+2. **A real bug this design deliberately guards against, caught before
+   it shipped.** The first draft of the Home Assistant plugin's own
+   `register_intents()` override captured `router.py`'s `_service`
+   singleton *by value* at plugin-import time and handed that fixed
+   instance to the intent handlers. Since `router.py`'s own docstring
+   already documents `_service` as a mutable singleton (tests reassign
+   it, and any future re-configuration path would too), this would have
+   silently kept intent handlers on a stale instance the moment
+   anything swapped `router.py`'s `_service` after the plugin module
+   was first imported — while the REST endpoints (which reference
+   `_service` as a bare module-level name, resolved fresh on every
+   call) would have picked up the swap correctly. Fixed by resolving
+   the service lazily: a small `get_home_assistant_service()` accessor
+   in `router.py` itself, looked up at *handler-call time*, not
+   registration time. Caught by a test that installs a fake provider
+   *after* the app (and `register_intents()`) had already been built —
+   exactly mirroring the REST-endpoint tests' own `_install_fake_provider`
+   pattern — and watching it fail before the fix. The general lesson
+   for a future `register_intents()` implementer: anything registered
+   once at `create_app()` time but *used* later (at arbitrary routing
+   time) must resolve its own mutable dependencies fresh on each use,
+   never capture them by value at registration time.
+
+3. **Not a new gap: still no reason to touch `on_startup()`/
+   `on_shutdown()`.** `register_intents()` is a wholly separate,
+   additive hook — the two lifecycle methods `041` already found
+   couldn't reach `app.state` remain exactly as limited as before, and
+   still don't need to change. A plugin needing `app.state` access from
+   *inside* `on_startup()` specifically (as opposed to at
+   `register_intents()`-time) still has no path to it — genuinely
+   deferred, not resolved by this feature.
+
 ## Consumers
 
-`041_Home_Assistant` is done — see
-[docs/features/041_Home_Assistant.md](../features/041_Home_Assistant.md).
-`042_Device_Control` (Phase 8) has not started; this document, plus the
-"Learnings" above, is what its author should read first.
+`041_Home_Assistant` and `042_Device_Control` are both done — see
+[docs/features/041_Home_Assistant.md](../features/041_Home_Assistant.md)
+and [docs/features/042_Device_Control.md](../features/042_Device_Control.md).
+**Phase 8 (Plugin Ecosystem) is now closed.** A future plugin author
+should read both "Learnings" sections above first — in particular, the
+`register_intents()` resolver pattern (item 1 above) for anything
+needing Settings/Secrets access outside an HTTP request.

@@ -17,9 +17,15 @@ plugin — integrates a self-hosted Home Assistant instance's REST API
 Settings/Secrets mechanisms, optional/disableable (the app works fully
 with no Home Assistant instance configured) — see
 [docs/features/041_Home_Assistant.md](../docs/features/041_Home_Assistant.md).
-Building it against `010`'s contract surfaced a real gap in the plugin
-loader (multi-file plugins couldn't use relative imports between their
-own sibling modules) which was fixed there, not worked around here — see
+It also contributes two `015_Intent_Router` voice handlers ("turn
+on/off <device>", "turn on/off the lights") and a dashboard "Turn off
+all lights" control — see
+[docs/features/042_Device_Control.md](../docs/features/042_Device_Control.md).
+Building both against `010`'s contract surfaced two real gaps in the
+plugin framework itself (a multi-file relative-import gap in the
+loader, and no way for a plugin to reach the intent router), both fixed
+there, not worked around here — see
 [docs/architecture/05_PLUGIN_SDK.md](../docs/architecture/05_PLUGIN_SDK.md)'s
-"Learnings from 041_Home_Assistant". `042_Device_Control` has not
-started.
+"Learnings from 041_Home_Assistant"/"Learnings from 042_Device_Control".
+**Phase 8 (Plugin Ecosystem) is now closed** — both its features are
+Done.

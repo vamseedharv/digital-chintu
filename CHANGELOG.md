@@ -9,6 +9,68 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Device control (`042_Device_Control`) — voice and dashboard control of
+  smart devices, **closing Phase 8 (Plugin Ecosystem)**. Built entirely
+  on `041_Home_Assistant`'s existing plugin as the device layer — no
+  second protocol/vendor integration (`010_Plugin_Framework`'s SDK has
+  no plugin-to-plugin dependency mechanism, so this extends
+  `plugins/home-assistant/` rather than adding a second plugin — see
+  the feature doc's "Architecture decision").
+  - Two new `015_Intent_Router` voice handlers
+    (`plugins/home-assistant/intents.py`): "turn on/off <device>"
+    (matched against configured `light`/`switch` entities by friendly
+    name) and a domain-wide "turn on/off the lights" shortcut (reuses
+    `041`'s existing service-call endpoint with no `entity_id` — Home
+    Assistant's own REST convention for "every entity in this domain",
+    no new HTTP call shape needed).
+  - **A second genuine SDK gap found and fixed, not worked around**:
+    `backend/app/core/plugins.py`'s `Plugin` ABC gained a new optional
+    `register_intents()` method — the exact trigger `041`'s own doc had
+    already flagged ("revisit only when a real, concrete plugin needs
+    genuine `app.state` access"), resolved narrower than that
+    prediction: a plain `register_intent` callable (not the service
+    instance — `app.core` still never imports `app.services`) plus two
+    generic, reusable resolvers (`make_db_session`, `get_secret_encryptor`)
+    for resolving Settings/Secrets outside an HTTP request. **A real
+    bug was caught and fixed before shipping**: the first draft
+    captured the plugin's `HomeAssistantService` singleton by value at
+    plugin-import time instead of resolving it fresh at handler-call
+    time, which would have silently kept intent handlers on a stale
+    instance after any later swap (e.g. in tests). Caught by a test
+    that swaps the fake provider *after* the app was already built and
+    watching it fail before the fix. See
+    `docs/architecture/05_PLUGIN_SDK.md`'s "Learnings from
+    042_Device_Control" for the full writeup.
+  - A "Turn off all lights" dashboard button
+    (`HomeAssistantWidget.tsx`), shown whenever at least one `light`
+    entity exists — reuses the same domain-wide REST call the voice
+    intent makes, via a new `turnOffAllLights` callback in
+    `useHomeAssistant.ts`.
+  - 25 new backend tests (3 core SDK tests via a throwaway plugin, 17
+    plugin-specific unit tests, 5 plugin-specific integration tests), 4
+    new frontend tests. Two pre-existing `015_Intent_Router` tests
+    updated for newly-correct behavior (not silently patched around):
+    one asserted an exact 5-intent list that's now genuinely 7; one
+    used "turn on the lights" as its example of an *unrecognized*
+    utterance, which is now genuinely recognized. **A real bug in this
+    feature's own new frontend code was also caught by the full test
+    suite run** (not just this feature's own new tests): a widget
+    computation crashed on a malformed-shaped test double because it
+    read an array field outside the same fail-soft guard the rest of
+    the widget's rendering already used — fixed by defensively
+    guarding the access instead of relying on evaluation order between
+    two independently-resolved pieces of state.
+  - Full backend suite: 1473 passed, 9 pre-existing unrelated
+    voice/audio-environment failures (confirmed identical to the
+    baseline before this feature). Full frontend suite: 372 passed.
+    `make lint` (`ruff`/`mypy`/`import-linter` backend, `eslint`/`tsc`
+    frontend) green.
+  - Manual QA performed against the repo's real dev backend — confirmed
+    `POST /api/v1/intent/route` correctly recognizes and fails soft for
+    both new intents with nothing configured, an unrelated built-in
+    intent still routes correctly, and the dashboard/widget/console/
+    network are all unaffected.
+
 - Home Assistant plugin (`041_Home_Assistant`) — the first real plugin
   built against `010_Plugin_Framework`'s extension point, first Phase 8
   (Plugin Ecosystem) feature. Integrates a self-hosted Home Assistant
