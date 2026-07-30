@@ -143,16 +143,25 @@ def _client_with_plugins_dir(
     return make_test_client(create_app())
 
 
-def test_plugins_endpoint_lists_the_reference_hello_plugin(
+def test_plugins_endpoint_lists_every_real_plugin(
     client: TestClient,
 ) -> None:
-    # Default PLUGINS_DIR (repo-root plugins/) contains only the trivial
-    # hello-plugin reference implementation today — see plugins/README.md.
+    # Default PLUGINS_DIR (repo-root plugins/) contains the trivial
+    # hello-plugin reference implementation and, since 041_Home_Assistant,
+    # the real home-assistant plugin — see plugins/README.md. Sorted
+    # alphabetically by directory name (discover_plugins' own iteration
+    # order), so "hello-plugin" precedes "home-assistant".
     response = client.get("/api/v1/plugins")
 
     assert response.status_code == 200
     assert response.json() == [
-        {"slug": "hello-plugin", "name": "Hello Plugin", "version": "0.1.0", "enabled": True}
+        {"slug": "hello-plugin", "name": "Hello Plugin", "version": "0.1.0", "enabled": True},
+        {
+            "slug": "home-assistant",
+            "name": "Home Assistant",
+            "version": "0.1.0",
+            "enabled": True,
+        },
     ]
 
 
@@ -242,7 +251,12 @@ def test_plugin_startup_and_shutdown_hooks_run_with_the_app_lifespan(
     get_settings.cache_clear()
 
     app = create_app()
-    plugin_module = sys.modules["_digital_chintu_plugin_lifecycle-plugin"]
+    # `plugin.py` loads as `<package>.plugin`, a submodule of the
+    # plugin's own namespace package — not the bare package name itself
+    # (see app/core/plugins.py's own module docstring on
+    # `_load_plugin_module`, added by 041_Home_Assistant for multi-file
+    # plugin support).
+    plugin_module = sys.modules["_digital_chintu_plugin_lifecycle-plugin.plugin"]
 
     with make_test_client(app) as client:
         response = client.get("/api/v1/plugins/lifecycle-plugin/ping")
@@ -280,9 +294,9 @@ def test_a_disabled_plugins_lifecycle_hooks_are_not_invoked(
         response = client.get("/api/v1/plugins")
         assert response.status_code == 200
 
-    disabled_module = sys.modules["_digital_chintu_plugin_disabled-lifecycle-plugin"]
+    disabled_module = sys.modules["_digital_chintu_plugin_disabled-lifecycle-plugin.plugin"]
     assert disabled_module.startup_calls == []
-    enabled_module = sys.modules["_digital_chintu_plugin_lifecycle-plugin"]
+    enabled_module = sys.modules["_digital_chintu_plugin_lifecycle-plugin.plugin"]
     assert enabled_module.startup_calls == ["started"]
 
 

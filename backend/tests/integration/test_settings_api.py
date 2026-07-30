@@ -21,6 +21,7 @@ _DEFAULT_DASHBOARD_LAYOUT = [
     {"id": "now_playing", "visible": True},
     {"id": "quick_actions", "visible": True},
     {"id": "files", "visible": True},
+    {"id": "home_assistant", "visible": True},
 ]
 
 
@@ -46,6 +47,7 @@ def test_get_settings_returns_env_defaults_when_nothing_is_overridden(client: Te
         "photo_frame_enabled": True,
         "weather_location": None,
         "news_feed_url": None,
+        "homeassistant_base_url": None,
         "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
@@ -72,6 +74,7 @@ def test_patch_updates_app_name_and_returns_the_new_value(client: TestClient) ->
         "photo_frame_enabled": True,
         "weather_location": None,
         "news_feed_url": None,
+        "homeassistant_base_url": None,
         "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
@@ -97,6 +100,7 @@ def test_patch_updates_default_theme_and_returns_the_new_value(client: TestClien
         "photo_frame_enabled": True,
         "weather_location": None,
         "news_feed_url": None,
+        "homeassistant_base_url": None,
         "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
@@ -131,6 +135,7 @@ def test_a_partial_update_leaves_the_other_field_unchanged(client: TestClient) -
         "photo_frame_enabled": True,
         "weather_location": None,
         "news_feed_url": None,
+        "homeassistant_base_url": None,
         "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
@@ -156,6 +161,7 @@ def test_an_empty_update_is_a_no_op(client: TestClient) -> None:
         "photo_frame_enabled": True,
         "weather_location": None,
         "news_feed_url": None,
+        "homeassistant_base_url": None,
         "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
@@ -239,6 +245,7 @@ def test_skipping_onboarding_does_not_touch_app_name_or_theme(client: TestClient
         "photo_frame_enabled": True,
         "weather_location": None,
         "news_feed_url": None,
+        "homeassistant_base_url": None,
         "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
@@ -619,6 +626,52 @@ def test_omitting_weather_location_leaves_it_unchanged(client: TestClient) -> No
 
 def test_patch_rejects_a_blank_weather_location(client: TestClient) -> None:
     response = client.patch("/api/v1/settings", json={"weather_location": "   "})
+
+    assert response.status_code == 422
+
+
+def test_homeassistant_base_url_defaults_to_none(client: TestClient) -> None:
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["homeassistant_base_url"] is None
+
+
+def test_patch_can_set_homeassistant_base_url(client: TestClient) -> None:
+    response = client.patch(
+        "/api/v1/settings", json={"homeassistant_base_url": "http://ha.local:8123"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["homeassistant_base_url"] == "http://ha.local:8123"
+
+
+def test_homeassistant_base_url_persists_across_requests(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"homeassistant_base_url": "http://ha.local:8123"})
+
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["homeassistant_base_url"] == "http://ha.local:8123"
+
+
+def test_patch_can_clear_homeassistant_base_url_by_sending_null(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"homeassistant_base_url": "http://ha.local:8123"})
+
+    response = client.patch("/api/v1/settings", json={"homeassistant_base_url": None})
+
+    assert response.status_code == 200
+    assert response.json()["homeassistant_base_url"] is None
+
+
+def test_omitting_homeassistant_base_url_leaves_it_unchanged(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"homeassistant_base_url": "http://ha.local:8123"})
+
+    response = client.patch("/api/v1/settings", json={"app_name": "Jarvis"})
+
+    assert response.json()["homeassistant_base_url"] == "http://ha.local:8123"
+
+
+def test_patch_rejects_a_blank_homeassistant_base_url(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"homeassistant_base_url": "   "})
 
     assert response.status_code == 422
 

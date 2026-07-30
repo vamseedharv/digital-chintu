@@ -10,6 +10,7 @@ import sys
 from abc import ABC
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 
 from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel, field_validator
@@ -81,8 +82,91 @@ def _core_version() -> str:
     return importlib.metadata.version(_CORE_PACKAGE)
 
 
+def plugin_package_name(dir_name: str) -> str:
+    """The mangled, collision-safe package name a plugin directory named
+    `dir_name` is loaded under — exposed (not just internal) so a
+    plugin's own test suite can import its sibling modules the same way
+    the app itself does; see `import_plugin_submodule` below."""
+    return f"_digital_chintu_plugin_{dir_name}"
+
+
+def _ensure_plugin_namespace_package(dir_name: str, plugin_dir: Path) -> str:
+    """Registers `plugin_dir` as a namespace package in `sys.modules`
+    under `plugin_package_name(dir_name)`, reusing the existing module
+    object if one is already registered — but always (re)pointing its
+    search path at *this* `plugin_dir`, never trusting a previous call's
+    value. `dir_name` alone isn't a reliable cache key across independent
+    call sites: this app's own test suite reuses generic directory names
+    (e.g. `"example-plugin"`) across different `tmp_path` fixtures, and a
+    stale search path would make a plugin's relative sibling imports
+    silently resolve against a *different* — possibly already
+    torn-down — directory than the one actually being loaded. Factored
+    out of `_load_plugin_module` so `import_plugin_submodule`
+    (test-facing) can reuse the exact same package identity `plugin.py`
+    itself loads under, rather than a second, parallel one."""
+    package_name = plugin_package_name(dir_name)
+    package_module = sys.modules.get(package_name)
+    if package_module is None:
+        package_spec = importlib.util.spec_from_loader(package_name, loader=None, is_package=True)
+        if package_spec is None:
+            raise ImportError(f"could not create a package spec for {plugin_dir}")
+        package_module = importlib.util.module_from_spec(package_spec)
+        sys.modules[package_name] = package_module
+    package_module.__path__ = [str(plugin_dir)]
+    return package_name
+
+
+def import_plugin_submodule(plugin_dir: Path, submodule_name: str) -> ModuleType:
+    """Imports `<plugin_dir>/<submodule_name>.py` as a submodule of that
+    plugin's own namespace package, so its relative imports (e.g.
+    `from .domain import X`) resolve exactly as they would when the app
+    itself discovers and loads the plugin — the seam a plugin's own unit
+    tests need to import `service.py`/`provider.py`/etc. directly
+    (rather than only exercising them indirectly through a mounted
+    router, which integration tests already cover). `041_Home_Assistant`
+    is the first plugin to need this; see
+    docs/architecture/05_PLUGIN_SDK.md's "Learnings from
+    041_Home_Assistant"."""
+    package_name = _ensure_plugin_namespace_package(plugin_dir.name, plugin_dir)
+    module_name = f"{package_name}.{submodule_name}"
+    if module_name in sys.modules:
+        return sys.modules[module_name]
+    submodule_file = plugin_dir / f"{submodule_name}.py"
+    spec = importlib.util.spec_from_file_location(module_name, submodule_file)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"could not load a module spec for {submodule_file}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    try:
+        spec.loader.exec_module(module)
+    except Exception:
+        del sys.modules[module_name]
+        raise
+    return module
+
+
 def _load_plugin_module(dir_name: str, plugin_file: Path) -> Plugin | None:
-    module_name = f"_digital_chintu_plugin_{dir_name}"
+    """Loads `plugin_file` as `<package>.plugin`, where `<package>` is a
+    per-plugin namespace package rooted at the plugin's own directory —
+    not a bare top-level module, as an earlier version of this function
+    did. `041_Home_Assistant` (the first plugin needing more than one
+    file) surfaced why that mattered: a bare top-level `plugin.py` has no
+    package context, so it can't `from .domain import X` to reach a
+    sibling module, and the naive fix (adding the plugin's directory to
+    `sys.path` so plain `import domain` resolves) would let two plugins
+    that each happen to have their own `domain.py` silently collide in
+    `sys.modules["domain"]` — whichever loaded first would "win" for
+    both. A per-plugin namespace package (`submodule_search_locations`
+    scoped to just that plugin's directory, named after the same
+    collision-safe `plugin_package_name(dir_name)` prefix
+    `import_plugin_submodule` above also uses) gives every plugin its
+    own isolated import namespace, so `plugin.py` and any sibling module
+    use ordinary relative imports (`from .domain import X`) exactly like
+    a normal Python package, without the app ever needing an
+    `__init__.py` on disk. See docs/architecture/05_PLUGIN_SDK.md's
+    "Learnings from 041_Home_Assistant"."""
+    package_name = _ensure_plugin_namespace_package(dir_name, plugin_file.parent)
+    module_name = f"{package_name}.plugin"
     try:
         spec = importlib.util.spec_from_file_location(module_name, plugin_file)
         if spec is None or spec.loader is None:

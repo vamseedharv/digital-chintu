@@ -240,6 +240,45 @@ def test_update_weather_location_rejects_an_overly_long_value(db_session: Sessio
         service.update_weather_location("x" * 201)
 
 
+def test_effective_settings_default_homeassistant_base_url_to_none(db_session: Session) -> None:
+    service = _service(db_session)
+
+    assert service.get_effective_settings().homeassistant_base_url is None
+
+
+def test_update_homeassistant_base_url_is_reflected_in_effective_settings(
+    db_session: Session,
+) -> None:
+    service = _service(db_session)
+
+    service.update_homeassistant_base_url("http://ha.local:8123")
+
+    assert service.get_effective_settings().homeassistant_base_url == "http://ha.local:8123"
+
+
+def test_update_homeassistant_base_url_can_be_cleared_back_to_none(db_session: Session) -> None:
+    service = _service(db_session)
+    service.update_homeassistant_base_url("http://ha.local:8123")
+
+    service.update_homeassistant_base_url(None)
+
+    assert service.get_effective_settings().homeassistant_base_url is None
+
+
+def test_update_homeassistant_base_url_rejects_a_blank_value(db_session: Session) -> None:
+    service = _service(db_session)
+
+    with pytest.raises(ValueError, match="must not be blank"):
+        service.update_homeassistant_base_url("   ")
+
+
+def test_update_homeassistant_base_url_rejects_an_overly_long_value(db_session: Session) -> None:
+    service = _service(db_session)
+
+    with pytest.raises(ValueError, match="500 characters or fewer"):
+        service.update_homeassistant_base_url("x" * 501)
+
+
 def test_effective_settings_default_news_feed_url_to_none(db_session: Session) -> None:
     service = _service(db_session)
 

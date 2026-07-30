@@ -20,6 +20,14 @@ from dataclasses import dataclass
 # forward-compatible reconciliation `parse_dashboard_layout` already does
 # for any *future* addition to this tuple is exactly what made adding a
 # widget id after this feature had already shipped a no-migration change.
+# "home_assistant" was appended by 041_Home_Assistant — the first widget
+# id contributed by a plugin rather than a core feature; the plugin's own
+# frontend widget calls its namespaced REST API
+# (/api/v1/plugins/home-assistant/...) directly, same as every other
+# widget here calls its own core endpoint — see
+# docs/architecture/05_PLUGIN_SDK.md's "Learnings from 041_Home_Assistant"
+# for why this stays a hand-registered id rather than a dynamic,
+# plugin-declared extension point.
 DASHBOARD_WIDGET_IDS: tuple[str, ...] = (
     "health",
     "search",
@@ -36,6 +44,7 @@ DASHBOARD_WIDGET_IDS: tuple[str, ...] = (
     "now_playing",
     "quick_actions",
     "files",
+    "home_assistant",
 )
 
 _KNOWN_WIDGET_IDS = frozenset(DASHBOARD_WIDGET_IDS)

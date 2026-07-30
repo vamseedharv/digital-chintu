@@ -3,16 +3,21 @@ env-driven defaults in app.core.config.Settings. `app_name`, `default_theme`,
 `onboarding_complete`, `wake_word_enabled`, `stt_enabled`, `tts_enabled`,
 `tts_voice`, `wake_word_model`, `wake_word_sensitivity`, `stt_model`,
 `default_language`, `google_calendar_ics_url`, `photo_frame_enabled`,
-`weather_location`, and `news_feed_url` are managed here (`wake_word`
-itself is read-only/derived, not independently overridable — see
-docs/features/011_Wake_Word.md); see docs/features/008_Settings.md,
-docs/features/031_Voice_Settings.md, docs/features/022_Google_Calendar.md,
-docs/features/023_Weather.md, and docs/features/024_News.md for what's
-deliberately out of scope. `023_Weather`'s API key is deliberately *not*
-here — it's a Secret, set via `PUT`/`DELETE /api/v1/weather/api-key`
+`weather_location`, `news_feed_url`, and `homeassistant_base_url` are
+managed here (`wake_word` itself is read-only/derived, not independently
+overridable — see docs/features/011_Wake_Word.md); see
+docs/features/008_Settings.md, docs/features/031_Voice_Settings.md,
+docs/features/022_Google_Calendar.md, docs/features/023_Weather.md,
+docs/features/024_News.md, and docs/features/041_Home_Assistant.md for
+what's deliberately out of scope. `023_Weather`'s API key is deliberately
+*not* here — it's a Secret, set via `PUT`/`DELETE /api/v1/weather/api-key`
 (app/api/v1/endpoints/weather.py), never round-tripped through this
 plain-text settings endpoint. `024_News` has no paired Secret at all — a
-feed URL alone is not a credential.
+feed URL alone is not a credential. `041_Home_Assistant`'s long-lived
+access token is a Secret too, same reasoning as `023_Weather`'s API key
+— set via `PUT`/`DELETE /api/v1/plugins/home-assistant/token`
+(plugins/home-assistant/router.py), the first Secret write endpoint
+owned by a plugin rather than a core feature module.
 
 `google_calendar_ics_url` was the first setting that's genuinely
 *clearable* — every other field's `None` in `SettingsUpdate` means "don't
@@ -80,6 +85,12 @@ class SettingsResponse(BaseModel):
     # app/domain/dashboard_layout.py's parse_dashboard_layout) — every
     # known widget id appears exactly once, in display order.
     dashboard_layout: list[DashboardLayoutItemBody]
+    # 041_Home_Assistant: the configured instance's base URL. The paired
+    # long-lived access token is deliberately not here — it's a Secret,
+    # set via PUT/DELETE /api/v1/plugins/home-assistant/token
+    # (plugins/home-assistant/router.py), never round-tripped through
+    # this plain-text settings endpoint.
+    homeassistant_base_url: str | None
 
 
 class SettingsUpdate(BaseModel):
@@ -109,6 +120,7 @@ class SettingsUpdate(BaseModel):
     # own docstring for why that's a deliberate difference from
     # google_calendar_ics_url/weather_location/news_feed_url).
     dashboard_layout: list[DashboardLayoutItemBody] | None = None
+    homeassistant_base_url: str | None = None
 
     @field_validator("app_name")
     @classmethod
@@ -152,6 +164,15 @@ class SettingsUpdate(BaseModel):
             else None
         )
 
+    @field_validator("homeassistant_base_url")
+    @classmethod
+    def _valid_homeassistant_base_url(cls, value: str | None) -> str | None:
+        return (
+            validate_short_text(value, "homeassistant_base_url", max_length=500)
+            if value is not None
+            else None
+        )
+
     @field_validator("dashboard_layout")
     @classmethod
     def _valid_dashboard_layout(
@@ -190,6 +211,11 @@ def _news_feed_url_from_body(body: SettingsUpdate) -> tuple[str | None, bool]:
     return body.news_feed_url, provided
 
 
+def _homeassistant_base_url_from_body(body: SettingsUpdate) -> tuple[str | None, bool]:
+    provided = "homeassistant_base_url" in body.model_fields_set
+    return body.homeassistant_base_url, provided
+
+
 def _to_response(effective: EffectiveSettings) -> SettingsResponse:
     return SettingsResponse(
         app_name=effective.app_name,
@@ -212,6 +238,7 @@ def _to_response(effective: EffectiveSettings) -> SettingsResponse:
             DashboardLayoutItemBody(id=item.widget_id, visible=item.visible)
             for item in effective.dashboard_layout
         ],
+        homeassistant_base_url=effective.homeassistant_base_url,
     )
 
 
@@ -260,6 +287,11 @@ def update_settings_endpoint(
     news_feed_url, news_feed_url_provided = _news_feed_url_from_body(update)
     if news_feed_url_provided:
         service.update_news_feed_url(news_feed_url)
+    homeassistant_base_url, homeassistant_base_url_provided = _homeassistant_base_url_from_body(
+        update
+    )
+    if homeassistant_base_url_provided:
+        service.update_homeassistant_base_url(homeassistant_base_url)
     if update.dashboard_layout is not None:
         service.update_dashboard_layout(
             [

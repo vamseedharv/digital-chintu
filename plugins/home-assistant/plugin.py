@@ -1,0 +1,45 @@
+"""Home Assistant plugin (041_Home_Assistant) — the first real plugin
+built against the extension point `010_Plugin_Framework` defined (see
+docs/architecture/05_PLUGIN_SDK.md). Integrates a self-hosted Home
+Assistant instance's REST API: list entities/states, call a service
+(e.g. turn a light on/off). Config lives in this app's existing
+Settings (`homeassistant_base_url`) and Secrets (a long-lived access
+token) mechanisms — see router.py's own docstring — not a bespoke
+plugin-config system, since 010 never defined one (see the SDK doc's
+"Learnings from 041_Home_Assistant" for why that's fine at today's
+scale).
+
+Optional/disableable by design: with no `homeassistant_base_url`
+configured (the default), every route here reports "unavailable"
+(`GET /status`) or fails soft (`503`) — the app works fully without
+Home Assistant, the same fail-soft posture every other optional
+integration in this app already established (Weather, Spotify,
+YouTube, Search, Calendar, File Manager).
+
+Mounted at /api/v1/plugins/home-assistant when PLUGINS_DIR includes
+this directory (the repo-root plugins/ by default) and it isn't
+excluded by ENABLED_PLUGINS.
+"""
+
+from fastapi import APIRouter
+
+from app.core.plugins import Plugin, PluginMetadata
+
+from .router import router as home_assistant_router
+
+_home_assistant_router: APIRouter = home_assistant_router
+
+
+class HomeAssistantPlugin(Plugin):
+    metadata = PluginMetadata(
+        slug="home-assistant",
+        name="Home Assistant",
+        version="0.1.0",
+        min_core_version="0.2.0",
+    )
+
+    def router(self) -> APIRouter | None:
+        return _home_assistant_router
+
+
+plugin = HomeAssistantPlugin()

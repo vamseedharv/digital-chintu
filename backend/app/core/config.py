@@ -392,6 +392,23 @@ class Settings(BaseSettings):
     )
     file_manager_max_list_entries: int = Field(default=1000, ge=1, le=10000)
 
+    # Home Assistant integration (docs/features/041_Home_Assistant.md) —
+    # the first real plugin (plugins/home-assistant/), consuming a
+    # self-hosted Home Assistant instance's REST API. `homeassistant_base_url`
+    # is DB-overridable (see domain/settings.py), the same personal/
+    # deployment-choice tier as weather_location/google_calendar_ics_url
+    # above. `None` (the only sensible default) means the integration is
+    # disabled. The long-lived access token that pairs with it is a
+    # Secret (SecretsService), never a Setting or env var here — see
+    # plugins/home-assistant/router.py; there is deliberately no env var
+    # for it, same reasoning weather_api_key's absence above documents.
+    # `homeassistant_max_entities`/`homeassistant_timeout_seconds` are
+    # env-only deployment knobs, the same tier as
+    # file_manager_max_list_entries/weather_timeout_seconds.
+    homeassistant_base_url: str | None = None
+    homeassistant_max_entities: int = Field(default=100, ge=1, le=1000)
+    homeassistant_timeout_seconds: float = Field(default=10.0, ge=1.0, le=30.0)
+
     # Admin panel (docs/features/048_Admin_Panel.md) — a minimal, single-
     # shared-credential gate protecting only the new /api/v1/admin/*
     # surface, not the whole app (see that doc's own "Auth scope
@@ -456,6 +473,15 @@ class Settings(BaseSettings):
     def _weather_location_not_blank_when_set(cls, value: str | None) -> str | None:
         return (
             validate_short_text(value, "weather_location", max_length=200)
+            if value is not None
+            else None
+        )
+
+    @field_validator("homeassistant_base_url")
+    @classmethod
+    def _homeassistant_base_url_not_blank_when_set(cls, value: str | None) -> str | None:
+        return (
+            validate_short_text(value, "homeassistant_base_url", max_length=500)
             if value is not None
             else None
         )

@@ -59,6 +59,15 @@ class SettingKey(StrEnum):
     # tier as tts_voice/weather_location — no env-driven default exists
     # (there's nothing to configure at deployment time, only per-user).
     DASHBOARD_LAYOUT = "dashboard_layout"
+    # 041_Home_Assistant: the configured instance's base URL (e.g.
+    # "http://homeassistant.local:8123"), the same clearable-back-to-
+    # unset tier `google_calendar_ics_url`/`weather_location` established
+    # — a genuine personal/deployment preference, not a secret (unlike
+    # the long-lived access token that pairs with it, which is a Secret
+    # via SecretsService, never a Setting — see
+    # plugins/home-assistant/router.py, mirroring weather's own
+    # location-vs-API-key split exactly).
+    HOMEASSISTANT_BASE_URL = "homeassistant_base_url"
 
 
 @dataclass(frozen=True)
@@ -119,7 +128,17 @@ class EffectiveSettings:
     `parse_dashboard_layout()`, which already returns
     `default_dashboard_layout()`'s "every widget, original order, all
     visible" shape when nothing is stored, so there's no separate
-    env-config concept to fall back to here."""
+    env-config concept to fall back to here.
+
+    `homeassistant_base_url` (`041_Home_Assistant`) follows
+    `google_calendar_ics_url`'s/`weather_location`'s exact pattern — a
+    DB override if one exists, else the env default (always `None`,
+    since there's no sensible non-empty Home Assistant URL to default
+    to). `None` means the integration is disabled. The long-lived
+    access token that pairs with it is deliberately not a field here —
+    it's a Secret (see app/services/secrets_service.py), resolved
+    separately by plugins/home-assistant/router.py, never plain
+    settings text."""
 
     app_name: str
     default_theme: Theme
@@ -138,3 +157,4 @@ class EffectiveSettings:
     weather_location: str | None
     news_feed_url: str | None
     dashboard_layout: list[DashboardWidgetLayoutItem]
+    homeassistant_base_url: str | None
