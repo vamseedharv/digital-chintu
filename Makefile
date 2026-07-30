@@ -28,14 +28,17 @@ frontend-dev:
 lint:
 	cd backend && $(VENV_PY) -m ruff check . && $(VENV_PY) -m mypy . && $(VENV_BIN)/lint-imports
 	cd frontend-dashboard && npm run lint && npm run typecheck
+	cd frontend-mobile && npm run lint && npm run typecheck
 
 format:
 	cd backend && $(VENV_PY) -m black .
 	cd frontend-dashboard && npm run format
+	cd frontend-mobile && npm run format
 
 test:
 	cd backend && $(VENV_PY) -m pytest
 	cd frontend-dashboard && npm run test
+	cd frontend-mobile && npm run test
 
 docker-up:
 	docker compose up --build
