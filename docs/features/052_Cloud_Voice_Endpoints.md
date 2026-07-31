@@ -1,6 +1,37 @@
 # 052 Cloud Voice Endpoints
 
-Status: **Phase 1 (Architecture Review & Migration Plan) — Done. Phase 2 (`052a`+`052b`) — Done. Phase 3, `052c` (shared WS registry) — Done. `052d` onward — Not started.**
+Status: **Phase 1 (Architecture Review & Migration Plan) — Done. Phase 2 (`052a`+`052b`) — Done. Phase 3, `052c`+`052d` — Done. `052e` onward — Not started.**
+
+## Phase 3 progress (`052d`)
+
+- **`VoiceSessionManager`** (`backend/app/core/voice/session_manager.py`,
+  new) + its domain types (`backend/app/domain/voice_session.py`, new:
+  `CapabilityReport`, `SessionConfig`, `AudioFormat`) — the per-connection
+  component the Proposed Architecture's component diagram called for,
+  built on `052a`'s `SpeechProvider` Protocol and `052b`'s documented
+  message contract. `negotiate(report) -> SessionConfig` currently always
+  returns `mode="broadcast"` regardless of `wants_private` (honest, not a
+  placeholder: `052e`'s authenticated WS session identity hasn't landed,
+  so private mode genuinely isn't grantable yet — falls back rather than
+  erroring the connection, exactly as `052b`'s spec requires).
+  `transcribe(pcm)` delegates straight to the injected `SpeechProvider` via
+  `asyncio.to_thread`, the same contract `SttRuntime` already uses — and
+  deliberately never touches `wake_word_events`/`transcription_events`
+  (Design Decision 3), proven by a test that subscribes to
+  `transcription_events` during a `transcribe()` call and asserts nothing
+  arrives.
+- **Ships inert, exactly as planned**: no endpoint, no `main.py` wiring, no
+  route touches this class — it is unreachable by any production client,
+  same as the Rollback section's own claim for this phase. Full unit
+  coverage instead (`tests/unit/test_voice_session.py`,
+  `tests/unit/test_voice_session_manager.py`), the same "prove it in
+  isolation before wiring it up" discipline `052a`'s Protocols already
+  used.
+- Real wiring — a WS endpoint (or query-param opt-in on the existing one)
+  that actually constructs a `VoiceSessionManager` per connection — waits
+  for `052e` (authenticated session identity, so private mode has
+  something real to check) and `052f` (a real client that sends a
+  `capability_report`), per the epic's own Migration Strategy sequencing.
 
 ## Phase 3 progress (`052c`)
 

@@ -36,6 +36,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     connection can linger between real broadcasts. `NotificationBroadcaster`
     gained a `start()`/`stop()` lifecycle (previously had none) solely to
     own the heartbeat task.
+  - `052d` also shipped: `VoiceSessionManager`
+    (`backend/app/core/voice/session_manager.py`) plus its domain types
+    (`backend/app/domain/voice_session.py`) — per-connection capability
+    negotiation (currently always resolves to broadcast mode, since
+    `052e`'s auth isn't wired yet) and transcription via `052a`'s
+    `SpeechProvider`, deliberately kept separate from the global
+    `wake_word_events`/`transcription_events` buses. Ships inert: no
+    endpoint or `main.py` wiring yet, unreachable by any production
+    client, full unit coverage only.
 
 - Client-side (browser) wake-word detection (`051_Browser_Wake_Word`) —
   any browser tab showing the dashboard can now detect the wake word
