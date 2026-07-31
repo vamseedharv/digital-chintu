@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 
 import pytest
@@ -88,3 +89,45 @@ def test_disconnect_is_a_no_op_for_an_unknown_connection() -> None:
     broadcaster = NotificationBroadcaster()
 
     broadcaster.disconnect(_FakeConnection())  # must not raise
+
+
+@pytest.mark.asyncio
+async def test_the_heartbeat_interval_is_threaded_through_to_the_shared_registry() -> None:
+    # 052_Cloud_Voice_Endpoints (052c): NotificationBroadcaster gained a
+    # start()/stop() lifecycle solely to own the shared registry's
+    # heartbeat (see app/core/ws_registry.py) — it still has no event-bus
+    # subscription of its own, unlike ConversationRuntime's.
+    broadcaster = NotificationBroadcaster(heartbeat_interval_seconds=0.01)
+    connection = _FakeConnection()
+    broadcaster.connect(connection)
+
+    await broadcaster.start()
+    try:
+        async with asyncio.timeout(1):
+            while len(connection.received) < 2:
+                await asyncio.sleep(0.005)
+    finally:
+        await broadcaster.stop()
+
+    assert all(message == {"type": "heartbeat"} for message in connection.received)
+
+
+@pytest.mark.asyncio
+async def test_start_is_idempotent() -> None:
+    broadcaster = NotificationBroadcaster(heartbeat_interval_seconds=None)
+
+    await broadcaster.start()
+    await broadcaster.start()  # must not raise or spawn a second task
+
+    await broadcaster.stop()
+
+
+@pytest.mark.asyncio
+async def test_stop_clears_connections() -> None:
+    broadcaster = NotificationBroadcaster(heartbeat_interval_seconds=None)
+    broadcaster.connect(_FakeConnection())
+    await broadcaster.start()
+
+    await broadcaster.stop()
+
+    assert broadcaster._connections == frozenset()  # noqa: SLF001

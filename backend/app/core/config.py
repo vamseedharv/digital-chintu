@@ -213,6 +213,13 @@ class Settings(BaseSettings):
     alarm_check_interval_seconds: float = Field(default=15.0, ge=1.0, le=3600.0)
     alarm_grace_period_seconds: float = Field(default=300.0, ge=1.0, le=3600.0)
 
+    # Shared WebSocket connection registry (052_Cloud_Voice_Endpoints, 052c —
+    # see app/core/ws_registry.py). How often each broadcaster (conversation,
+    # notifications) proactively pings its own connections to bound how long
+    # a silently-dead connection can linger between real broadcasts. Env-only
+    # deployment knob, same tier as the reminder/alarm check intervals above.
+    ws_heartbeat_interval_seconds: float = Field(default=30.0, ge=1.0, le=3600.0)
+
     # In-app notification center (docs/features/029_Notifications.md) — the
     # real `NotificationSink` implementation `017`/`018` originally
     # stubbed an interface for. Unlike reminders/todos/etc. (small "by

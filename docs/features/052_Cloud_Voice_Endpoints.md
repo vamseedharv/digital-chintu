@@ -1,6 +1,55 @@
 # 052 Cloud Voice Endpoints
 
-Status: **Phase 1 (Architecture Review & Migration Plan) — Done. Phase 2 (`052a`+`052b`) — Done. `052c` onward — Not started.**
+Status: **Phase 1 (Architecture Review & Migration Plan) — Done. Phase 2 (`052a`+`052b`) — Done. Phase 3, `052c` (shared WS registry) — Done. `052d` onward — Not started.**
+
+## Phase 3 progress (`052c`)
+
+- **Shared `ConnectionRegistry` primitive** (`backend/app/core/ws_registry.py`,
+  new): extracted from `ConversationRuntime`
+  (`backend/app/core/voice/conversation.py`) and `NotificationBroadcaster`
+  (`backend/app/core/notifications/broadcaster.py`), which had each
+  independently implemented their own `ConnectionLike` Protocol, `set` of
+  connections, and connect/disconnect/broadcast-with-silent-drop loop —
+  confirmed structurally identical by this doc's own Phase 1 architecture
+  review. Both now delegate to the shared registry; neither module's own
+  public surface (`connect`/`disconnect`/`broadcast`, `start`/`stop` for
+  `ConversationRuntime`) changed for its callers — a pure internal refactor,
+  proven by the full pre-existing unit/integration suites for both passing
+  with **zero assertion changes** (only new test cases were appended).
+- **Heartbeat sweep added** (neither predecessor had one, per the Risk
+  Assessment's own "No heartbeat/timeout exists in current WS routes" row):
+  `ConnectionRegistry.start_heartbeat()` proactively broadcasts a
+  `{"type": "heartbeat"}` message to every connection on a timer
+  (`ws_heartbeat_interval_seconds`, new env-only config knob, default 30s,
+  same tier as the reminder/alarm check intervals), dropping any connection
+  whose send fails — the same silent-drop contract `broadcast()` already
+  used. Bounds how long a silently-dead connection can linger in the
+  registry to the heartbeat interval, instead of "until the next real
+  broadcast happens to be attempted" (previously unbounded for a quiet
+  channel). Confirmed safe to send with zero frontend changes: both
+  `useConversation.ts` and `NotificationCenterProvider.tsx` already ignore
+  unrecognized `type` values in their message handlers. Documented
+  limitation (see `ws_registry.py`'s own module docstring): this is
+  send-and-catch-failure, not real bidirectional ping/pong with a
+  client-side response deadline — a `send_json()` call can still block
+  rather than raise immediately depending on OS-level socket buffering, so
+  it's a real improvement over today's behavior, not complete liveness
+  detection. Real ping/pong is out of `052c`'s scope (would require client
+  participation) — deferred, not decided against.
+- **`NotificationBroadcaster` gained a `start()`/`stop()` lifecycle**
+  (previously had none, per its own docstring's explicit claim) — solely to
+  own the registry's heartbeat task, wired into `main.py`'s `lifespan()`
+  the same way `ConversationRuntime`'s already was (started after
+  `conversation_runtime`, stopped alongside it in shutdown order).
+- Test coverage: new `tests/unit/test_ws_registry.py` (broadcast fan-out,
+  drop-on-fail, heartbeat delivery, idempotent start, disabled-via-`None`)
+  plus new heartbeat-wiring tests appended to
+  `test_conversation_runtime.py`/`test_notification_broadcaster.py`.
+
+This directly satisfies Design Decision 5 (WS registry extraction ordered
+before `VoiceSessionManager`, not as a follow-up cleanup) — `052d` can now
+build on this shared primitive from the start instead of adding a third
+independent connection-management implementation.
 
 ## Phase 2 progress (`052a` + `052b`)
 

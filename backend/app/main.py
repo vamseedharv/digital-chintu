@@ -172,6 +172,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     stt_runtime: SttRuntime = app.state.stt_runtime
     tts_runtime: TtsRuntime = app.state.tts_runtime
     conversation_runtime: ConversationRuntime = app.state.conversation_runtime
+    notification_broadcaster: NotificationBroadcaster = app.state.notification_broadcaster
     intent_router_runtime: IntentRouterRuntime = app.state.intent_router_runtime
     reminder_runtime: ReminderRuntime = app.state.reminder_runtime
     alarm_runtime: AlarmRuntime = app.state.alarm_runtime
@@ -229,6 +230,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.exception("Conversation runtime failed to start")
 
     try:
+        # 052c: only starts the shared ConnectionRegistry's heartbeat sweep
+        # (see app/core/ws_registry.py) — no event-bus subscription, unlike
+        # conversation_runtime.start() above.
+        await notification_broadcaster.start()
+    except Exception:
+        logger.exception("Notification broadcaster failed to start")
+
+    try:
         await intent_router_runtime.start()
     except Exception:
         logger.exception("Intent router runtime failed to start")
@@ -283,6 +292,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await conversation_runtime.stop()
         except Exception:
             logger.exception("Conversation runtime failed to stop")
+        try:
+            await notification_broadcaster.stop()
+        except Exception:
+            logger.exception("Notification broadcaster failed to stop")
         try:
             await tts_runtime.stop()
         except Exception:
@@ -372,7 +385,9 @@ def create_app() -> FastAPI:
         audio_device=settings.voice_audio_device,
     )
     app.state.tts_runtime = TtsRuntime(models_dir=settings.tts_models_dir)
-    app.state.conversation_runtime = ConversationRuntime()
+    app.state.conversation_runtime = ConversationRuntime(
+        heartbeat_interval_seconds=settings.ws_heartbeat_interval_seconds
+    )
 
     # Short-term conversational memory (016_Session_Memory). No lifecycle to
     # start/stop — no background task, no event-bus subscription of its
@@ -656,7 +671,9 @@ def create_app() -> FastAPI:
     # connection set) — stored on app.state so
     # app/api/v1/endpoints/notifications.py's WebSocket route can reach
     # it too, not just the sink below.
-    notification_broadcaster = NotificationBroadcaster()
+    notification_broadcaster = NotificationBroadcaster(
+        heartbeat_interval_seconds=settings.ws_heartbeat_interval_seconds
+    )
     app.state.notification_broadcaster = notification_broadcaster
     notification_center_sink = NotificationCenterSink(
         get_db_session=_make_db_session_factory(app),

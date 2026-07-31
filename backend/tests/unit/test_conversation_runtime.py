@@ -2,6 +2,7 @@
 instances (same pattern as tests/unit/test_voice_runtime.py) and a tiny fake
 connection object — no real WebSocket/TestClient needed."""
 
+import asyncio
 from datetime import UTC, datetime
 
 import pytest
@@ -40,7 +41,13 @@ def _transcription_event(text: str = "turn on the lights") -> TranscriptionEvent
 def _make_runtime() -> tuple[ConversationRuntime, WakeWordEventBus, TranscriptionEventBus]:
     wake_bus = WakeWordEventBus()
     transcription_bus = TranscriptionEventBus()
-    runtime = ConversationRuntime(wake_bus=wake_bus, transcription_bus=transcription_bus)
+    # heartbeat_interval_seconds=None: these tests exercise fan-out logic,
+    # not the 052c heartbeat sweep (see test_ws_registry.py for that) — most
+    # never call stop(), so a real interval would leak a background sleep
+    # task past the end of the test.
+    runtime = ConversationRuntime(
+        wake_bus=wake_bus, transcription_bus=transcription_bus, heartbeat_interval_seconds=None
+    )
     return runtime, wake_bus, transcription_bus
 
 
@@ -161,3 +168,29 @@ async def test_start_is_idempotent_and_does_not_double_subscribe() -> None:
     await wake_bus.publish(_wake_event())
 
     assert len(connection.received) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_heartbeat_interval_is_threaded_through_to_the_shared_registry() -> None:
+    # 052_Cloud_Voice_Endpoints (052c): proves ConversationRuntime's own
+    # heartbeat_interval_seconds constructor param actually reaches the
+    # underlying ConnectionRegistry (see app/core/ws_registry.py for the
+    # heartbeat mechanism itself, and its own test_ws_registry.py for full
+    # coverage of that mechanism in isolation).
+    wake_bus = WakeWordEventBus()
+    transcription_bus = TranscriptionEventBus()
+    runtime = ConversationRuntime(
+        wake_bus=wake_bus, transcription_bus=transcription_bus, heartbeat_interval_seconds=0.01
+    )
+    connection = _FakeConnection()
+    runtime.connect(connection)
+
+    await runtime.start()
+    try:
+        async with asyncio.timeout(1):
+            while len(connection.received) < 2:
+                await asyncio.sleep(0.005)
+    finally:
+        await runtime.stop()
+
+    assert all(message == {"type": "heartbeat"} for message in connection.received)

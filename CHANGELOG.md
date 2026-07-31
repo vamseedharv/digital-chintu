@@ -26,6 +26,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     capability-negotiation message contract documented in
     `docs/architecture/04_API_GUIDELINES.md` (spec only, no runtime
     consumer yet).
+  - Phase 3 (`052c`) also shipped: a shared `ConnectionRegistry` primitive
+    (`backend/app/core/ws_registry.py`) extracted from the previously
+    byte-for-byte-duplicated connection management in `ConversationRuntime`
+    and `NotificationBroadcaster` — both refactored onto it with zero
+    assertion changes to their existing test suites. Adds a heartbeat
+    sweep neither broadcaster had before (new `ws_heartbeat_interval_seconds`
+    config, default 30s), bounding how long a silently-dead WebSocket
+    connection can linger between real broadcasts. `NotificationBroadcaster`
+    gained a `start()`/`stop()` lifecycle (previously had none) solely to
+    own the heartbeat task.
 
 - Client-side (browser) wake-word detection (`051_Browser_Wake_Word`) —
   any browser tab showing the dashboard can now detect the wake word
