@@ -50,6 +50,11 @@ export interface SettingsResponse {
   // widget id appears exactly once, in display order. See
   // backend/app/domain/dashboard_layout.py's DASHBOARD_WIDGET_IDS.
   dashboard_layout: DashboardLayoutItem[]
+  // 051_Browser_Wake_Word: opt-in toggle for browser-side wake-word
+  // detection — defaults to false, unlike wake_word_enabled/stt_enabled/
+  // tts_enabled/photo_frame_enabled above (all default true), since it
+  // uses the *viewer's* microphone and downloads WASM+ONNX assets.
+  browser_wake_word_enabled: boolean
 }
 
 export interface DashboardLayoutItem {
@@ -62,6 +67,7 @@ export interface SettingsUpdate {
   default_theme?: ThemePreference
   onboarding_complete?: boolean
   wake_word_enabled?: boolean
+  browser_wake_word_enabled?: boolean
   stt_enabled?: boolean
   tts_enabled?: boolean
   tts_voice?: string

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useConversation } from '../api/useConversation'
+import { useSettings } from '../api/useSettings'
 import { NotificationBell } from '../components/notifications/NotificationBell'
 import { ProfileSwitcher } from '../components/profile/ProfileSwitcher'
 import { BarVisualizer } from '../components/voice/BarVisualizer'
@@ -11,6 +12,7 @@ import { PushToTalkButton } from '../components/conversation/PushToTalkButton'
 import { VoiceStateIndicator } from '../components/conversation/VoiceStateIndicator'
 import { Text } from '../components/ui/Text'
 import { useTranslation } from '../i18n/useTranslation'
+import { useBrowserWakeWord } from '../voice/useBrowserWakeWord'
 
 // Hosts two of the source design's screens — "LISTENING / THINKING" and
 // "CONVERSATION" — as real sub-states of the SAME live `voiceState`
@@ -34,6 +36,21 @@ export function ConversationPage() {
   const sttUnavailable = statusSnapshot !== null && !statusSnapshot.stt.available
   const ttsUnavailable = statusSnapshot !== null && !statusSnapshot.tts.available
   const showListeningVisual = voiceState === 'listening' || voiceState === 'thinking'
+
+  // 051_Browser_Wake_Word: runs alongside useConversation, not instead of
+  // it — a local detection here reports through the same WS pipeline
+  // useConversation already listens to (see useBrowserWakeWord's own
+  // docstring), so no additional wiring is needed beyond mounting it.
+  const settingsState = useSettings().state
+  const browserWakeWordSettings =
+    settingsState.kind === 'success'
+      ? {
+          enabled: settingsState.data.browser_wake_word_enabled,
+          modelName: settingsState.data.wake_word_model,
+          sensitivity: settingsState.data.wake_word_sensitivity,
+        }
+      : { enabled: false, modelName: '', sensitivity: 0.5 }
+  const browserWakeWord = useBrowserWakeWord(browserWakeWordSettings)
 
   return (
     <VoiceSurface>
@@ -107,6 +124,13 @@ export function ConversationPage() {
             {(ttsUnavailable || speakUnavailable) && (
               <Text variant="muted" role="note" className="mt-3">
                 {t('conversation.ttsUnavailable')}
+              </Text>
+            )}
+            {browserWakeWord.state === 'error' && (
+              <Text variant="muted" role="note" className="mt-3">
+                {t('conversation.browserWakeWordUnavailable', {
+                  reasonSuffix: browserWakeWord.error ? ` (${browserWakeWord.error})` : '',
+                })}
               </Text>
             )}
 

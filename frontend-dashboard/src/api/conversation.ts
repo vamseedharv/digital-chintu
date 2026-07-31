@@ -2,7 +2,9 @@ import { apiPost, apiPostForBlob, API_WS_BASE_URL } from './client'
 
 export const CONVERSATION_WS_URL = `${API_WS_BASE_URL}/api/v1/ws/conversation`
 
-export type WakeTrigger = 'audio' | 'manual'
+// 'browser' (051_Browser_Wake_Word): the wake word was detected locally
+// in a browser tab, not by the server's own microphone/push-to-talk.
+export type WakeTrigger = 'audio' | 'manual' | 'browser'
 
 export interface PipelineComponentStatus {
   enabled: boolean
@@ -56,6 +58,21 @@ export interface WakeWordTriggerResponse {
 
 export function triggerWakeWord(): Promise<WakeWordTriggerResponse> {
   return apiPost<WakeWordTriggerResponse>('/api/v1/wake-word/trigger')
+}
+
+/** Reports a browser-side wake-word detection (051_Browser_Wake_Word) —
+ * the client-side counterpart to `triggerWakeWord()` above, distinguished
+ * by `trigger: 'browser'` on the resulting event so the backend's
+ * SttRuntime knows to expect the utterance audio via `transcribeAudio()`
+ * (src/api/stt.ts) rather than trying to capture it from a server mic. */
+export function triggerClientWake(
+  model: string | null,
+  confidence: number,
+): Promise<WakeWordTriggerResponse> {
+  return apiPost<WakeWordTriggerResponse>('/api/v1/wake-word/trigger-client', {
+    model,
+    confidence,
+  })
 }
 
 export function speak(text: string): Promise<Blob> {

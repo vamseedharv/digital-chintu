@@ -63,6 +63,7 @@ const baseSettings: SettingsResponse = {
   news_feed_url: null,
   homeassistant_base_url: null,
   dashboard_layout: DEFAULT_DASHBOARD_LAYOUT,
+  browser_wake_word_enabled: false,
 }
 
 function okResponse(data: unknown) {
@@ -218,6 +219,7 @@ describe('SettingsPage', () => {
       wake_word_model: 'hey_jarvis',
       wake_word_sensitivity: 0.5,
       wake_word_enabled: true,
+      browser_wake_word_enabled: false,
       stt_enabled: true,
       stt_model: 'tiny.en',
       default_language: 'en-US',
@@ -849,6 +851,41 @@ describe('SettingsPage', () => {
 
     const [, requestInit] = findPatchCall(fetchMock)
     expect(JSON.parse(requestInit.body as string)).toMatchObject({ photo_frame_enabled: false })
+  })
+
+  it('defaults the browser wake-word toggle to disabled', async () => {
+    stubSettingsFetch({})
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Listen in this browser')).toHaveValue('false')
+    })
+  })
+
+  it('saves an enabled browser wake-word setting', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubSettingsFetch({
+      patchSettings: { ...baseSettings, browser_wake_word_enabled: true },
+    })
+
+    renderPage()
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Listen in this browser')).toHaveValue('false')
+    })
+
+    await user.selectOptions(screen.getByLabelText('Listen in this browser'), 'true')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Saved.')).toBeInTheDocument()
+    })
+
+    const [, requestInit] = findPatchCall(fetchMock)
+    expect(JSON.parse(requestInit.body as string)).toMatchObject({
+      browser_wake_word_enabled: true,
+    })
   })
 
   it('applies an appearance change immediately, without needing Save', async () => {

@@ -713,6 +713,7 @@ export function SettingsPage() {
   const [wakeWordModelDraft, setWakeWordModelDraft] = useState<WakeWordModel>('hey_jarvis')
   const [wakeWordSensitivityDraft, setWakeWordSensitivityDraft] = useState(0.5)
   const [wakeWordEnabledDraft, setWakeWordEnabledDraft] = useState(true)
+  const [browserWakeWordEnabledDraft, setBrowserWakeWordEnabledDraft] = useState(false)
   const [sttEnabledDraft, setSttEnabledDraft] = useState(true)
   const [sttModelDraft, setSttModelDraft] = useState<SttModel>('tiny.en')
   const [languageDraft, setLanguageDraft] = useState('')
@@ -733,6 +734,7 @@ export function SettingsPage() {
       setWakeWordModelDraft(state.data.wake_word_model)
       setWakeWordSensitivityDraft(state.data.wake_word_sensitivity)
       setWakeWordEnabledDraft(state.data.wake_word_enabled)
+      setBrowserWakeWordEnabledDraft(state.data.browser_wake_word_enabled)
       setSttEnabledDraft(state.data.stt_enabled)
       setSttModelDraft(state.data.stt_model)
       setLanguageDraft(state.data.default_language)
@@ -759,6 +761,7 @@ export function SettingsPage() {
       wake_word_model: wakeWordModelDraft,
       wake_word_sensitivity: wakeWordSensitivityDraft,
       wake_word_enabled: wakeWordEnabledDraft,
+      browser_wake_word_enabled: browserWakeWordEnabledDraft,
       stt_enabled: sttEnabledDraft,
       stt_model: sttModelDraft,
       default_language: languageDraft,
@@ -938,6 +941,18 @@ export function SettingsPage() {
                 options={LISTENING_MODE_OPTIONS}
                 value={wakeWordEnabledDraft ? 'true' : 'false'}
                 onChange={(value) => setWakeWordEnabledDraft(value === 'true')}
+              />
+            </SettingsRow>
+
+            <SettingsRow
+              label={t('settings.browserWakeWord.label')}
+              description={t('settings.browserWakeWord.description')}
+            >
+              <ChipSelect
+                ariaLabel={t('settings.browserWakeWord.label')}
+                options={ENABLED_OPTIONS}
+                value={browserWakeWordEnabledDraft ? 'true' : 'false'}
+                onChange={(value) => setBrowserWakeWordEnabledDraft(value === 'true')}
               />
             </SettingsRow>
 

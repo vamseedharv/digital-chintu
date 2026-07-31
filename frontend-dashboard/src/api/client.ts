@@ -118,6 +118,24 @@ export async function apiPostFormData<T>(path: string, formData: FormData): Prom
   return (await response.json()) as T
 }
 
+// For uploading a raw binary buffer (051_Browser_Wake_Word's captured PCM
+// audio) — deliberately not JSON-encoded and not multipart (apiPostFormData
+// is the wrong shape for a single small binary blob), sent as
+// application/octet-stream with the exact bytes as the request body.
+export async function apiPostBinary<T>(path: string, body: ArrayBuffer): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body,
+  })
+
+  if (!response.ok) {
+    throw new ApiError(`Request to ${path} failed`, response.status)
+  }
+
+  return (await response.json()) as T
+}
+
 // For endpoints that return raw bytes (e.g. audio/wav) instead of JSON.
 export async function apiPostForBlob(path: string, body: unknown): Promise<Blob> {
   const response = await fetch(`${API_BASE_URL}${path}`, {

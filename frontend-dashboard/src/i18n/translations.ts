@@ -229,6 +229,9 @@ export const en = {
     'Always listening reacts to the wake word on its own; push-to-talk only reacts when you press the button.',
   'settings.listeningMode.always': 'Always listening',
   'settings.listeningMode.pushToTalk': 'Push-to-talk only',
+  'settings.browserWakeWord.label': 'Listen in this browser',
+  'settings.browserWakeWord.description':
+    "Detects the wake word using this browser tab's own microphone, so you can invoke the assistant from any device showing the dashboard — not just the server. Downloads a few MB of detection models the first time.",
   'settings.stt.label': 'Speech-to-text',
   'settings.stt.description':
     'Turns your speech into text after a wake. Push-to-talk (above) always works regardless.',
@@ -382,6 +385,8 @@ export const en = {
     "Speech-to-text isn't available on this server{{reasonSuffix}} — transcripts won't appear, but wake events will still show below.",
   'conversation.ttsUnavailable':
     "Spoken responses aren't available right now — transcripts will still appear as text.",
+  'conversation.browserWakeWordUnavailable':
+    "This browser can't listen for the wake word right now{{reasonSuffix}} — push-to-talk still works.",
   'conversation.empty': 'Nothing said yet — press "Push to talk" or say the wake word to start.',
   'conversation.youSaid': 'You said:',
   'conversation.assistantSaid': 'Assistant said:',
@@ -759,6 +764,9 @@ export const es = {
   'settings.listeningMode.label': 'Modo de escucha',
   'settings.listeningMode.description':
     'Escucha permanente reacciona a la palabra de activación por sí sola; solo pulsar para hablar reacciona cuando presionas el botón.',
+  'settings.browserWakeWord.label': 'Escuchar en este navegador',
+  'settings.browserWakeWord.description':
+    'Detecta la palabra de activación usando el micrófono de esta pestaña del navegador, para que puedas invocar al asistente desde cualquier dispositivo que muestre el panel, no solo el servidor. Descarga unos pocos MB de modelos de detección la primera vez.',
   'settings.listeningMode.always': 'Escucha permanente',
   'settings.listeningMode.pushToTalk': 'Solo pulsar para hablar',
   'settings.stt.label': 'Voz a texto',
@@ -918,6 +926,8 @@ export const es = {
     'La conversión de voz a texto no está disponible en este servidor{{reasonSuffix}} — las transcripciones no aparecerán, pero los eventos de activación sí se mostrarán abajo.',
   'conversation.ttsUnavailable':
     'Las respuestas habladas no están disponibles ahora mismo — las transcripciones seguirán apareciendo como texto.',
+  'conversation.browserWakeWordUnavailable':
+    'Este navegador no puede escuchar la palabra de activación ahora mismo{{reasonSuffix}} — pulsar para hablar sigue funcionando.',
   'conversation.empty':
     'Aún no se ha dicho nada — pulsa "Pulsar para hablar" o di la palabra de activación para empezar.',
   'conversation.youSaid': 'Dijiste:',
