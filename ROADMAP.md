@@ -718,6 +718,25 @@ automation — see
 as of `036_Backup_Restore` (see that feature's own "CI/CD precondition
 note"), correctly deferred to `050_Release_v1`.
 
+**`052_Cloud_Voice_Endpoints`** (see
+[docs/features/052_Cloud_Voice_Endpoints.md](docs/features/052_Cloud_Voice_Endpoints.md))
+— requested directly by the user as an enterprise-architecture-review
+exercise, not a pre-numbered brief. Phase 1 (architecture review, gap
+analysis, migration strategy, phased implementation plan) is done and
+reviewed; **no code has been written**. Evolves `051_Browser_Wake_Word`'s
+proof that client-side wake-word detection works against a cloud-hostable
+backend into real abstractions — a frontend `VoiceEndpoint`/
+`VoiceSessionClient` pair, server-side `SpeechProvider`/`WakeWordProvider`
+Protocols (whisper.cpp/openWakeWord become swappable, not hardcoded), a
+per-connection `VoiceSessionManager` for optional private (non-broadcast)
+sessions sitting *alongside* — never replacing — `011`'s existing global
+household broadcast, and a shared WebSocket connection-registry primitive
+extracted from `ConversationRuntime`/`NotificationBroadcaster`'s existing
+duplicated code. Explicitly scoped to single-instance cloud hosting, not
+horizontal/multi-replica scaling (a separate, larger initiative this
+phase deliberately does not take on). A separate, explicit decision is
+expected before Phase 2 (`052a` onward) implementation begins.
+
 See [docs/features/036_Backup_Restore.md](docs/features/036_Backup_Restore.md),
 [docs/SDS/09_Operations/093_Backup.md](docs/SDS/09_Operations/093_Backup.md),
 [docs/features/037_User_Profiles.md](docs/features/037_User_Profiles.md),
