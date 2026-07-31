@@ -1,10 +1,15 @@
 """SttRuntime tests. `test_missing_voice_dependencies_degrade_gracefully...`
-relies on pywhispercpp genuinely not being installed in this dev/CI venv to
-exercise the real ImportError fail-soft path. Everything else is driven by
-a fake engine and audio frames read from the recorded (synthetic) fixture
-WAV — see tests/fixtures/README.md — so no real mic or ML model is needed."""
+relies on `pywhispercpp` being unavailable to exercise the real ImportError
+fail-soft path — the autouse fixture below forces that deterministically
+via sys.modules, rather than relying on the real dev/CI venv genuinely
+lacking it (this venv, as of 051_Browser_Wake_Word, actually has the full
+`voice` extra installed). Everything else is driven by a fake engine and
+audio frames read from the recorded (synthetic) fixture WAV — see
+tests/fixtures/README.md — so it never touches the real import path and is
+unaffected by this patch."""
 
 import asyncio
+import sys
 import wave
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -14,8 +19,16 @@ import pytest
 
 from app.core.voice.audio import FRAME_BYTES, AudioUnavailable
 from app.core.voice.events import WakeWordEvent, WakeWordEventBus
+from app.core.voice.stt_engine import SttBusy, TranscriptionUnavailable
 from app.core.voice.stt_events import TranscriptionEvent, TranscriptionEventBus
 from app.core.voice.stt_runtime import SttRuntime, _whisper_language
+
+
+@pytest.fixture(autouse=True)
+def _force_pywhispercpp_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "pywhispercpp", None)
+    monkeypatch.setitem(sys.modules, "pywhispercpp.model", None)
+
 
 _FIXTURE_PATH = Path(__file__).parent.parent / "fixtures" / "sample_utterance.wav"
 
@@ -143,8 +156,8 @@ async def test_disabled_via_settings_never_subscribes() -> None:
 
 @pytest.mark.asyncio
 async def test_missing_voice_dependencies_degrade_gracefully_instead_of_raising() -> None:
-    # No engine injected, and pywhispercpp genuinely isn't installed in this
-    # venv (see backend/pyproject.toml's `voice` extra) — start() must not raise.
+    # No engine injected, and the module-level fixture above forces
+    # pywhispercpp unavailable — start() must not raise.
     runtime = _make_runtime()
 
     await _start(runtime, enabled=True)
@@ -331,3 +344,128 @@ async def test_audio_capture_failure_degrades_gracefully_without_raising() -> No
 
     assert runtime.status.last_transcription is None
     await runtime.stop()
+
+
+@pytest.mark.asyncio
+async def test_a_browser_trigger_wake_event_does_not_open_a_server_mic() -> None:
+    """051_Browser_Wake_Word: `_on_wake` must skip its own capture entirely
+    for trigger="browser" — the browser will POST the audio directly via
+    `transcribe_audio()` instead. Uses a raising audio_source_factory to
+    prove it's genuinely never called, not just that no transcript arrives."""
+    engine = _FakeEngine(text="should never be called")
+    wake_bus = WakeWordEventBus()
+    transcription_bus = TranscriptionEventBus()
+    received: list[TranscriptionEvent] = []
+
+    async def listener(event: TranscriptionEvent) -> None:
+        received.append(event)
+
+    transcription_bus.subscribe(listener)
+    runtime = _make_runtime(
+        engine=engine,
+        wake_bus=wake_bus,
+        transcription_bus=transcription_bus,
+        audio_source_factory=_RaisingAudioSourceFactory(),
+    )
+    await _start(runtime, enabled=True)
+
+    await wake_bus.publish(_wake_event(trigger="browser"))
+    await asyncio.sleep(0.1)
+    await runtime.stop()
+
+    assert received == []
+    assert engine.received_pcm == []
+
+
+@pytest.mark.asyncio
+async def test_transcribe_audio_publishes_a_transcription_event() -> None:
+    """051_Browser_Wake_Word: the synchronous-HTTP counterpart to the
+    bus-driven `_on_wake` path — same publish behavior, different trigger."""
+    engine = _FakeEngine(text="hey chintu")
+    transcription_bus = TranscriptionEventBus()
+    received: list[TranscriptionEvent] = []
+
+    async def listener(event: TranscriptionEvent) -> None:
+        received.append(event)
+
+    transcription_bus.subscribe(listener)
+    runtime = _make_runtime(engine=engine, transcription_bus=transcription_bus)
+    await _start(runtime, enabled=True)
+
+    wake_event = _wake_event(trigger="browser")
+    text = await runtime.transcribe_audio(b"\x00\x01" * 100, wake_event)
+
+    assert text == "hey chintu"
+    assert engine.received_pcm == [b"\x00\x01" * 100]
+    assert received == [
+        TranscriptionEvent(
+            text="hey chintu",
+            confidence=None,
+            transcribed_at=received[0].transcribed_at,
+            wake_event=wake_event,
+        )
+    ]
+    assert runtime.status.last_transcription == "hey chintu"
+
+
+@pytest.mark.asyncio
+async def test_transcribe_audio_returns_none_for_an_empty_transcription() -> None:
+    engine = _FakeEngine(text="")
+    transcription_bus = TranscriptionEventBus()
+    received: list[TranscriptionEvent] = []
+
+    async def listener(event: TranscriptionEvent) -> None:
+        received.append(event)
+
+    transcription_bus.subscribe(listener)
+    runtime = _make_runtime(engine=engine, transcription_bus=transcription_bus)
+    await _start(runtime, enabled=True)
+
+    text = await runtime.transcribe_audio(b"\x00\x01", _wake_event(trigger="browser"))
+
+    assert text is None
+    assert received == []
+
+
+@pytest.mark.asyncio
+async def test_transcribe_audio_raises_when_stt_is_not_available() -> None:
+    runtime = _make_runtime()
+    await _start(runtime, enabled=False)
+
+    with pytest.raises(TranscriptionUnavailable):
+        await runtime.transcribe_audio(b"\x00\x01", _wake_event(trigger="browser"))
+
+
+@pytest.mark.asyncio
+async def test_transcribe_audio_raises_when_already_capturing() -> None:
+    """The single-flight `_capturing` mutex must reject a concurrent
+    upload rather than silently stalling it — there's a real HTTP client
+    waiting on this call, unlike the fire-and-forget `_on_wake` path."""
+
+    class _SlowEngine:
+        def __init__(self) -> None:
+            self.entered = asyncio.Event()
+            self.release = asyncio.Event()
+
+        def transcribe(self, pcm: bytes) -> str:
+            self.entered.set()
+            # Blocks the worker thread until released — safe here since
+            # `transcribe_audio` runs it via asyncio.to_thread.
+            import time
+
+            while not self.release.is_set():
+                time.sleep(0.01)
+            return "done"
+
+    engine = _SlowEngine()
+    runtime = _make_runtime(engine=engine)
+    await _start(runtime, enabled=True)
+
+    first = asyncio.create_task(runtime.transcribe_audio(b"\x00\x01", _wake_event("browser")))
+    await asyncio.wait_for(engine.entered.wait(), timeout=1)
+
+    with pytest.raises(SttBusy):
+        await runtime.transcribe_audio(b"\x00\x01", _wake_event("browser"))
+
+    engine.release.set()
+    await first

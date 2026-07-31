@@ -20,6 +20,14 @@ class TranscriptionUnavailable(Exception):
     (SttRuntime.start()); must never crash the backend."""
 
 
+class SttBusy(Exception):
+    """Raised by `SttRuntime.transcribe_audio()` (051_Browser_Wake_Word)
+    when another capture/transcription is already using the single loaded
+    whisper.cpp model instance. Surfaced as a real HTTP error (409) to the
+    caller — unlike the bus-driven `_on_wake` path, there's an actual
+    client waiting on this one, so silently dropping it isn't an option."""
+
+
 def write_pcm16_wav(pcm: bytes, path: Path) -> None:
     """Writes raw 16-bit mono PCM at SAMPLE_RATE_HZ to a WAV file — whisper.cpp
     (via pywhispercpp) only documents accepting a file path, not a raw

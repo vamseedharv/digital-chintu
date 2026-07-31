@@ -1,9 +1,14 @@
-"""WakeWordRuntime tests. `test_missing_voice_dependencies_...` relies on
-the `voice` extras genuinely not being installed in this dev/CI venv to
-exercise the real fail-soft path — everything else uses small injected
-fakes so no real audio hardware or ML model is ever needed."""
+"""WakeWordRuntime tests. Tests that construct a runtime with no injected
+engine/audio_source rely on `openwakeword`/`sounddevice` being unavailable
+to exercise the real fail-soft path — the autouse fixture below forces
+that deterministically via sys.modules, rather than relying on the real
+dev/CI venv genuinely lacking them (this venv, as of 051_Browser_Wake_Word,
+actually has the full `voice` extra installed). Every other test injects
+a fake engine/audio_source, so it never touches the real import path and
+is unaffected by this patch."""
 
 import asyncio
+import sys
 from collections.abc import AsyncIterator
 
 import pytest
@@ -11,6 +16,12 @@ import pytest
 from app.core.voice.engine import Detection
 from app.core.voice.events import WakeWordEvent, WakeWordEventBus
 from app.core.voice.runtime import WakeWordRuntime
+
+
+@pytest.fixture(autouse=True)
+def _force_voice_dependencies_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "openwakeword", None)
+    monkeypatch.setitem(sys.modules, "sounddevice", None)
 
 
 class _FakeAudioSource:
@@ -64,9 +75,8 @@ async def test_disabled_via_settings_never_starts_listening() -> None:
 
 @pytest.mark.asyncio
 async def test_missing_voice_dependencies_degrade_gracefully_instead_of_raising() -> None:
-    # No engine/audio_source injected, and openwakeword/sounddevice genuinely
-    # aren't installed in this venv (see backend/pyproject.toml's `voice`
-    # extra) — start() must not raise.
+    # No engine/audio_source injected, and the module-level fixture above
+    # forces openwakeword/sounddevice unavailable — start() must not raise.
     runtime = _make_runtime()
 
     await _start(runtime, enabled=True)
@@ -190,3 +200,40 @@ async def test_manual_trigger_works_when_disabled_via_settings() -> None:
     event = await runtime.trigger_manual()
 
     assert event.trigger == "manual"
+
+
+@pytest.mark.asyncio
+async def test_client_trigger_works_regardless_of_listening_state() -> None:
+    """051_Browser_Wake_Word: a browser-detected wake word must always
+    work, exactly like the manual push-to-talk trigger, without ever
+    touching a server-side audio source."""
+    bus = WakeWordEventBus()
+    received: list[WakeWordEvent] = []
+
+    async def listener(event: WakeWordEvent) -> None:
+        received.append(event)
+
+    bus.subscribe(listener)
+    runtime = _make_runtime(event_bus=bus)  # no engine/audio_source -> unavailable
+    await _start(runtime, enabled=True)
+    assert runtime.status.listening is False
+
+    event = await runtime.trigger_client(model="hey_jarvis", confidence=0.87)
+
+    assert received == [event]
+    assert event.trigger == "browser"
+    assert event.model == "hey_jarvis"
+    assert event.confidence == 0.87
+    assert event.audio is None
+
+
+@pytest.mark.asyncio
+async def test_client_trigger_works_when_disabled_via_settings() -> None:
+    bus = WakeWordEventBus()
+    runtime = _make_runtime(event_bus=bus)
+    await _start(runtime, enabled=False)
+
+    event = await runtime.trigger_client(model=None, confidence=1.0)
+
+    assert event.trigger == "browser"
+    assert event.model is None

@@ -48,6 +48,7 @@ def test_get_settings_returns_env_defaults_when_nothing_is_overridden(client: Te
         "weather_location": None,
         "news_feed_url": None,
         "homeassistant_base_url": None,
+        "browser_wake_word_enabled": False,
         "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
@@ -75,6 +76,7 @@ def test_patch_updates_app_name_and_returns_the_new_value(client: TestClient) ->
         "weather_location": None,
         "news_feed_url": None,
         "homeassistant_base_url": None,
+        "browser_wake_word_enabled": False,
         "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
@@ -101,6 +103,7 @@ def test_patch_updates_default_theme_and_returns_the_new_value(client: TestClien
         "weather_location": None,
         "news_feed_url": None,
         "homeassistant_base_url": None,
+        "browser_wake_word_enabled": False,
         "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
@@ -136,6 +139,7 @@ def test_a_partial_update_leaves_the_other_field_unchanged(client: TestClient) -
         "weather_location": None,
         "news_feed_url": None,
         "homeassistant_base_url": None,
+        "browser_wake_word_enabled": False,
         "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
@@ -162,6 +166,7 @@ def test_an_empty_update_is_a_no_op(client: TestClient) -> None:
         "weather_location": None,
         "news_feed_url": None,
         "homeassistant_base_url": None,
+        "browser_wake_word_enabled": False,
         "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
@@ -246,6 +251,7 @@ def test_skipping_onboarding_does_not_touch_app_name_or_theme(client: TestClient
         "weather_location": None,
         "news_feed_url": None,
         "homeassistant_base_url": None,
+        "browser_wake_word_enabled": False,
         "dashboard_layout": _DEFAULT_DASHBOARD_LAYOUT,
     }
 
@@ -584,6 +590,30 @@ def test_photo_frame_enabled_persists_across_requests(client: TestClient) -> Non
     response = client.get("/api/v1/settings")
 
     assert response.json()["photo_frame_enabled"] is False
+
+
+def test_browser_wake_word_enabled_defaults_to_false(client: TestClient) -> None:
+    # Unlike wake_word_enabled/stt_enabled/tts_enabled/photo_frame_enabled
+    # (all default True) — 051_Browser_Wake_Word is opt-in, since it uses
+    # the *viewer's* microphone and downloads WASM+ONNX assets.
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["browser_wake_word_enabled"] is False
+
+
+def test_patch_can_enable_browser_wake_word(client: TestClient) -> None:
+    response = client.patch("/api/v1/settings", json={"browser_wake_word_enabled": True})
+
+    assert response.status_code == 200
+    assert response.json()["browser_wake_word_enabled"] is True
+
+
+def test_browser_wake_word_enabled_persists_across_requests(client: TestClient) -> None:
+    client.patch("/api/v1/settings", json={"browser_wake_word_enabled": True})
+
+    response = client.get("/api/v1/settings")
+
+    assert response.json()["browser_wake_word_enabled"] is True
 
 
 def test_weather_location_defaults_to_none(client: TestClient) -> None:

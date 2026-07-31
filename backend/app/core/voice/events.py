@@ -14,17 +14,20 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class WakeWordEvent:
-    """A wake-word detection, audio-driven or a manual/push-to-talk trigger.
+    """A wake-word detection: audio-driven (server mic), a manual
+    push-to-talk trigger, or a browser-side detection (051_Browser_Wake_Word).
 
     `audio` is a short PCM16 mono 16kHz pre-roll buffer for audio-driven
     detections (see WakeWordRuntime's `preroll_seconds`), letting a future
-    STT stage start transcribing without waiting for more audio. Manual
-    triggers carry no audio — the push-to-talk endpoint receives none."""
+    STT stage start transcribing without waiting for more audio. Manual and
+    browser triggers carry no audio here — a browser trigger's utterance
+    audio arrives separately via POST /api/v1/stt/transcribe, since the
+    browser (not the server) captured it."""
 
     model: str | None
     confidence: float
     detected_at: datetime
-    trigger: Literal["audio", "manual"]
+    trigger: Literal["audio", "manual", "browser"]
     audio: bytes | None
 
 

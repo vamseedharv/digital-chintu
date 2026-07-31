@@ -68,6 +68,9 @@ class SettingsService:
         homeassistant_base_url = overrides.get(
             SettingKey.HOMEASSISTANT_BASE_URL, defaults.homeassistant_base_url
         )
+        browser_wake_word_enabled = self._bool_override(
+            overrides, SettingKey.BROWSER_WAKE_WORD_ENABLED, default=False
+        )
 
         return EffectiveSettings(
             app_name=app_name,
@@ -88,6 +91,7 @@ class SettingsService:
             news_feed_url=news_feed_url,
             dashboard_layout=dashboard_layout,
             homeassistant_base_url=homeassistant_base_url,
+            browser_wake_word_enabled=browser_wake_word_enabled,
         )
 
     @staticmethod
@@ -178,6 +182,9 @@ class SettingsService:
             return
         validated = validate_short_text(value, "homeassistant_base_url", max_length=500)
         self._repository.set(SettingKey.HOMEASSISTANT_BASE_URL, validated)
+
+    def update_browser_wake_word_enabled(self, value: bool) -> None:
+        self._repository.set(SettingKey.BROWSER_WAKE_WORD_ENABLED, "true" if value else "false")
 
     def update_dashboard_layout(self, value: list[DashboardWidgetLayoutItem]) -> None:
         """Defense-in-depth re-validation (the API layer already validates

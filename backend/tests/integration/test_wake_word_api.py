@@ -1,6 +1,12 @@
-"""Integration tests for the wake-word status/trigger endpoints. The
-`voice` extras are never installed in this venv (see backend/pyproject.toml)
-— that's the real, exercised CI condition, not a simulated one."""
+"""Integration tests for the wake-word status/trigger endpoints. Historically
+the `voice` extras were never installed in this dev/CI venv, making "not
+installed" the real, exercised condition rather than a simulated one — as
+of 051_Browser_Wake_Word that's no longer true for this venv (it has the
+full extra installed, including real network access to download real
+models), so tests that need the fail-soft path force it deterministically
+via sys.modules instead."""
+
+import sys
 
 import pytest
 from fastapi.testclient import TestClient
@@ -86,3 +92,91 @@ def test_openapi_schema_documents_the_wake_word_endpoints(client: TestClient) ->
     assert "get" in paths["/api/v1/wake-word/status"]
     assert "/api/v1/wake-word/trigger" in paths
     assert "post" in paths["/api/v1/wake-word/trigger"]
+    assert "/api/v1/wake-word/models/{key}" in paths
+    assert "/api/v1/wake-word/trigger-client" in paths
+
+
+def test_trigger_client_works_without_the_app_lifespan_having_run(client: TestClient) -> None:
+    # 051_Browser_Wake_Word: same "always works, no server mic involved"
+    # guarantee test_trigger_works_without_the_app_lifespan_having_run
+    # already proves for the manual push-to-talk trigger.
+    response = client.post(
+        "/api/v1/wake-word/trigger-client", json={"model": "hey_jarvis", "confidence": 0.87}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["trigger"] == "browser"
+    assert body["model"] == "hey_jarvis"
+    assert body["confidence"] == 0.87
+
+
+def test_trigger_client_defaults_confidence_when_omitted(client: TestClient) -> None:
+    response = client.post("/api/v1/wake-word/trigger-client", json={})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["trigger"] == "browser"
+    assert body["model"] is None
+    assert body["confidence"] == 1.0
+
+
+def test_trigger_client_rejects_an_out_of_range_confidence(client: TestClient) -> None:
+    response = client.post("/api/v1/wake-word/trigger-client", json={"confidence": 1.5})
+
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_trigger_client_publishes_to_the_shared_event_bus_through_the_real_app() -> None:
+    received: list[WakeWordEvent] = []
+
+    async def listener(event: WakeWordEvent) -> None:
+        received.append(event)
+
+    wake_word_events.subscribe(listener)
+    try:
+        with make_test_client(create_app()) as client:
+            response = client.post(
+                "/api/v1/wake-word/trigger-client", json={"model": "alexa", "confidence": 0.5}
+            )
+    finally:
+        wake_word_events.unsubscribe(listener)
+
+    assert response.status_code == 200
+    assert len(received) == 1
+    assert received[0].trigger == "browser"
+    assert received[0].model == "alexa"
+
+
+def test_get_model_file_fails_soft_when_the_voice_extra_is_not_installed(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Forced deterministically (see module docstring) rather than relying
+    # on real absence.
+    monkeypatch.setitem(sys.modules, "openwakeword", None)
+
+    response = client.get("/api/v1/wake-word/models/melspectrogram")
+
+    assert response.status_code == 503
+
+
+def test_get_classifier_model_defaults_to_the_effective_wake_word_model(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # No `model` query param — must resolve the currently effective
+    # wake_word_model setting (default env value) rather than erroring on
+    # a missing parameter. Forced unavailable deterministically (see
+    # module docstring) so this doesn't depend on which model the
+    # settings/env happen to resolve to.
+    monkeypatch.setitem(sys.modules, "openwakeword", None)
+
+    response = client.get("/api/v1/wake-word/models/classifier")
+
+    assert response.status_code == 503
+
+
+def test_get_model_file_rejects_an_unknown_key(client: TestClient) -> None:
+    response = client.get("/api/v1/wake-word/models/not-a-real-key")
+
+    assert response.status_code == 422

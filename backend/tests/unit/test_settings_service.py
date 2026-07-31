@@ -203,6 +203,23 @@ def test_update_photo_frame_enabled_is_reflected_in_effective_settings(
     assert service.get_effective_settings().photo_frame_enabled is False
 
 
+def test_browser_wake_word_enabled_defaults_to_false(db_session: Session) -> None:
+    # Unlike photo_frame_enabled above — 051_Browser_Wake_Word is opt-in.
+    service = _service(db_session)
+
+    assert service.get_effective_settings().browser_wake_word_enabled is False
+
+
+def test_update_browser_wake_word_enabled_is_reflected_in_effective_settings(
+    db_session: Session,
+) -> None:
+    service = _service(db_session)
+
+    service.update_browser_wake_word_enabled(True)
+
+    assert service.get_effective_settings().browser_wake_word_enabled is True
+
+
 def test_effective_settings_default_weather_location_to_none(db_session: Session) -> None:
     service = _service(db_session)
 

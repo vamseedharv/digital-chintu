@@ -19,7 +19,12 @@ iframe, `026_YouTube`) and a Spotify OAuth redirect flow
 per-deployment configuration (`VITE_API_BASE_URL`, the Spotify redirect
 URI) — getting a CSP wrong here risks silently breaking those features
 rather than hardening anything. See docs/features/040_Web_App.md's own
-"Non-goals" for the full reasoning.
+"Non-goals" for the full reasoning. This is also why `051_Browser_Wake_Word`
+deliberately forces `onnxruntime-web` into single-threaded WASM mode
+instead of adding `Cross-Origin-Opener-Policy`/`Cross-Origin-Embedder-Policy`
+— COEP's `require-corp` would block the YouTube iframe unless it sent back
+a matching `Cross-Origin-Resource-Policy` header, which this app doesn't
+control — same class of risk as a strict CSP, avoided the same way.
 """
 
 from collections.abc import Awaitable, Callable
@@ -32,12 +37,15 @@ _HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    # No API/UI in this app ever needs browser geolocation/microphone/
-    # camera access — the voice pipeline's own microphone access is the
-    # server/device's own audio input (`011_Wake_Word`), never the
-    # browser's, so disabling these is a correctness statement, not just
-    # a precaution.
-    "Permissions-Policy": "geolocation=(), microphone=(), camera=()",
+    # Geolocation/camera are still never needed. Microphone access *is*
+    # now needed, but only for viewers who opt into browser-side wake-word
+    # detection (`051_Browser_Wake_Word`, `browser_wake_word_enabled`,
+    # default off) — `(self)` scopes it to this app's own origin only,
+    # never a wildcard or a delegated third party. The voice pipeline's
+    # *server-side* microphone access (`011_Wake_Word`) is unrelated and
+    # was never a browser permission in the first place — this header only
+    # ever governed browser mic access, which is genuinely used now.
+    "Permissions-Policy": "geolocation=(), microphone=(self), camera=()",
 }
 
 

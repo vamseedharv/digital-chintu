@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 
 from app.core.voice.audio import AudioSource, AudioUnavailable, MicrophoneAudioSource
 from app.core.voice.events import WakeWordEvent, WakeWordEventBus, wake_word_events
-from app.core.voice.stt_engine import SttEngine, TranscriptionUnavailable
+from app.core.voice.stt_engine import SttBusy, SttEngine, TranscriptionUnavailable
 from app.core.voice.stt_events import (
     TranscriptionEvent,
     TranscriptionEventBus,
@@ -148,6 +148,14 @@ class SttRuntime:
         # where two wake events published back-to-back (no `await` between
         # them yielding control) could both see _capturing as False and both
         # start a capture.
+        if event.trigger == "browser":
+            # 051_Browser_Wake_Word: the browser detected this wake word
+            # itself and will POST the utterance it captures directly to
+            # POST /api/v1/stt/transcribe — opening a server-mic capture
+            # here would be redundant at best (most browser-triggered
+            # deployments have no server mic at all) and would race the
+            # upload for the same `_capturing`/engine slot at worst.
+            return
         if self._capturing:
             logger.info("Ignoring wake event — already capturing an utterance")
             return
@@ -158,27 +166,51 @@ class SttRuntime:
 
     async def _capture_and_transcribe(self, wake_event: WakeWordEvent) -> None:
         try:
-            engine = self._engine
-            assert engine is not None  # only subscribed to wake_bus while set
             audio_source = self._audio_source_factory()
             pcm = await self._capture_utterance(audio_source)
-            text = await asyncio.to_thread(engine.transcribe, pcm)
-            if not text:
-                return
-            transcribed_at = datetime.now(UTC)
-            self._last_transcription = text
-            self._last_transcribed_at = transcribed_at
-            await self._transcription_bus.publish(
-                TranscriptionEvent(
-                    text=text, confidence=None, transcribed_at=transcribed_at, wake_event=wake_event
-                )
-            )
+            await self._transcribe_and_publish(pcm, wake_event)
         except AudioUnavailable as exc:
             logger.warning("STT couldn't capture audio for an utterance: %s", exc)
         except Exception:
             logger.exception("STT failed to transcribe an utterance")
         finally:
             self._capturing = False
+
+    async def transcribe_audio(self, pcm: bytes, wake_event: WakeWordEvent) -> str | None:
+        """Transcribes browser-uploaded audio (051_Browser_Wake_Word) —
+        the synchronous-HTTP counterpart to `_capture_and_transcribe`'s
+        bus-driven server-mic path. Reuses the same `_capturing` mutex so a
+        browser upload can never run concurrently with a server-mic
+        capture (or another upload) against the single loaded `SttEngine`.
+        Raises `TranscriptionUnavailable` if STT isn't available at all, or
+        `SttBusy` if another capture/upload is already in flight — both are
+        real synchronous responses to the caller, unlike `_on_wake`'s
+        silent drop, since there's an actual HTTP client waiting."""
+        if self._engine is None:
+            raise TranscriptionUnavailable("STT is not available")
+        if self._capturing:
+            raise SttBusy("already capturing or transcribing an utterance")
+        self._capturing = True
+        try:
+            return await self._transcribe_and_publish(pcm, wake_event)
+        finally:
+            self._capturing = False
+
+    async def _transcribe_and_publish(self, pcm: bytes, wake_event: WakeWordEvent) -> str | None:
+        engine = self._engine
+        assert engine is not None  # only called while _engine is set
+        text = await asyncio.to_thread(engine.transcribe, pcm)
+        if not text:
+            return None
+        transcribed_at = datetime.now(UTC)
+        self._last_transcription = text
+        self._last_transcribed_at = transcribed_at
+        await self._transcription_bus.publish(
+            TranscriptionEvent(
+                text=text, confidence=None, transcribed_at=transcribed_at, wake_event=wake_event
+            )
+        )
+        return text
 
     async def _capture_utterance(self, audio_source: AudioSource) -> bytes:
         frame_count = max(1, round(self._utterance_seconds * 1000 / _FRAME_MS))

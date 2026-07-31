@@ -106,6 +106,10 @@ class SettingsResponse(BaseModel):
     # (plugins/home-assistant/router.py), never round-tripped through
     # this plain-text settings endpoint.
     homeassistant_base_url: str | None
+    # 051_Browser_Wake_Word: opt-in toggle for browser-side wake-word
+    # detection — defaults to False, unlike wake_word_enabled/stt_enabled/
+    # tts_enabled/photo_frame_enabled above (all default True).
+    browser_wake_word_enabled: bool
 
 
 class SettingsUpdate(BaseModel):
@@ -136,6 +140,7 @@ class SettingsUpdate(BaseModel):
     # google_calendar_ics_url/weather_location/news_feed_url).
     dashboard_layout: list[DashboardLayoutItemBody] | None = None
     homeassistant_base_url: str | None = None
+    browser_wake_word_enabled: bool | None = None
 
     @field_validator("app_name")
     @classmethod
@@ -254,6 +259,7 @@ def _to_response(effective: EffectiveSettings) -> SettingsResponse:
             for item in effective.dashboard_layout
         ],
         homeassistant_base_url=effective.homeassistant_base_url,
+        browser_wake_word_enabled=effective.browser_wake_word_enabled,
     )
 
 
@@ -319,6 +325,8 @@ def update_settings_endpoint(
     )
     if homeassistant_base_url_provided:
         service.update_homeassistant_base_url(homeassistant_base_url)
+    if update.browser_wake_word_enabled is not None:
+        service.update_browser_wake_word_enabled(update.browser_wake_word_enabled)
     if update.dashboard_layout is not None:
         service.update_dashboard_layout(
             [

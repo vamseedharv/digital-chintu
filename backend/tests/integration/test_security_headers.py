@@ -15,7 +15,7 @@ def test_security_headers_are_present_on_a_successful_response(client: TestClien
     assert response.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
     assert (
         response.headers.get("Permissions-Policy")
-        == "geolocation=(), microphone=(), camera=()"
+        == "geolocation=(), microphone=(self), camera=()"
     )
 
 

@@ -68,6 +68,14 @@ class SettingKey(StrEnum):
     # plugins/home-assistant/router.py, mirroring weather's own
     # location-vs-API-key split exactly).
     HOMEASSISTANT_BASE_URL = "homeassistant_base_url"
+    # 051_Browser_Wake_Word: opt-in toggle for browser-side (client)
+    # wake-word detection — deliberately defaults to False, unlike every
+    # other on/off-tile setting above (wake_word_enabled/stt_enabled/
+    # tts_enabled/photo_frame_enabled all default True). Enabling it means
+    # the browser will request microphone access and download several MB
+    # of WASM+ONNX assets, so it's a genuine per-viewer opt-in, not a
+    # deployment default — see docs/features/051_Browser_Wake_Word.md.
+    BROWSER_WAKE_WORD_ENABLED = "browser_wake_word_enabled"
 
 
 @dataclass(frozen=True)
@@ -138,7 +146,12 @@ class EffectiveSettings:
     access token that pairs with it is deliberately not a field here —
     it's a Secret (see app/services/secrets_service.py), resolved
     separately by plugins/home-assistant/router.py, never plain
-    settings text."""
+    settings text.
+
+    `browser_wake_word_enabled` (`051_Browser_Wake_Word`) follows the same
+    on/off-tile shape as `wake_word_enabled`/`stt_enabled`/`tts_enabled`/
+    `photo_frame_enabled`, but defaults to `False` — see this field's own
+    SettingKey docstring for why."""
 
     app_name: str
     default_theme: Theme
@@ -158,3 +171,4 @@ class EffectiveSettings:
     news_feed_url: str | None
     dashboard_layout: list[DashboardWidgetLayoutItem]
     homeassistant_base_url: str | None
+    browser_wake_word_enabled: bool

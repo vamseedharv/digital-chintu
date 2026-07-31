@@ -122,6 +122,23 @@ class WakeWordRuntime:
         await self._event_bus.publish(event)
         return event
 
+    async def trigger_client(self, *, model: str | None, confidence: float) -> WakeWordEvent:
+        """Reported by a browser that detected the wake word locally
+        (051_Browser_Wake_Word) — always works, same as `trigger_manual()`,
+        since it never touches the server's own microphone. `SttRuntime`
+        recognizes `trigger="browser"` and skips its own server-mic capture:
+        the browser will POST the utterance audio it captures separately to
+        POST /api/v1/stt/transcribe."""
+        event = WakeWordEvent(
+            model=model,
+            confidence=confidence,
+            detected_at=datetime.now(UTC),
+            trigger="browser",
+            audio=None,
+        )
+        await self._event_bus.publish(event)
+        return event
+
     async def _listen_loop(self, engine: WakeWordEngine, audio_source: AudioSource) -> None:
         preroll_frames = max(1, round(self._preroll_seconds * 1000 / _FRAME_MS))
         buffer: deque[bytes] = deque(maxlen=preroll_frames)
