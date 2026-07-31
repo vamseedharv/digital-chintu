@@ -9,6 +9,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Client-side (browser) wake-word detection (`051_Browser_Wake_Word`) —
+  any browser tab showing the dashboard can now detect the wake word
+  using its own microphone and start listening, not just the
+  server/device the backend happens to run on. Reverses a prior explicit
+  non-goal in `011_Wake_Word`/`014_Conversation_UI` ("no browser
+  microphone access"), motivated by this app's own multi-client/
+  cloud-hosting intent — a cloud or headless backend has no physical mic
+  of its own.
+  - New opt-in setting `browser_wake_word_enabled` (default `false` —
+    the only voice on/off toggle that defaults off, since it uses the
+    *viewer's* mic and downloads WASM+ONNX assets).
+  - Runs the same openWakeWord ONNX detection pipeline
+    (melspectrogram → embedding → classifier) client-side via
+    `onnxruntime-web`, against the server's own model files (new
+    `GET /api/v1/wake-word/models/{key}`), self-hosted WASM assets (no
+    CDN dependency), forced single-threaded to avoid needing
+    `COOP`/`COEP` headers that would risk breaking the embedded YouTube
+    iframe/Spotify OAuth flow.
+  - New `POST /api/v1/wake-word/trigger-client` (reports a local
+    detection, `trigger: "browser"`) and `POST /api/v1/stt/transcribe`
+    (uploads the captured utterance for transcription) — both feed the
+    same event buses the existing conversation WebSocket already
+    broadcasts from, so no changes were needed to
+    `useConversation`/`ConversationPage.tsx`'s own state machine.
+  - `Permissions-Policy`'s `microphone` directive changed from
+    `microphone=()` to `microphone=(self)`, both backend
+    (`security_headers.py`) and frontend (`nginx.conf`, 3 locations) —
+    same-origin only, never a wildcard.
+  - Backend: 25 new/modified tests. Frontend: 14 new/modified tests.
+  - Along the way, corrected a stale claim in
+    `docs/architecture/07_DEPLOYMENT.md` about where openWakeWord caches
+    downloaded model files (inside the installed package itself, not
+    `~/.openwakeword/models` as previously documented) and found/fixed
+    several pre-existing voice-pipeline tests whose "extras aren't
+    installed" assumption no longer held in this dev environment.
+
 - Dependency-aware health checks and basic request/error-rate metrics,
   both surfaced in the Admin Panel (`044_Monitoring`) — builds directly
   on `043_Logging`'s `RequestLoggingMiddleware` rather than a second,

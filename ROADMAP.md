@@ -91,6 +91,21 @@ applying the same "surface licensing surprises before coding" discipline
 to any future dependency in this pipeline (e.g. if a different/larger
 Piper voice or an alternative TTS engine is considered later).
 
+**Revisited well after Phase 2 closed, mid-Phase-9**: `051_Browser_Wake_Word`
+(✅ Done — see
+[docs/features/051_Browser_Wake_Word.md](docs/features/051_Browser_Wake_Word.md))
+was requested directly by the user, not from a pre-numbered brief in this
+roadmap's original sequence — the same "resolved ahead of/outside the
+planned schedule" pattern `008_Settings`/`033_Context_Memory` already
+established, just for a Phase 2 feature rather than a Phase 4 one.
+Reverses `011`/`014`'s deliberate "no browser microphone access" non-goal:
+a browser tab can now opt into local wake-word detection (`onnxruntime-web`
+running the same openWakeWord models the server uses), motivated by this
+app's own multi-client/cloud-hosting vision — a cloud-hosted or headless
+backend has no physical mic of its own, so voice invocation from any
+client needed the client's own mic, not the server's. Phase 2 remains
+"✅ Done" — this is additive, not a reopening of `011`-`032`'s own scope.
+
 ## Phase 3 — AI & Context — ✅ Done
 
 `015_Intent_Router` is ✅ Done (see

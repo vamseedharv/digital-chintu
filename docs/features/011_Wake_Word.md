@@ -106,6 +106,13 @@ passthrough (documented as a platform limitation instead), no hot-reload of
 work once a design exists for it — not required by this feature), no STT
 implementation itself (`012`) — only the event contract it will consume.
 
+**Update (`051_Browser_Wake_Word`)**: this feature's detection was always
+scoped to the server/device's own microphone only — `014_Conversation_UI`
+made that an explicit non-goal for the browser side. `051` later reversed
+that specific point (browser tabs can now opt into their own local
+detection), without changing anything in this module — see `051`'s own
+"Architecture decision" and `014`'s updated Non-goals.
+
 ## Non-functional Requirements
 
 - Cross-platform: the backend boots identically on Raspberry Pi, Linux,

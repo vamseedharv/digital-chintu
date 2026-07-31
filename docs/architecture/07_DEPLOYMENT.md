@@ -105,10 +105,36 @@ Sources below):
 
 **Model files aren't bundled** in the pip package — `openwakeword`
 downloads them from GitHub releases on first real startup
-(`openwakeword.utils.download_models()`, cached under
-`~/.openwakeword/models`). The first startup with detection enabled needs
-network access once; a fully air-gapped deployment needs to pre-stage the
-model files manually.
+(`openwakeword.utils.download_models()`), cached **inside the installed
+package itself** (`<site-packages>/openwakeword/resources/models/` —
+correcting an earlier version of this doc, which claimed
+`~/.openwakeword/models`; verified against the real installed package
+source while building `051_Browser_Wake_Word`, not assumed). The first
+startup with detection enabled needs network access once; a fully
+air-gapped deployment needs to pre-stage the model files manually.
+
+### Browser-side wake-word detection (`051_Browser_Wake_Word`)
+
+A viewer can opt into detecting the wake word locally in their own
+browser tab (`browser_wake_word_enabled`, default `false`,
+`PATCH /api/v1/settings`) instead of relying on the server/device's own
+microphone — see
+[docs/features/051_Browser_Wake_Word.md](../features/051_Browser_Wake_Word.md)
+for the full design. This still needs the backend's `voice` extra
+installed: `GET /api/v1/wake-word/models/{key}` resolves and serves the
+same ONNX files `WakeWordEngine` would load, which requires
+`openwakeword`/`onnxruntime` importable server-side (it does **not**
+need real audio hardware, network reachability for a browser client, or
+`libportaudio2`/`/dev/snd` passthrough — only the Docker constraints
+above apply to *server-side* mic capture, not to serving model files to a
+browser). A deployment that never installs the `voice` extra therefore
+cannot serve model files to any browser either — `GET /api/v1/wake-word/
+models/{key}` returns `503`, the same fail-soft posture every other
+voice endpoint already has. The browser side itself needs only a modern
+browser with `AudioWorklet` + WebAssembly support (all current Chrome/
+Firefox/Safari/Edge) — no native modules, no container/OS audio
+passthrough concerns at all, since the browser's own OS handles
+microphone access.
 
 ### Speech-to-Text
 

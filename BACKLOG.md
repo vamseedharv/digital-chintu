@@ -102,6 +102,18 @@ section; not dated commitments.
 - [ ] Re-verify Docker `cpus` resource limit enforcement on a newer Docker
   Engine — confirmed as a no-op on Engine 20.10 / Compose 2.2.3 via
   `docker inspect` (`mem_limit` **is** enforced there; `cpus` isn't).
+- [ ] `051_Browser_Wake_Word`'s client-side detection pipeline
+  (`getUserMedia` → `AudioWorklet` → `onnxruntime-web` → real
+  melspectrogram/embedding/classifier ONNX inference) was never run
+  end-to-end in a real browser against the real downloaded model files —
+  no such environment (a real Chrome/Firefox instance with microphone
+  access) was available while building it. Tensor names/shapes are
+  traced precisely from the real Python `openwakeword` source and covered
+  by unit tests with faked ONNX sessions, but a real-browser smoke test
+  (enable `browser_wake_word_enabled`, say the wake word, confirm the
+  dashboard starts listening) plus empirical sensitivity tuning are the
+  natural next steps before relying on this in a real deployment. See
+  that feature's own "Testing"/"Manual QA" sections.
 
 ## Security
 
@@ -201,6 +213,27 @@ priority, not a prerequisite for Phase 2+.
 - [ ] `shared/` has no npm workspace wiring yet (no root `package.json`, no
   `workspaces` field) — set this up when it actually gets its first real
   content, not speculatively.
+- [ ] `WakeWordModel.CHINTU` (`"chintu"`, `backend/app/core/config.py`) is
+  a valid enum value but not a real openWakeWord model — selecting it
+  (via `.env`'s `WAKE_WORD_MODEL` or `PATCH /api/v1/settings`) fails soft
+  with `ModelUnavailable`/`503` rather than actually detecting "Hey
+  Chintu." Pre-existing since `031_Voice_Settings`; noticed again while
+  building `051_Browser_Wake_Word` (its model-serving endpoint hits the
+  identical failure). Not fixed by either feature — real custom-wake-word
+  training is out of scope for both; the frontend's own
+  `WAKE_WORD_OPTIONS` dropdown already avoids offering it in the UI.
+- [ ] This dev machine's `backend/.venv` now has the full `voice` extra
+  genuinely installed and functional (real `openwakeword`/`sounddevice`/
+  `pywhispercpp`), unlike the "extras aren't installed" assumption most
+  of this repo's voice-pipeline tests were written against and still
+  silently rely on. Found and fixed for the specific test files
+  `051_Browser_Wake_Word` already had to modify substantially
+  (`test_voice_runtime.py`, `test_stt_runtime.py`, `test_stt_api.py`,
+  `test_wake_word_api.py` — forced via `sys.modules` patching instead of
+  relying on real absence); **not** fixed in `011`/`012`/`013`/`031`'s
+  own test files, which likely share the same latent assumption and may
+  fail the same way on any dev machine with the extra installed. Worth a
+  dedicated pass across the whole voice-pipeline test suite.
 
 ## Documentation still open
 

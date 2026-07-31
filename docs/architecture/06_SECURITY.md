@@ -463,7 +463,13 @@ than building a second one.
   `Permissions-Policy`. Deliberately **no** `Strict-Transport-Security`
   and **no** `Content-Security-Policy` — see that feature's own
   "Non-goals" for why each is still an honest, open gap rather than a
-  guess.
+  guess. `Permissions-Policy`'s `microphone` directive changed from
+  `microphone=()` to `microphone=(self)` in `051_Browser_Wake_Word` — a
+  viewer who opts into `browser_wake_word_enabled` (default `false`) now
+  genuinely needs `getUserMedia` access to run client-side wake-word
+  detection; `(self)` scopes that to this app's own origin only, never a
+  wildcard or a delegated third party. `geolocation`/`camera` are
+  untouched, still never needed.
 - **WebSocket origin check** (`app/core/ws_origin.py`'s
   `is_allowed_ws_origin`, wired into both `/ws/conversation` and
   `/ws/notifications`) — `CORSMiddleware` never covered the WebSocket

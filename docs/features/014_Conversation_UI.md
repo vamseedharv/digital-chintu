@@ -48,7 +48,9 @@ change what text is passed to TTS, nothing about the WS/audio plumbing.
   inline notice instead of a silently-broken page.
 - As a developer on any OS/browser, this page uses only standard web APIs
   (`WebSocket`, `fetch`, `HTMLAudioElement`) — no native modules, no
-  browser microphone access at all (see Non-goals).
+  browser microphone access at all (see Non-goals — superseded by
+  `051_Browser_Wake_Word`, an explicit, later, opt-in reversal of this
+  specific point).
 
 ## Functional Requirements
 
@@ -80,7 +82,13 @@ No real assistant intelligence (`015_Intent_Router`'s job, not started —
 see the scoping note above), no browser microphone recording/`getUserMedia`
 (the assistant's microphone is the server/device's own audio input, per
 `011`'s design — this dashboard is a remote control/monitor for it, not
-itself an audio source, on any platform), no persisted conversation history
+itself an audio source, on any platform) — **superseded by
+`051_Browser_Wake_Word`**, which reverses this exact non-goal: a
+`051`-enabled browser tab *does* capture its own mic locally for wake-word
+detection (still never streaming raw audio to the server — see `051`'s own
+"Architecture decision"), reporting through the same
+`GET /api/v1/ws/conversation` this page already listens to, no changes
+needed here — no persisted conversation history
 (ephemeral, in-memory on the client only — no new DB table; `016_Session_
 Memory`, not started, is where real persistence belongs), no changes to
 `011`/`012`/`013`'s own modules, no guaranteed audio autoplay (browsers may
