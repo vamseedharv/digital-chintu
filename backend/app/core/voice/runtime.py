@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from app.core.voice.audio import AudioSource, AudioUnavailable, MicrophoneAudioSource
-from app.core.voice.engine import ModelUnavailable, WakeWordEngine
+from app.core.voice.engine import ModelUnavailable, WakeWordEngine, WakeWordProvider
 from app.core.voice.events import WakeWordEvent, WakeWordEventBus, wake_word_events
 
 logger = logging.getLogger(__name__)
@@ -47,7 +47,12 @@ class WakeWordRuntime:
     `031_Voice_Settings` (same reasoning `013_Text_To_Speech` already
     established for `TtsRuntime`'s `voice` parameter: a value that can be
     changed via `PATCH /api/v1/settings` can't be baked into a constructor
-    called before the DB is reachable)."""
+    called before the DB is reachable).
+
+    `engine` is typed as `WakeWordProvider` (052_Cloud_Voice_Endpoints), not
+    the concrete `WakeWordEngine` — this runtime never depends on
+    openWakeWord specifics, only on the `detect(frame) -> list[Detection]`
+    shape."""
 
     def __init__(
         self,
@@ -55,7 +60,7 @@ class WakeWordRuntime:
         preroll_seconds: float,
         audio_device: str = "",
         event_bus: WakeWordEventBus = wake_word_events,
-        engine: WakeWordEngine | None = None,
+        engine: WakeWordProvider | None = None,
         audio_source: AudioSource | None = None,
     ) -> None:
         self._preroll_seconds = preroll_seconds
@@ -139,7 +144,7 @@ class WakeWordRuntime:
         await self._event_bus.publish(event)
         return event
 
-    async def _listen_loop(self, engine: WakeWordEngine, audio_source: AudioSource) -> None:
+    async def _listen_loop(self, engine: WakeWordProvider, audio_source: AudioSource) -> None:
         preroll_frames = max(1, round(self._preroll_seconds * 1000 / _FRAME_MS))
         buffer: deque[bytes] = deque(maxlen=preroll_frames)
         try:

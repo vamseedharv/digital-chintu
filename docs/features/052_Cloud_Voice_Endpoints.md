@@ -1,6 +1,37 @@
 # 052 Cloud Voice Endpoints
 
-Status: **Phase 1 (Architecture Review & Migration Plan) — Done. Phase 2+ (implementation) — Not started.**
+Status: **Phase 1 (Architecture Review & Migration Plan) — Done. Phase 2 (`052a`+`052b`) — Done. `052c` onward — Not started.**
+
+## Phase 2 progress (`052a` + `052b`)
+
+- **`052a` — `SpeechProvider`/`WakeWordProvider` Protocols**: shipped as
+  designed, zero behavior change. `SpeechProvider` (`backend/app/core/voice/stt_engine.py`)
+  and `WakeWordProvider` (`backend/app/core/voice/engine.py`) are narrow
+  `Protocol`s matching `SttEngine.transcribe(pcm) -> str` and
+  `WakeWordEngine.detect(frame) -> list[Detection]` exactly. `SttRuntime`/
+  `WakeWordRuntime`'s injectable `engine` parameter (and `WakeWordRuntime`'s
+  `_listen_loop`) are now typed against the Protocols, not the concrete
+  classes — `SttEngine`/`WakeWordEngine` satisfy them structurally (Python
+  `Protocol`s are duck-typed, no explicit inheritance needed) and remain
+  the only real implementations. Proven by two new tests
+  (`test_a_bare_speech_provider_conformance_object_...`,
+  `test_a_bare_wake_word_provider_conformance_object_...`) that inject a
+  fake implementing *only* the Protocol's one method — no subclassing, no
+  extra surface — through the existing constructor seam, plus the full
+  pre-existing `011`/`012` test suites passing completely unmodified
+  (proving the "zero behavior change" claim, not just asserting it).
+- **`052b` — capability-negotiation message contract**: documented in
+  `docs/architecture/04_API_GUIDELINES.md`'s new "Planned: bidirectional
+  capability negotiation" section — a versioned (`v: 1`) JSON envelope,
+  `capability_report` (client → server) and `session_config` (server →
+  client) message shapes, spec-only. No runtime component consumes it yet
+  — that's `052c`/`052d`.
+
+Deliberately *not* done in this phase (as planned): no `VoiceSessionManager`,
+no shared WS registry extraction, no client-side changes. `SttEngine`/
+`WakeWordEngine` remain whisper.cpp/openWakeWord-specific — only the
+*boundary* exists now, not a second real provider implementation (out of
+this epic's own scope, per its Non-goals).
 
 An enterprise-architecture-review-style planning document, requested directly by the user (not from a pre-numbered brief), evolving the voice pipeline from "the backend owns a physical microphone" to "any client (desktop browser, mobile browser, Android TV browser/WebView, future native apps) owns its own microphone; the backend is cloud-hostable and deployment-agnostic." Explicitly Phase 1 only per the request — **no code was written for this feature**. This document is the full research + review + plan deliverable, reviewed and approved before any implementation begins.
 

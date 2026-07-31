@@ -4,13 +4,35 @@ never fails on a machine without it installed — see
 docs/features/012_Speech_To_Text.md. Model sizing trade-off (why "tiny.en"
 is the default, not a larger/more accurate model) is documented on
 `Settings.stt_model` in app/core/config.py and in
-docs/architecture/07_DEPLOYMENT.md."""
+docs/architecture/07_DEPLOYMENT.md.
+
+`SpeechProvider` (052_Cloud_Voice_Endpoints) is a narrow `Protocol` extracted
+around `SttEngine`'s existing public surface — a pure typing boundary, not a
+behavior change. `SttRuntime` is typed against it instead of the concrete
+class, the same way `WakeWordRuntime` already treats `AudioSource`
+(app/core/voice/audio.py) as an interface rather than a concrete type. The
+point: a future cloud STT adapter (Azure/Deepgram/OpenAI/Google — explicitly
+not built here, see docs/features/052_Cloud_Voice_Endpoints.md's Non-goals)
+only needs to satisfy this same `transcribe(pcm) -> str` shape to be
+injectable wherever `SttEngine` is today — no call site changes required."""
 
 import tempfile
 import wave
 from pathlib import Path
+from typing import Protocol
 
 from app.core.voice.audio import SAMPLE_RATE_HZ
+
+
+class SpeechProvider(Protocol):
+    """Anything that can turn a captured utterance into text. `pcm` is raw
+    PCM16 mono `SAMPLE_RATE_HZ` bytes — the same contract `SttRuntime`'s own
+    audio capture and 051_Browser_Wake_Word's upload endpoint already
+    produce, so no caller needs to change regardless of which provider is
+    configured. Blocking by design (matches `SttEngine.transcribe`'s own
+    contract) — callers already run it via `asyncio.to_thread`."""
+
+    def transcribe(self, pcm: bytes) -> str: ...
 
 
 class TranscriptionUnavailable(Exception):
@@ -42,6 +64,9 @@ def write_pcm16_wav(pcm: bytes, path: Path) -> None:
 
 class SttEngine:
     """Loads a single whisper.cpp model and transcribes captured utterances.
+    Satisfies `SpeechProvider` structurally (no explicit inheritance needed —
+    `Protocol` conformance is duck-typed) and is the default/only
+    implementation wired into `SttRuntime` today.
 
     `language` (031_Voice_Settings) is a bare whisper.cpp language code
     ("en", "hi", ...) — see app/core/voice/stt_runtime.py's `_whisper_language`

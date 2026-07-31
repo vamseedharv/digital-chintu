@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Phase 1 architecture review + migration plan for cloud-native voice
+  endpoints (`052_Cloud_Voice_Endpoints`) — an enterprise-architecture-
+  review-style planning exercise, requested directly by the user. No
+  runtime component yet; documents the target architecture (a frontend
+  `VoiceEndpoint`/`VoiceSessionClient` pair, server-side
+  `SpeechProvider`/`WakeWordProvider` Protocols, a per-connection
+  `VoiceSessionManager` for optional private sessions alongside — never
+  replacing — the existing global household broadcast), a 9-part
+  sub-feature breakdown, and a phased implementation plan. See
+  `docs/features/052_Cloud_Voice_Endpoints.md`.
+  - Phase 2 (`052a`+`052b`) also shipped: `SpeechProvider`/
+    `WakeWordProvider` Protocols extracted around the existing
+    `SttEngine`/`WakeWordEngine` classes (zero behavior change — full
+    `011`/`012` test suites pass unmodified), and a versioned
+    capability-negotiation message contract documented in
+    `docs/architecture/04_API_GUIDELINES.md` (spec only, no runtime
+    consumer yet).
+
 - Client-side (browser) wake-word detection (`051_Browser_Wake_Word`) —
   any browser tab showing the dashboard can now detect the wake word
   using its own microphone and start listening, not just the

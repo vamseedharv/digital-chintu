@@ -60,6 +60,79 @@ registered alongside its own REST routes, server -> client only (a
 `notification` message per newly recorded notification), no client ->
 server messages, no OpenAPI entry.
 
+### Planned: bidirectional capability negotiation (`052_Cloud_Voice_Endpoints`, not yet implemented)
+
+Both WebSockets above are receive-only from the client's perspective — a
+deliberate simplicity that holds for a global broadcast model, but a future
+per-connection `VoiceSessionManager` (see
+`docs/features/052_Cloud_Voice_Endpoints.md`) needs the client to send
+structured messages too. This is the versioned message contract that
+component will be built against — written and reviewed before any runtime
+code consumes it, so the component isn't redesigned mid-flight. **Nothing
+below is implemented; this is the `052b` sub-feature's spec-only
+deliverable.**
+
+Message envelope (both directions): `{"v": 1, "type": "<message_type>", ...}`
+— a `v` field from message one, so a future breaking change can be
+version-gated rather than silently misinterpreted by an older client/server.
+
+**Client -> server, sent once immediately after connecting in
+capability-negotiation mode** (a connection that never sends this gets
+exactly today's behavior — see the Migration Strategy section of
+`052_Cloud_Voice_Endpoints.md`):
+
+```json
+{
+  "v": 1,
+  "type": "capability_report",
+  "audio_worklet": true,
+  "wasm_simd": true,
+  "shared_array_buffer": false,
+  "media_recorder": true,
+  "opus": true,
+  "wants_private": true
+}
+```
+
+- `shared_array_buffer` is expected `false` on most Android TV browsers
+  today (see `052_Cloud_Voice_Endpoints.md`'s Risk Assessment) — the server
+  never requires it; client-side ONNX inference already runs
+  single-threaded WASM regardless (see `051_Browser_Wake_Word`'s own
+  `wakeWordPipeline.ts`), so this field is informational, not a hard
+  requirement gate.
+- `wants_private` is the client's request for a non-broadcast session (see
+  Design Decision 1 in `052_Cloud_Voice_Endpoints.md`) — the server may
+  still refuse (e.g. no authenticated user session present) via
+  `session_config.mode`.
+
+**Server -> client, sent once in reply**:
+
+```json
+{
+  "v": 1,
+  "type": "session_config",
+  "mode": "broadcast",
+  "stt_provider": "whisper_cpp",
+  "audio_format": {"sample_rate_hz": 16000, "encoding": "pcm16"}
+}
+```
+
+- `mode` is `"broadcast"` (today's global `ConversationRuntime` behavior,
+  the only value that exists until `052d`/`052e` ship) or `"private"`
+  (requires `wants_private: true` **and** a valid `UserAuthService` session
+  on the connection — falls back to `"broadcast"` otherwise, never errors
+  the connection closed just because private mode wasn't grantable).
+- `stt_provider` names whichever `SpeechProvider` (see
+  `backend/app/core/voice/stt_engine.py`) the server is actually configured
+  with — `"whisper_cpp"` today, a cloud provider's own name once `052a`'s
+  Protocol boundary gets a second real implementation (out of this epic's
+  own scope — see its Non-goals).
+- `audio_format` is fixed at `{16000, "pcm16"}` for the whole of this epic
+  — matches `051_Browser_Wake_Word`'s existing capture format exactly, no
+  new client-side encoding work implied.
+
+No OpenAPI entry (same reasoning as the two existing WS routes above).
+
 ## Mobile-oriented conventions (`038_Mobile_API`)
 
 The first feature to review this whole REST/WebSocket surface specifically

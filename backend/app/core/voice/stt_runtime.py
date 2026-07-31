@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 
 from app.core.voice.audio import AudioSource, AudioUnavailable, MicrophoneAudioSource
 from app.core.voice.events import WakeWordEvent, WakeWordEventBus, wake_word_events
-from app.core.voice.stt_engine import SttBusy, SttEngine, TranscriptionUnavailable
+from app.core.voice.stt_engine import SpeechProvider, SttBusy, SttEngine, TranscriptionUnavailable
 from app.core.voice.stt_events import (
     TranscriptionEvent,
     TranscriptionEventBus,
@@ -52,6 +52,12 @@ class SttRuntime:
     model-load failure surfaces and is caught) and each capture opens a
     fresh real `MicrophoneAudioSource`.
 
+    `engine` is typed as `SpeechProvider` (052_Cloud_Voice_Endpoints), not
+    the concrete `SttEngine` — this runtime never depends on whisper.cpp
+    specifics, only on the `transcribe(pcm) -> str` shape, so any future
+    provider satisfying that shape (e.g. a cloud STT adapter) is injectable
+    here without changes to this class.
+
     Construction takes no DB-dependent state (`stt_enabled` lives in the
     settings DB) — `enabled` is a parameter of `start()` instead, mirroring
     WakeWordRuntime exactly (see its docstring for why). `model_name` and
@@ -67,7 +73,7 @@ class SttRuntime:
         audio_device: str = "",
         wake_bus: WakeWordEventBus = wake_word_events,
         transcription_bus: TranscriptionEventBus = transcription_events,
-        engine: SttEngine | None = None,
+        engine: SpeechProvider | None = None,
         audio_source_factory: Callable[[], AudioSource] | None = None,
     ) -> None:
         self._utterance_seconds = utterance_seconds
@@ -81,7 +87,7 @@ class SttRuntime:
         self._enabled = False
         self._available = False
         self._reason: str | None = "STT runtime has not started yet"
-        self._engine: SttEngine | None = None
+        self._engine: SpeechProvider | None = None
         self._capturing = False
         self._last_transcription: str | None = None
         self._last_transcribed_at: datetime | None = None

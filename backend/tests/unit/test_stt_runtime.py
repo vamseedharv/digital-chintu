@@ -469,3 +469,26 @@ async def test_transcribe_audio_raises_when_already_capturing() -> None:
 
     engine.release.set()
     await first
+
+
+@pytest.mark.asyncio
+async def test_a_bare_speech_provider_conformance_object_works_without_subclassing_sttengine() -> (
+    None
+):
+    """052_Cloud_Voice_Endpoints: `SttRuntime.__init__`'s `engine` parameter
+    is typed as `SpeechProvider` (app/core/voice/stt_engine.py), not the
+    concrete `SttEngine` — proving this needs a fake that satisfies
+    *nothing* except the Protocol's own `transcribe(pcm) -> str` shape, no
+    inheritance, no extra surface. If this ever required `SttEngine`
+    specifically, mypy would reject the injection below."""
+
+    class _MinimalSpeechProvider:
+        def transcribe(self, pcm: bytes) -> str:
+            return f"heard {len(pcm)} bytes"
+
+    runtime = _make_runtime(engine=_MinimalSpeechProvider())
+    await _start(runtime, enabled=True)
+
+    text = await runtime.transcribe_audio(b"\x00\x01\x02\x03", _wake_event("browser"))
+
+    assert text == "heard 4 bytes"

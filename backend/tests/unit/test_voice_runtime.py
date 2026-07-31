@@ -237,3 +237,41 @@ async def test_client_trigger_works_when_disabled_via_settings() -> None:
 
     assert event.trigger == "browser"
     assert event.model is None
+
+
+@pytest.mark.asyncio
+async def test_a_bare_wake_word_provider_conformance_object_works_without_subclassing_engine() -> (
+    None
+):
+    """052_Cloud_Voice_Endpoints: `WakeWordRuntime.__init__`'s `engine`
+    parameter is typed as `WakeWordProvider` (app/core/voice/engine.py),
+    not the concrete `WakeWordEngine` — proving this needs a fake that
+    satisfies *nothing* except the Protocol's own
+    `detect(frame) -> list[Detection]` shape, no inheritance, no extra
+    surface. If this ever required `WakeWordEngine` specifically, mypy
+    would reject the injection below."""
+
+    class _MinimalWakeWordProvider:
+        def detect(self, frame: bytes) -> list[Detection]:
+            return [Detection(model="minimal", confidence=1.0)] if frame else []
+
+    frames = [b"A" * 2560]
+    audio_source = _FakeAudioSource(frames)
+    bus = WakeWordEventBus()
+    received: list[WakeWordEvent] = []
+    got_event = asyncio.Event()
+
+    async def listener(event: WakeWordEvent) -> None:
+        received.append(event)
+        got_event.set()
+
+    bus.subscribe(listener)
+    runtime = _make_runtime(
+        event_bus=bus, engine=_MinimalWakeWordProvider(), audio_source=audio_source
+    )
+
+    await _start(runtime, enabled=True)
+    await asyncio.wait_for(got_event.wait(), timeout=1)
+    await runtime.stop()
+
+    assert received[0].model == "minimal"

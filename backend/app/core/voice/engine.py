@@ -1,10 +1,22 @@
 """Wraps openWakeWord model inference. Lazily imports `openwakeword` (an
 optional `voice` extra, see backend/pyproject.toml) so importing this
 module never fails on a machine without it installed — see
-docs/features/011_Wake_Word.md."""
+docs/features/011_Wake_Word.md.
+
+`WakeWordProvider` (052_Cloud_Voice_Endpoints) is a narrow `Protocol`
+extracted around `WakeWordEngine`'s existing public surface — a pure typing
+boundary, not a behavior change. Deliberately *not* the same interface a
+client-side (browser) wake-word implementation would satisfy: this
+Protocol's `detect()` is a synchronous, per-frame call inside a long-running
+server-side listen loop (`WakeWordRuntime._listen_loop`), a fundamentally
+different lifecycle from 051_Browser_Wake_Word's client-side detection
+(per-utterance, HTTP-triggered via `POST /wake-word/trigger-client`). See
+docs/features/052_Cloud_Voice_Endpoints.md's Design Decision 4 for why these
+stay two concepts sharing a name rather than one forced interface."""
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from app.core.voice.audio import FRAME_SAMPLES
 
@@ -24,9 +36,22 @@ class ModelUnavailable(Exception):
     (WakeWordRuntime.start()); must never crash the backend."""
 
 
+class WakeWordProvider(Protocol):
+    """Anything that can score one 80ms audio frame against a wake-word
+    model. `frame` is raw PCM16 mono bytes, exactly `FRAME_SAMPLES` samples
+    (see app/core/voice/audio.py) — matches `WakeWordEngine.detect`'s own
+    contract, so `WakeWordRuntime._listen_loop` needs no changes regardless
+    of which provider is configured."""
+
+    def detect(self, frame: bytes) -> list[Detection]: ...
+
+
 class WakeWordEngine:
     """Loads a single openWakeWord model and scores incoming audio frames
-    against it."""
+    against it. Satisfies `WakeWordProvider` structurally (no explicit
+    inheritance needed — `Protocol` conformance is duck-typed) and is the
+    default/only server-side implementation wired into `WakeWordRuntime`
+    today."""
 
     def __init__(self, model_name: str, sensitivity: float) -> None:
         try:

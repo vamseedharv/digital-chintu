@@ -116,7 +116,7 @@ async def test_transcribe_returns_a_transcript_when_stt_is_available() -> None:
     app = create_app()
     runtime = SttRuntime(
         utterance_seconds=1.0,
-        engine=_FakeEngine(text="turn on the lights"),  # type: ignore[arg-type]
+        engine=_FakeEngine(text="turn on the lights"),
     )
     await runtime.start(enabled=True, model_name="fake")
     app.state.stt_runtime = runtime
@@ -139,7 +139,7 @@ async def test_transcribe_publishes_a_transcription_event_through_the_real_app()
     app = create_app()
     runtime = SttRuntime(
         utterance_seconds=1.0,
-        engine=_FakeEngine(text="hello there"),  # type: ignore[arg-type]
+        engine=_FakeEngine(text="hello there"),
     )
     await runtime.start(enabled=True, model_name="fake")
     app.state.stt_runtime = runtime
@@ -165,7 +165,7 @@ async def test_transcribe_publishes_a_transcription_event_through_the_real_app()
 @pytest.mark.asyncio
 async def test_transcribe_reports_busy_on_a_concurrent_request() -> None:
     app = create_app()
-    runtime = SttRuntime(utterance_seconds=1.0, engine=_FakeEngine())  # type: ignore[arg-type]
+    runtime = SttRuntime(utterance_seconds=1.0, engine=_FakeEngine())
     await runtime.start(enabled=True, model_name="fake")
     app.state.stt_runtime = runtime
     # Simulate an in-flight capture/transcription without needing real
