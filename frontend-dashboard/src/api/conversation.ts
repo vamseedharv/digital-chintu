@@ -1,4 +1,5 @@
 import { apiPost, apiPostForBlob, API_WS_BASE_URL } from './client'
+import type { SessionConfigMessage } from '../voice/voiceSessionClient'
 
 export const CONVERSATION_WS_URL = `${API_WS_BASE_URL}/api/v1/ws/conversation`
 
@@ -47,7 +48,14 @@ export interface TranscriptMessage {
   trigger: WakeTrigger
 }
 
-export type ConversationServerMessage = StatusMessage | ListeningStartedMessage | TranscriptMessage
+// SessionConfigMessage (052_Cloud_Voice_Endpoints, 052e/052f): only ever
+// received if this client sent a capability_report first — see
+// useConversation.ts's own onopen handler.
+export type ConversationServerMessage =
+  | StatusMessage
+  | ListeningStartedMessage
+  | TranscriptMessage
+  | SessionConfigMessage
 
 export interface WakeWordTriggerResponse {
   model: string | null

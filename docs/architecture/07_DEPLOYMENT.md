@@ -239,6 +239,30 @@ a voice's own `MODEL_CARD` before using anything other than the default.
 - [piper-tts on PyPI](https://pypi.org/project/piper-tts/)
 - [rhasspy/piper-voices (Hugging Face)](https://huggingface.co/rhasspy/piper-voices)
 
+## Cloud voice provider configuration (`052_Cloud_Voice_Endpoints`)
+
+The voice pipeline above (openWakeWord + whisper.cpp) is real CPU/RAM
+cost a minimal cloud instance may not want to pay — `052a` introduced
+`SpeechProvider`/`WakeWordProvider` `Protocol` boundaries
+(`backend/app/core/voice/{stt_engine,engine}.py`) specifically so a cloud
+deployment could eventually point at a hosted STT/wake-word API instead
+of running whisper.cpp/openWakeWord locally, without any call site
+(`SttRuntime`, `WakeWordRuntime`, `VoiceSessionManager`) needing to
+change.
+
+**Honest status**: only the Protocol boundary exists today.
+`SttEngine`/`WakeWordEngine` (local whisper.cpp/openWakeWord) remain the
+only real implementations — no Azure/Deepgram/OpenAI/Google adapter
+ships with this repo, and building one is explicitly out of
+`052_Cloud_Voice_Endpoints`' own scope (see that epic's Non-goals). This
+section exists so a future contributor adding a cloud adapter knows
+where the seam already is: implement `SpeechProvider.transcribe(pcm:
+bytes) -> str` (or `WakeWordProvider.detect(frame: bytes) ->
+list[Detection]`), inject it wherever `SttEngine()`/`WakeWordEngine()` is
+constructed today (`app/main.py`'s `lifespan()`), and everything else —
+event publishing, the conversation WebSocket, `VoiceSessionManager`'s own
+capability negotiation — keeps working unmodified.
+
 ## Health checks & monitoring (`044_Monitoring`)
 
 `GET /api/v1/health` (unchanged) stays the cheap, always-`200` liveness

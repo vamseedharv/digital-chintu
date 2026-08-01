@@ -11,13 +11,16 @@ class FakeWebSocket {
   onerror: (() => void) | null = null
   onmessage: ((event: { data: string }) => void) | null = null
   closed = false
+  sent: string[] = []
 
   constructor(url: string) {
     this.url = url
     FakeWebSocket.instances.push(this)
   }
 
-  send(): void {}
+  send(data: string): void {
+    this.sent.push(data)
+  }
 
   close(): void {
     this.closed = true
@@ -282,6 +285,45 @@ describe('useConversation', () => {
       await result.current.startListening()
     })
     expect(triggerMock).toHaveBeenCalledTimes(1)
+  })
+
+  // --- 052_Cloud_Voice_Endpoints (052e/052f) capability negotiation -------
+
+  it('sends a capability_report on connect', () => {
+    renderHook(() => useConversation())
+    const socket = latestSocket()
+
+    act(() => {
+      socket.triggerOpen()
+    })
+
+    expect(socket.sent).toHaveLength(1)
+    const message = JSON.parse(socket.sent[0]!) as Record<string, unknown>
+    expect(message).toMatchObject({ v: 1, type: 'capability_report' })
+  })
+
+  it('stores the session_config reply', () => {
+    const { result } = renderHook(() => useConversation())
+    const socket = latestSocket()
+
+    act(() => {
+      socket.triggerOpen()
+      socket.triggerMessage({
+        v: 1,
+        type: 'session_config',
+        mode: 'broadcast',
+        stt_provider: 'whisper_cpp',
+        audio_format: { sample_rate_hz: 16000, encoding: 'pcm16' },
+      })
+    })
+
+    expect(result.current.sessionConfig).toEqual({
+      v: 1,
+      type: 'session_config',
+      mode: 'broadcast',
+      stt_provider: 'whisper_cpp',
+      audio_format: { sample_rate_hz: 16000, encoding: 'pcm16' },
+    })
   })
 
   it('reconnects after the socket closes', () => {

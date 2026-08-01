@@ -477,6 +477,23 @@ than building a second one.
   push live data, from any origin regardless of `CORS_ORIGINS`. Reuses
   the exact same allow-list REST already enforces, rather than a second
   origin policy.
+- **WebSocket session identity, private-session-negotiation only**
+  (`052_Cloud_Voice_Endpoints`, `052e`) — `/ws/conversation` itself
+  remains origin-checked but otherwise **unauthenticated**, same as
+  always; the household global broadcast is unauthenticated by design
+  (see that epic's own Design Decision 1). What `052e` adds is narrower:
+  `app/api/v1/deps.py`'s `get_current_websocket_user` resolves the
+  `chintu_user_session` cookie during the WS handshake (mirroring
+  `get_current_user_optional`'s own REST behavior) purely so a connection
+  that sends a `capability_report` requesting `wants_private` can be told
+  `mode: "private"` only when genuinely backed by a real, authenticated
+  household session — never a bare unauthenticated request. See
+  `app/core/voice/session_manager.py`'s own module docstring for the
+  current, honest limit of what "private" means today: the negotiation
+  itself is real and authenticated, but no separate private-audio-
+  delivery channel exists yet — every session's actual voice traffic
+  still flows through the same global broadcast regardless of negotiated
+  mode (tracked in `BACKLOG.md`, not silently unimplemented).
 
 ## Not implemented yet
 

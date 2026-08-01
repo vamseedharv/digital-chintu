@@ -1,6 +1,6 @@
 """Shared FastAPI dependency providers for the v1 API."""
 
-from fastapi import Cookie, Depends, HTTPException, Request
+from fastapi import Cookie, Depends, HTTPException, Request, WebSocket
 from sqlalchemy.orm import Session
 
 from app.core.sessions import InMemorySessionStore
@@ -148,6 +148,34 @@ def get_current_user_optional(
     `require_admin_session`/`require_user_session` already give."""
     session_id = chintu_user_session or extract_bearer_token(request.headers.get("authorization"))
     return service.get_current_user(session_id)
+
+
+def get_current_websocket_user(
+    websocket: WebSocket,
+    chintu_user_session: str | None = Cookie(default=None),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """The WebSocket-handshake counterpart to `get_current_user_optional`
+    (`052_Cloud_Voice_Endpoints`, `052e`) — used by
+    `app/api/v1/endpoints/conversation.py`'s `/ws/conversation` route to
+    resolve whether a connection requesting a private voice session
+    (`CapabilityReport.wants_private`) actually has an authenticated
+    household member behind it. `None` for a missing, unknown, or expired
+    session — never raises, same "adapt without requiring" posture
+    `get_current_user_optional` already established for `GET /settings`.
+
+    Takes `WebSocket`, not `Request`, and builds its own `UserAuthService`
+    inline rather than depending on `get_user_auth_service` — that
+    provider's own signature takes `Request` for `request.app.state.
+    user_session_store`, and FastAPI's dependency injection does not
+    resolve a `Request`-typed parameter inside a WebSocket route (the two
+    share a common `HTTPConnection` base at the ASGI level, but are
+    distinct types FastAPI's DI treats separately). `websocket.app.state`
+    reaches the exact same `app.state.user_session_store` singleton
+    either way."""
+    sessions: InMemorySessionStore[int] = websocket.app.state.user_session_store
+    service = UserAuthService(UserRepository(db), sessions)
+    return service.get_current_user(chintu_user_session)
 
 
 def require_user_session(

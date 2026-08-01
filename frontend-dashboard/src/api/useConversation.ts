@@ -7,6 +7,8 @@ import {
   type StatusMessage,
 } from './conversation'
 import { useTranslation } from '../i18n/useTranslation'
+import { detectCapabilities } from '../voice/capabilities'
+import { buildCapabilityReportMessage, type SessionConfigMessage } from '../voice/voiceSessionClient'
 
 export type VoiceState = 'idle' | 'listening' | 'thinking' | 'speaking'
 export type ConnectionState = 'connecting' | 'open' | 'closed'
@@ -22,6 +24,7 @@ export interface UseConversationResult {
   connectionState: ConnectionState
   voiceState: VoiceState
   statusSnapshot: StatusMessage | null
+  sessionConfig: SessionConfigMessage | null
   turns: ConversationTurn[]
   liveMessage: string
   speakUnavailable: boolean
@@ -57,6 +60,7 @@ export function useConversation(): UseConversationResult {
   const [connectionState, setConnectionState] = useState<ConnectionState>('connecting')
   const [voiceState, setVoiceState] = useState<VoiceState>('idle')
   const [statusSnapshot, setStatusSnapshot] = useState<StatusMessage | null>(null)
+  const [sessionConfig, setSessionConfig] = useState<SessionConfigMessage | null>(null)
   const [turns, setTurns] = useState<ConversationTurn[]>([])
   const [liveMessage, setLiveMessage] = useState(() =>
     tRef.current('conversation.status.connectingToPipeline'),
@@ -160,6 +164,17 @@ export function useConversation(): UseConversationResult {
         setVoiceState('thinking')
         setLiveMessage(tRef.current('conversation.status.heardThinking', { text: message.text }))
         void handleSpokenResponse(message.text)
+        return
+      }
+      if (message.type === 'session_config') {
+        // 052_Cloud_Voice_Endpoints (052e/052f): negotiated in reply to
+        // the capability_report this hook sends on connect (see the
+        // socket.onopen handler below). Stored for introspection/future
+        // consumers — mode is negotiated and reported accurately, but no
+        // separate private-audio-delivery channel exists yet (see
+        // VoiceSessionManager's own docstring), so nothing else in this
+        // hook changes behavior based on it today.
+        setSessionConfig(message)
       }
     },
     [addTurn, handleSpokenResponse, clearListeningTimeout, armListeningTimeout],
@@ -179,6 +194,18 @@ export function useConversation(): UseConversationResult {
         if (cancelled) return
         setConnectionState('open')
         setLiveMessage(tRef.current('conversation.status.ready'))
+        // 052_Cloud_Voice_Endpoints (052e/052f): opting into capability
+        // negotiation. A connection that never sends this gets the
+        // pre-052 behavior — see docs/architecture/04_API_GUIDELINES.md's
+        // own documented contract. Best-effort: detectCapabilities() is
+        // synchronous and side-effect-free, so this can't meaningfully
+        // fail, but a send on an already-closing socket still could.
+        try {
+          socket?.send(JSON.stringify(buildCapabilityReportMessage(detectCapabilities())))
+        } catch {
+          // Ignored — session_config just never arrives; every other
+          // behavior (status/listening_started/transcript) is unaffected.
+        }
       }
       socket.onmessage = (event) => {
         if (cancelled) return
@@ -228,6 +255,7 @@ export function useConversation(): UseConversationResult {
     connectionState,
     voiceState,
     statusSnapshot,
+    sessionConfig,
     turns,
     liveMessage,
     speakUnavailable,

@@ -1,6 +1,6 @@
-"""`VoiceSessionManager` tests (`052_Cloud_Voice_Endpoints`, `052d`). Uses a
-bare fake implementing only `SpeechProvider`'s one method — no subclassing
-— same conformance-testing style `test_stt_runtime.py`'s own
+"""`VoiceSessionManager` tests (`052_Cloud_Voice_Endpoints`, `052d`+`052e`).
+Uses a bare fake implementing only `SpeechProvider`'s one method — no
+subclassing — same conformance-testing style `test_stt_runtime.py`'s own
 `_MinimalSpeechProvider` already established for `052a`."""
 
 import pytest
@@ -36,15 +36,30 @@ def test_mode_is_none_before_negotiation() -> None:
     assert manager.mode is None
 
 
-def test_negotiate_falls_back_to_broadcast_even_when_the_client_wants_private() -> None:
-    # 052e (WS session identity) hasn't landed — no authenticated session
-    # exists yet, so private is never grantable regardless of the request.
+def test_negotiate_grants_private_when_wanted_and_authenticated() -> None:
     manager = VoiceSessionManager(speech_provider=_FakeSpeechProvider())
 
-    config = manager.negotiate(_report(wants_private=True))
+    config = manager.negotiate(_report(wants_private=True), authenticated_user_id=7)
+
+    assert config.mode == "private"
+    assert manager.mode == "private"
+
+
+def test_negotiate_falls_back_to_broadcast_when_wanted_but_unauthenticated() -> None:
+    manager = VoiceSessionManager(speech_provider=_FakeSpeechProvider())
+
+    config = manager.negotiate(_report(wants_private=True), authenticated_user_id=None)
 
     assert config.mode == "broadcast"
     assert manager.mode == "broadcast"
+
+
+def test_negotiate_stays_broadcast_when_not_wanted_even_if_authenticated() -> None:
+    manager = VoiceSessionManager(speech_provider=_FakeSpeechProvider())
+
+    config = manager.negotiate(_report(wants_private=False), authenticated_user_id=7)
+
+    assert config.mode == "broadcast"
 
 
 def test_negotiate_returns_the_configured_stt_provider_and_fixed_audio_format() -> None:
@@ -52,7 +67,7 @@ def test_negotiate_returns_the_configured_stt_provider_and_fixed_audio_format() 
         speech_provider=_FakeSpeechProvider(), stt_provider_name="azure_speech"
     )
 
-    config = manager.negotiate(_report())
+    config = manager.negotiate(_report(), authenticated_user_id=None)
 
     assert config.stt_provider == "azure_speech"
     assert config.audio_format.sample_rate_hz == 16000
@@ -68,6 +83,14 @@ async def test_transcribe_delegates_to_the_injected_speech_provider() -> None:
 
     assert text == "turn off the lights"
     assert provider.calls == [b"\x00\x01\x02\x03"]
+
+
+@pytest.mark.asyncio
+async def test_transcribe_raises_when_no_speech_provider_was_configured() -> None:
+    manager = VoiceSessionManager(speech_provider=None)
+
+    with pytest.raises(RuntimeError):
+        await manager.transcribe(b"\x00\x01")
 
 
 @pytest.mark.asyncio

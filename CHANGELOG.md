@@ -39,12 +39,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `052d` also shipped: `VoiceSessionManager`
     (`backend/app/core/voice/session_manager.py`) plus its domain types
     (`backend/app/domain/voice_session.py`) — per-connection capability
-    negotiation (currently always resolves to broadcast mode, since
-    `052e`'s auth isn't wired yet) and transcription via `052a`'s
-    `SpeechProvider`, deliberately kept separate from the global
-    `wake_word_events`/`transcription_events` buses. Ships inert: no
-    endpoint or `main.py` wiring yet, unreachable by any production
-    client, full unit coverage only.
+    negotiation and transcription via `052a`'s `SpeechProvider`,
+    deliberately kept separate from the global `wake_word_events`/
+    `transcription_events` buses.
+  - `052e`+`052f` wired everything up for real: `app/api/v1/deps.py`'s
+    new `get_current_websocket_user` resolves the `chintu_user_session`
+    cookie during the `/ws/conversation` WS handshake;
+    `VoiceSessionManager.negotiate()` now genuinely grants
+    `mode: "private"` only for an authenticated connection that requests
+    it; the endpoint itself optionally parses an inbound
+    `capability_report` and replies with `session_config` (a connection
+    that never sends one gets exactly the pre-`052` behavior — proven by
+    the full pre-existing WS test suites passing unmodified). Frontend:
+    new `frontend-dashboard/src/voice/{voiceEndpoint,browserVoiceEndpoint,
+    voiceSessionClient,capabilities}.ts` — `051_Browser_Wake_Word`'s
+    `useBrowserWakeWord` is now a thin wrapper around a `BrowserVoiceEndpoint`
+    implementing the new `VoiceEndpoint` interface (behavior-preserving
+    extraction, proven by the complete pre-existing test suite passing
+    unmodified), and `useConversation`'s existing WebSocket connection now
+    sends a real capability report (`052g`'s real feature detection: `AudioWorklet`,
+    WASM SIMD, `SharedArrayBuffer`, `MediaRecorder`, Opus) on connect and
+    stores the negotiated `session_config`.
+  - `052h`: a documented Android TV WebView compatibility review (no real
+    device/emulator was available in this environment — see `BACKLOG.md`'s
+    verification gaps).
+  - `052i`: closing documentation — `04_API_GUIDELINES.md`,
+    `06_SECURITY.md`, `07_DEPLOYMENT.md`, `05_PLUGIN_SDK.md` all updated.
+  - **Known, honestly-flagged limitation carried through all of the
+    above**: `session_config.mode` is negotiated and reported accurately
+    (including real authenticated `"private"` grants), but no separate
+    private-audio-delivery channel exists yet — every session's actual
+    voice traffic still flows through the pre-existing global broadcast
+    regardless of negotiated mode. Real per-session audio routing needs
+    message types beyond this epic's own reviewed Phase 1 scope — tracked
+    as a follow-up in `BACKLOG.md`, not silently unimplemented.
 
 - Client-side (browser) wake-word detection (`051_Browser_Wake_Word`) —
   any browser tab showing the dashboard can now detect the wake word

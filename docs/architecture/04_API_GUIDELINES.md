@@ -48,11 +48,14 @@ First implemented by `014_Conversation_UI`: `GET /api/v1/ws/conversation`
 (`backend/app/api/v1/endpoints/conversation.py`), registered alongside the
 REST routes under `api/v1/router.py` exactly as this doc previously
 recommended sight-unseen — not a separate top-level concern. Server ->
-client JSON messages only (a `status` snapshot on connect, then
-`listening_started`/`transcript` events); no client -> server messages are
-defined yet. FastAPI's generated OpenAPI schema does not document
-WebSocket routes — `/openapi.json` has no entry for this endpoint, which is
-expected, not a gap.
+client: a `status` snapshot on connect, then `listening_started`/
+`transcript` events, unconditionally, same as always. Client -> server:
+optional, as of `052_Cloud_Voice_Endpoints` (`052e`/`052f`) — see
+"Bidirectional capability negotiation" below; a connection that sends
+nothing still gets exactly the original receive-only behavior. FastAPI's
+generated OpenAPI schema does not document WebSocket routes —
+`/openapi.json` has no entry for this endpoint, which is expected, not a
+gap.
 
 `029_Notifications` added the app's second: `GET /api/v1/ws/notifications`
 (`backend/app/api/v1/endpoints/notifications.py`), same conventions —
@@ -60,17 +63,29 @@ registered alongside its own REST routes, server -> client only (a
 `notification` message per newly recorded notification), no client ->
 server messages, no OpenAPI entry.
 
-### Planned: bidirectional capability negotiation (`052_Cloud_Voice_Endpoints`, not yet implemented)
+### Bidirectional capability negotiation (`052_Cloud_Voice_Endpoints`)
 
-Both WebSockets above are receive-only from the client's perspective — a
-deliberate simplicity that holds for a global broadcast model, but a future
-per-connection `VoiceSessionManager` (see
-`docs/features/052_Cloud_Voice_Endpoints.md`) needs the client to send
-structured messages too. This is the versioned message contract that
-component will be built against — written and reviewed before any runtime
-code consumes it, so the component isn't redesigned mid-flight. **Nothing
-below is implemented; this is the `052b` sub-feature's spec-only
-deliverable.**
+`/ws/notifications` stays receive-only from the client's perspective —
+nothing in this epic touches it. `/ws/conversation` gained one optional
+inbound message type in `052e`/`052f`: a per-connection
+`VoiceSessionManager` (`backend/app/core/voice/session_manager.py`)
+handles a `capability_report` and replies with `session_config`, per the
+contract below — designed in `052b`, wired up for real in `052e` (server:
+`app/api/v1/endpoints/conversation.py`) and `052f` (client:
+`frontend-dashboard/src/voice/voiceSessionClient.ts`, sent from
+`useConversation.ts`'s own `socket.onopen`). A connection that never
+sends this — every client before `052f`, and `/ws/notifications` always —
+gets exactly the original receive-only behavior.
+
+**Known limitation, stated plainly**: this negotiates and reports
+`session_config.mode` accurately (including real `"private"` grants, see
+`052e` below), but no separate private-audio-delivery channel exists
+yet — every session's actual wake-word/transcript traffic still flows
+through the pre-existing global broadcast (`ConversationRuntime`)
+regardless of negotiated mode. Building real per-session audio routing
+needs message types beyond what's documented here — tracked as a
+follow-up in `BACKLOG.md`, not silently unimplemented. See
+`VoiceSessionManager`'s own module docstring for the full reasoning.
 
 Message envelope (both directions): `{"v": 1, "type": "<message_type>", ...}`
 — a `v` field from message one, so a future breaking change can be
@@ -103,7 +118,10 @@ exactly today's behavior — see the Migration Strategy section of
 - `wants_private` is the client's request for a non-broadcast session (see
   Design Decision 1 in `052_Cloud_Voice_Endpoints.md`) — the server may
   still refuse (e.g. no authenticated user session present) via
-  `session_config.mode`.
+  `session_config.mode`. `052f`'s own client always sends `false` today —
+  no UI anywhere lets a user opt into a private session yet, so this
+  field exists on the wire and is honestly negotiated, but nothing
+  currently requests `true` in practice.
 
 **Server -> client, sent once in reply**:
 
@@ -118,10 +136,14 @@ exactly today's behavior — see the Migration Strategy section of
 ```
 
 - `mode` is `"broadcast"` (today's global `ConversationRuntime` behavior,
-  the only value that exists until `052d`/`052e` ship) or `"private"`
-  (requires `wants_private: true` **and** a valid `UserAuthService` session
-  on the connection — falls back to `"broadcast"` otherwise, never errors
-  the connection closed just because private mode wasn't grantable).
+  still the unconditional default) or `"private"` (requires
+  `wants_private: true` **and** a valid `UserAuthService` session on the
+  connection — resolved during the WS handshake by
+  `app/api/v1/deps.py`'s `get_current_websocket_user`, `052e` — falls
+  back to `"broadcast"` otherwise, never errors the connection closed
+  just because private mode wasn't grantable). See this section's own
+  "Known limitation" note above for what `"private"` does and doesn't
+  change today.
 - `stt_provider` names whichever `SpeechProvider` (see
   `backend/app/core/voice/stt_engine.py`) the server is actually configured
   with — `"whisper_cpp"` today, a cloud provider's own name once `052a`'s

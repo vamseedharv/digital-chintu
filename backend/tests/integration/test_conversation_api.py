@@ -149,3 +149,112 @@ def test_accepts_a_handshake_with_no_origin_header_at_all(client: TestClient) ->
         message = ws.receive_json()
 
     assert message["type"] == "status"
+
+
+# --- Capability negotiation (052_Cloud_Voice_Endpoints, 052e/052f) ---------
+
+_CAPABILITY_REPORT = {
+    "v": 1,
+    "type": "capability_report",
+    "audio_worklet": True,
+    "wasm_simd": True,
+    "shared_array_buffer": False,
+    "media_recorder": True,
+    "opus": True,
+    "wants_private": False,
+}
+
+
+def _create_user(client: TestClient, username: str = "alice", password: str = "hunter22") -> None:
+    response = client.post(
+        "/api/v1/users",
+        json={
+            "username": username,
+            "password": password,
+            "display_name": "Alice",
+            "avatar_color": "#ff0000",
+        },
+    )
+    assert response.status_code == 201
+
+
+def test_a_connection_that_never_sends_capability_report_behaves_exactly_as_before() -> None:
+    # The documented "connection that never sends this gets exactly
+    # today's behavior" contract — status snapshot, then nothing else
+    # unless a real wake/transcription event fires. Needs the real app
+    # lifespan (make_test_client, not the bare `client` fixture) since a
+    # wake-word trigger only reaches this socket via ConversationRuntime's
+    # bus subscription, which only exists once `.start()` has run.
+    with (
+        make_test_client(create_app()) as client,
+        client.websocket_connect("/api/v1/ws/conversation") as ws,
+    ):
+        ws.receive_json()
+
+        response = client.post("/api/v1/wake-word/trigger")
+        assert response.status_code == 200
+
+        message = ws.receive_json()
+
+    assert message["type"] == "listening_started"
+
+
+def test_capability_report_gets_a_session_config_reply(client: TestClient) -> None:
+    with client.websocket_connect("/api/v1/ws/conversation") as ws:
+        ws.receive_json()  # status snapshot
+
+        ws.send_json(_CAPABILITY_REPORT)
+        message = ws.receive_json()
+
+    assert message == {
+        "v": 1,
+        "type": "session_config",
+        "mode": "broadcast",
+        "stt_provider": "whisper_cpp",
+        "audio_format": {"sample_rate_hz": 16000, "encoding": "pcm16"},
+    }
+
+
+def test_wants_private_without_authentication_falls_back_to_broadcast(client: TestClient) -> None:
+    with client.websocket_connect("/api/v1/ws/conversation") as ws:
+        ws.receive_json()
+
+        ws.send_json({**_CAPABILITY_REPORT, "wants_private": True})
+        message = ws.receive_json()
+
+    assert message["mode"] == "broadcast"
+
+
+def test_wants_private_with_authentication_grants_private_mode(client: TestClient) -> None:
+    _create_user(client)
+    client.post("/api/v1/auth/login", json={"username": "alice", "password": "hunter22"})
+
+    with client.websocket_connect("/api/v1/ws/conversation") as ws:
+        ws.receive_json()
+
+        ws.send_json({**_CAPABILITY_REPORT, "wants_private": True})
+        message = ws.receive_json()
+
+    assert message["mode"] == "private"
+
+
+def test_garbage_inbound_messages_are_silently_ignored() -> None:
+    # Not valid JSON, and separately, valid JSON with no recognized
+    # `type` — neither should close the connection or crash the server;
+    # a later real trigger must still be forwarded normally. Needs the
+    # real app lifespan — see the "never sends capability_report" test
+    # above for why.
+    with (
+        make_test_client(create_app()) as client,
+        client.websocket_connect("/api/v1/ws/conversation") as ws,
+    ):
+        ws.receive_json()
+
+        ws.send_text("not json")
+        ws.send_json({"type": "something_else"})
+
+        response = client.post("/api/v1/wake-word/trigger")
+        assert response.status_code == 200
+        message = ws.receive_json()
+
+    assert message["type"] == "listening_started"

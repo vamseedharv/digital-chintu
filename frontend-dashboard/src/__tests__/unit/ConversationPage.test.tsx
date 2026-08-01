@@ -40,6 +40,7 @@ function mockResult(overrides: Partial<UseConversationResult> = {}): UseConversa
     connectionState: 'open',
     voiceState: 'idle',
     statusSnapshot: null,
+    sessionConfig: null,
     turns: [],
     liveMessage: '',
     speakUnavailable: false,

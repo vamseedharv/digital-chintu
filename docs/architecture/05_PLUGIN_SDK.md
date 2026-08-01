@@ -65,6 +65,22 @@ This is deliberate, not an oversight: revisit only if third-party/untrusted
 plugin distribution ever becomes a goal, which is not currently on the
 roadmap.
 
+## Not the same thing as `052_Cloud_Voice_Endpoints`' provider Protocols
+
+`052a`'s `SpeechProvider`/`WakeWordProvider` (`backend/app/core/voice/
+{stt_engine,engine}.py`) superficially resemble this plugin system — both
+are "swap an implementation behind an interface" — but they solve a
+different problem and are deliberately **not** built on `Plugin`/
+`PLUGINS_DIR`. The Trust model above is the reason: a plugin is
+filesystem-discovered, in-process, "equivalent trust to core code" — the
+opposite of what a pluggable STT/wake-word provider needs, which is a
+provider potentially selected or configured *remotely* (a cloud
+deployment pointed at a hosted STT API) with no expectation of
+filesystem-level trust. `docs/features/052_Cloud_Voice_Endpoints.md`'s
+own Architecture Review reasons through this explicitly — noted here so
+a future contributor doesn't try to "unify" the two systems on the
+mistaken assumption they're the same abstraction wearing two names.
+
 ## Plugin contract
 
 ```python

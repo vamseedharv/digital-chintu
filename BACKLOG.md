@@ -71,6 +71,34 @@ section; not dated commitments.
   `SEARCH_PROVIDER_URL` already works today against any existing SearXNG
   instance (self-hosted elsewhere, or a trusted public one) without this.
 
+## Optional follow-up to 052 (Cloud Voice Endpoints)
+
+- [ ] Real per-session private-audio-delivery routing. `052e`/`052f`
+  wired up genuine capability negotiation and authenticated private-mode
+  grants (`session_config.mode` can now say `"private"` for real), but
+  every session's actual wake-word/transcript traffic still flows
+  through the pre-existing global `wake_word_events`/`transcription_events`
+  buses → `ConversationRuntime` broadcast, identically regardless of
+  negotiated mode — a private session is negotiated as private but not
+  yet *delivered* as private. Building this needs new WS message types
+  (an audio-chunk-over-WebSocket transport, a transcript-receipt message
+  scoped to one connection) that the epic's own reviewed Phase 1 plan
+  never specified (only `capability_report`/`session_config` were
+  designed in `052b`) — real design work, not a small addition. See
+  `app/core/voice/session_manager.py`'s own module docstring and
+  `docs/features/052_Cloud_Voice_Endpoints.md`'s "Phase 4 progress"
+  section for the full reasoning.
+- [ ] Native Android/iOS `VoiceEndpoint` implementations — `052f`'s
+  `VoiceEndpoint` interface (`frontend-dashboard/src/voice/voiceEndpoint.ts`)
+  has exactly one implementation (`BrowserVoiceEndpoint`); a native app
+  would need real platform audio-capture code, explicitly out of this
+  epic's own scope from Phase 1 onward.
+- [ ] Real cloud `SpeechProvider`/`WakeWordProvider` adapters (Azure/
+  Deepgram/OpenAI/Google) — only the Protocol boundary ships
+  (`052a`); see `docs/architecture/07_DEPLOYMENT.md`'s "Cloud voice
+  provider configuration" section for exactly where a future adapter
+  would plug in.
+
 ## Before Phase 2 (Voice Pipeline) or another theme-affecting feature starts
 
 - [ ] Wire `frontend-dashboard/src/theme/ThemeProvider.tsx` to actually
@@ -114,6 +142,22 @@ section; not dated commitments.
   dashboard starts listening) plus empirical sensitivity tuning are the
   natural next steps before relying on this in a real deployment. See
   that feature's own "Testing"/"Manual QA" sections.
+- [ ] `052_Cloud_Voice_Endpoints`' `052g` capability detection
+  (`frontend-dashboard/src/voice/capabilities.ts`) was never run in a
+  real browser — `wasmSimd`'s `WebAssembly.validate()` probe module is
+  the canonical bytes used by the widely-referenced `wasm-feature-detect`
+  package, not independently re-verified here; `audioWorklet`/
+  `sharedArrayBuffer`/`mediaRecorder`/`opus` are straightforward runtime
+  checks but likewise untested against a real Chrome/Firefox/Android TV
+  WebView. Same root cause as the `051` gap directly above — no browser
+  environment available while writing this.
+- [ ] `052_Cloud_Voice_Endpoints`' `052h` Android TV compatibility pass
+  was a documented code review against publicly known WebView
+  constraints, not a hardware-verified pass — no real Android TV device
+  or emulator was available. See `docs/features/052_Cloud_Voice_Endpoints.md`'s
+  "Phase 5 progress" section for the specific findings and its own
+  explicit recommendation to re-verify on real hardware before
+  advertising Android TV as supported anywhere user-facing.
 
 ## Security
 

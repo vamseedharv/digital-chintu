@@ -1,6 +1,129 @@
 # 052 Cloud Voice Endpoints
 
-Status: **Phase 1 (Architecture Review & Migration Plan) — Done. Phase 2 (`052a`+`052b`) — Done. Phase 3, `052c`+`052d` — Done. `052e` onward — Not started.**
+Status: **All six phases done (`052a` through `052i`). See each phase's own progress section below for exactly what shipped vs. what's an honestly-flagged remaining gap — most notably, real per-session private-audio delivery (§ Phase 4 progress) and real hardware verification on Android TV (§ Phase 5 progress) are both explicitly out, tracked in `BACKLOG.md`, not silently unimplemented.**
+
+## Phase 6 progress (`052i`)
+
+Closes the epic. Documentation only, no code:
+
+- `docs/architecture/04_API_GUIDELINES.md`'s WebSocket section moved from
+  "Planned... nothing below is implemented" to describing the real,
+  wired-up `052e`/`052f` negotiation flow, with an explicit "Known
+  limitation" callout (mode is negotiated/reported accurately; no
+  separate private-audio-delivery channel exists yet).
+- `docs/architecture/06_SECURITY.md` documents `052e`'s WS session
+  identity addition — scoped narrowly (private-mode negotiation only;
+  the broadcast path's lack of authentication is unchanged, per Design
+  Decision 1).
+- `docs/architecture/07_DEPLOYMENT.md` gained a "Cloud voice provider
+  configuration" section pointing at `052a`'s `SpeechProvider`/
+  `WakeWordProvider` seam for a future cloud-STT adapter — honestly
+  states that only the boundary exists, no second implementation ships.
+- `docs/architecture/05_PLUGIN_SDK.md` gained the clarification the
+  Phase 1 plan called for: `052a`'s provider Protocols are **not** built
+  on the plugin system, and why (different trust model — see that
+  section for the full reasoning).
+- `ROADMAP.md`, `CHANGELOG.md`, `BACKLOG.md` updated (see those files
+  directly).
+
+## Phase 5 progress (`052g` + `052h`)
+
+- **`052g` — real capability detection**
+  (`frontend-dashboard/src/voice/capabilities.ts`, new): replaces the Gap
+  Analysis's "browser client silently assumes AudioWorklet+WASM support
+  with no fallback path" line item. Detects `audioWorklet`,
+  `sharedArrayBuffer`, `mediaRecorder`, `opus` (all via straightforward
+  runtime feature checks) and `wasmSimd` (via the canonical
+  `wasm-feature-detect`-style `WebAssembly.validate()` probe module —
+  unverified against a real browser in this environment, same disclosed-
+  gap treatment `051_Browser_Wake_Word`'s own ONNX pipeline code already
+  got). Feeds `052f`'s `buildCapabilityReportMessage()` — see
+  `useConversation.ts`'s `socket.onopen` handler.
+- **`052h` — Android TV compatibility review**: no real Android TV
+  device or emulator was available in this environment (same constraint
+  `051_Browser_Wake_Word`'s own manual QA section already disclosed for
+  its ONNX pipeline) — this is a **documented code review against known
+  constraints, not a hardware-verified pass**, tracked as an open
+  verification gap in `BACKLOG.md`, matching this project's established
+  "verification gaps, not skipped" convention (see the Phase 1 plan's
+  own Phase 5 validation note anticipating exactly this outcome).
+  Findings from reviewing `capabilities.ts`/`browserVoiceEndpoint.ts`
+  against publicly documented Android TV WebView behavior:
+  - `AudioWorklet` has shipped in Chromium since well before any
+    currently-supported Android TV OS version's bundled WebView — likely
+    fine on any device receiving WebView updates, but a budget/EOL box
+    frozen on an old WebView build could still lack it; `audioCapture.ts`
+    already throws `MicrophoneUnavailable` in that case, which
+    `useBrowserWakeWord` already surfaces as an `error` state — no new
+    handling needed, the existing fallback path covers this.
+  - `SharedArrayBuffer` requires `COOP`/`COEP` response headers this app
+    deliberately doesn't set (see `security_headers.py`'s own docstring)
+    — reads `false` identically on every platform, Android TV included;
+    not a platform-specific concern.
+  - `getUserMedia` on Android TV depends on the **embedding app**
+    granting the WebView the `RECORD_AUDIO` Android permission — a bare
+    web-based Android TV browser without that permission will reject
+    `getUserMedia` regardless of Chromium's own capability, indistinguishable
+    from any other permission-denied case `MicrophoneUnavailable` already
+    handles.
+  - D-pad/remote-control navigation: the wake-word Settings toggle
+    (`051_Browser_Wake_Word`) is a standard focusable form control, which
+    Android TV's WebView focus system generally handles via normal tab
+    order — no custom focus management was added or found necessary, but
+    this specific claim is the most speculative part of this review and
+    the first thing to verify once real hardware is available.
+  - **Recommendation**: treat this review as directional, not a
+    pass/fail gate — re-verify against a real Android TV WebView (or at
+    minimum `chrome://inspect`-attached remote debugging) before
+    advertising Android TV as a supported client anywhere user-facing.
+
+## Phase 4 progress (`052e` + `052f`)
+
+- **`052e` — WS session identity**: `app/api/v1/deps.py`'s
+  `get_current_websocket_user` resolves the `chintu_user_session` cookie
+  during the `/ws/conversation` WS handshake (`Depends()` + `Cookie()`
+  both work in FastAPI WebSocket routes, same as HTTP) — a genuinely new
+  dependency, not a reuse of `get_current_user_optional`, since that one
+  takes `Request` and FastAPI's DI doesn't resolve a `Request`-typed
+  param inside a WebSocket route (`WebSocket` and `Request` are distinct
+  types sharing a common `HTTPConnection` base at the ASGI level, not
+  interchangeable for DI purposes). `VoiceSessionManager.negotiate()` now
+  takes `authenticated_user_id: int | None` and genuinely grants
+  `mode="private"` only when both `wants_private` and a real
+  authenticated session are present — no longer the hardcoded "always
+  broadcast" `052d` shipped with.
+- **`052f` — real wiring, both sides**:
+  - Backend: `/ws/conversation` (`app/api/v1/endpoints/conversation.py`)
+    now optionally parses one inbound message type — `capability_report`
+    — constructs a per-connection `VoiceSessionManager`, and replies with
+    `session_config`. A connection that never sends this (every pre-`052f`
+    client) gets the exact original behavior, proven by the full
+    pre-existing WS test suite passing unmodified plus new tests covering
+    the silent-default path explicitly.
+  - Frontend: `voiceEndpoint.ts` (the `VoiceEndpoint` interface) +
+    `browserVoiceEndpoint.ts` (`BrowserVoiceEndpoint`, a **behavior-
+    preserving extraction** of `051_Browser_Wake_Word`'s
+    `useBrowserWakeWord` effect body — proven by the complete, unmodified
+    pre-existing `useBrowserWakeWord.test.ts` suite passing against the
+    refactored code) + `voiceSessionClient.ts` (the `capability_report`/
+    `session_config` message types + `buildCapabilityReportMessage()`).
+    `useConversation.ts`'s existing `/ws/conversation` connection — not a
+    second connection — now sends a capability report on `socket.onopen`
+    and stores any `session_config` reply for introspection; every
+    existing observable behavior (status/listening_started/transcript
+    handling, reconnect logic) is unchanged, proven by the complete,
+    unmodified pre-existing `useConversation.test.ts` suite passing.
+- **Known, deliberate limitation carried forward from `052d`**: `mode`
+  is negotiated and reported accurately (including real `"private"`
+  grants now that `052e`'s auth exists), but no separate private-audio-
+  delivery channel exists — every session's actual voice traffic still
+  flows through the pre-existing global broadcast regardless of
+  negotiated mode. The approved Phase 1 plan's own reviewed scope never
+  specified new audio-transport message types (only `capability_report`/
+  `session_config` were designed in `052b`) — building real per-session
+  audio routing is additional, undesigned work, tracked as a follow-up
+  in `BACKLOG.md` rather than either silently skipped or rushed into an
+  under-designed implementation.
 
 ## Phase 3 progress (`052d`)
 
